@@ -117,7 +117,9 @@
                                                             FontSize="14"
                                                             FontFamily="{DynamicResource Sx.FontMono}"
                                                             Trigger="{Binding ScanTrigger}"
-                                                            JoystickCaptureProvider="{Binding JoystickCaptureProvider}" />
+                                                            JoystickCaptureProvider="{Binding JoystickCaptureProvider}"
+                                                            PauseTriggerAction="{Binding PauseTriggerAction}"
+                                                            ResumeTriggerAction="{Binding ResumeTriggerAction}" />
                                 </comp:NotchedBorder>
                                 <TextBlock Classes="setting-desc"
                                            Text="Le déclencheur est actif même si StarXelem n'a pas le focus. Une combinaison clavier n'est pas transmise au jeu ; un bouton de joystick l'est aussi : choisissez un bouton non assigné dans Star Citizen. Le jeu doit être en mode fenêtré sans bordure pour que la capture et l'overlay fonctionnent correctement." />
