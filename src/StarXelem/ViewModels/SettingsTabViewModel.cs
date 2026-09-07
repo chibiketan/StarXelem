@@ -1,8 +1,11 @@
+using Avalonia.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using StarXelem.Services;
+using StarXelem.Services.Scan;
+using StarXelem.ViewModels.Overlay;
 using StarXelem.ViewModels.Popup;
 using FluentAvalonia.UI.Controls;
 
@@ -16,6 +19,9 @@ public partial class SettingsTabViewModel : PageViewModelBase
     private const string ApiKeySettingName = "ApiKey";
     private readonly ISettingsService _settingsService;
     private readonly IGrpcDataCache _dataCache;
+    private readonly IScanSignatureOrchestrator _scanOrchestrator;
+    private readonly ISignatureOcrService _ocrService;
+    private readonly IOverlayNotificationService _overlayService;
     private readonly ILogger<SettingsTabViewModel> _logger;
 
     [ObservableProperty]
@@ -36,14 +42,41 @@ public partial class SettingsTabViewModel : PageViewModelBase
     [ObservableProperty]
     private bool _saved = false;
 
+    [ObservableProperty]
+    private bool _scanEnabled = true;
+
+    [ObservableProperty]
+    private Key _scanKey = Key.F9;
+
+    [ObservableProperty]
+    private KeyModifiers _scanModifiers = KeyModifiers.Control;
+
+    [ObservableProperty]
+    private string? _scanError;
+
+    [ObservableProperty]
+    private bool _scanSaved;
+
+    public bool IsOcrAvailable => _ocrService.IsAvailable;
+    public string? OcrUnavailableReason => _ocrService.UnavailableReason;
+
     public override string Name => "Paramètres";
     protected override string NavIconData => "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z";
     public override IVisualSourceViewModel Icon => new FluentIconVisualViewModel(FluentIcons.Common.Symbol.Settings);
 
-    public SettingsTabViewModel(ISettingsService settingsService, IGrpcDataCache dataCache, ILogger<SettingsTabViewModel> logger)
+    public SettingsTabViewModel(
+        ISettingsService settingsService,
+        IGrpcDataCache dataCache,
+        IScanSignatureOrchestrator scanOrchestrator,
+        ISignatureOcrService ocrService,
+        IOverlayNotificationService overlayService,
+        ILogger<SettingsTabViewModel> logger)
     {
         _settingsService = settingsService;
         _dataCache = dataCache;
+        _scanOrchestrator = scanOrchestrator;
+        _ocrService = ocrService;
+        _overlayService = overlayService;
         _logger = logger;
     }
 
@@ -57,6 +90,18 @@ public partial class SettingsTabViewModel : PageViewModelBase
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Impossible de charger la clé API depuis le service de paramètres");
+        }
+
+        try
+        {
+            var scanSettings = await ScanHotkeySettings.LoadAsync(_settingsService).ConfigureAwait(false);
+            ScanEnabled = scanSettings.Enabled;
+            ScanKey = scanSettings.Key;
+            ScanModifiers = scanSettings.Modifiers;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Impossible de charger les paramètres du raccourci de scan");
         }
     }
 
@@ -124,5 +169,54 @@ public partial class SettingsTabViewModel : PageViewModelBase
         WeakReferenceMessenger.Default.Send(new ShowPopupMessage(
             showCloseButton: true,
             viewModel: new MessagePopupContentViewModel { Title = title, Message = message }));
+    }
+
+    [RelayCommand]
+    private async Task SaveScanHotkeyAsync()
+    {
+        ScanError = null;
+
+        if (ScanModifiers == KeyModifiers.None)
+        {
+            ScanError = "Choisissez au moins un modificateur (Ctrl, Alt ou Shift).";
+            return;
+        }
+
+        var settings = new ScanHotkeySettings(ScanEnabled, ScanKey, ScanModifiers);
+        var (success, error) = await _scanOrchestrator.ApplySettingsAsync(settings).ConfigureAwait(false);
+
+        if (!success)
+        {
+            ScanError = error;
+            return;
+        }
+
+        ScanSaved = true;
+        await Task.Delay(2000).ConfigureAwait(false);
+        ScanSaved = false;
+    }
+
+    [RelayCommand]
+    private async Task TestScanAsync()
+    {
+        await _scanOrchestrator.RunOnceAsync().ConfigureAwait(false);
+    }
+
+    [RelayCommand]
+    private async Task TestOverlayAsync()
+    {
+        var desktop = Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime;
+        var bounds = desktop?.MainWindow?.Screens?.Primary?.WorkingArea ?? new Avalonia.PixelRect(0, 0, 1920, 1080);
+        var center = new Avalonia.PixelRect(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2, 10, 10);
+
+        var fakeCandidate = new Models.SignatureCandidate(21350, "21,350", center);
+        var fakeRow = new Data.MineralSignatureEntity
+        {
+            MineralName = "Iron", MineralKey = "iron", Rarity = "Common",
+            MiningType = nameof(Services.Mining.MiningKind.ShipOrSurface),
+            BaseSignature = 4270, ClusterSize = 5, Signature = 21350,
+        };
+
+        await _overlayService.ShowAsync(new Models.SignatureMatch(fakeCandidate, new[] { fakeRow })).ConfigureAwait(false);
     }
 }
