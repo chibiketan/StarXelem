@@ -65,6 +65,12 @@ public partial class SettingsTabViewModel : PageViewModelBase
     /// <summary>Fourni au contrôle de saisie pour capturer le prochain bouton de joystick pressé.</summary>
     public Func<CancellationToken, Task<JoystickBinding?>> JoystickCaptureProvider { get; }
 
+    /// <summary>Suspend le déclencheur actif pendant la saisie d'un nouveau déclencheur (cf. TriggerCaptureBox).</summary>
+    public Action PauseTriggerAction { get; }
+
+    /// <summary>Réinstalle le déclencheur suspendu par <see cref="PauseTriggerAction"/>.</summary>
+    public Action ResumeTriggerAction { get; }
+
     public override string Name => "Paramètres";
     protected override string NavIconData => "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z";
     public override IVisualSourceViewModel Icon => new FluentIconVisualViewModel(FluentIcons.Common.Symbol.Settings);
@@ -87,6 +93,8 @@ public partial class SettingsTabViewModel : PageViewModelBase
         _logger = logger;
 
         JoystickCaptureProvider = ct => _joystickService.CaptureNextButtonAsync(ct);
+        PauseTriggerAction = _scanOrchestrator.PauseTriggers;
+        ResumeTriggerAction = _scanOrchestrator.ResumeTriggers;
         _scanOrchestrator.TriggerStatusChanged += (_, _) => Dispatcher.UIThread.Post(UpdateTriggerStatus);
     }
 
