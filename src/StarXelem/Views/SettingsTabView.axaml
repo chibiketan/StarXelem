@@ -109,19 +109,23 @@
                             </Grid>
 
                             <StackPanel Spacing="6">
-                                <TextBlock Classes="setting-desc" Text="Raccourci (cliquez puis appuyez sur la combinaison, au moins un modificateur requis) :" />
-                                <comp:NotchedBorder Classes="sx-field" CutSize="11" Width="220" HorizontalAlignment="Left">
-                                    <comp:HotkeyBox Classes="sx"
-                                                    Height="44"
-                                                    Padding="14,0"
-                                                    FontSize="14"
-                                                    FontFamily="{DynamicResource Sx.FontMono}"
-                                                    Key="{Binding ScanKey}"
-                                                    Modifiers="{Binding ScanModifiers}" />
+                                <TextBlock Classes="setting-desc" Text="Déclencheur (cliquez, puis appuyez sur une combinaison clavier ou sur un bouton de votre joystick) :" />
+                                <comp:NotchedBorder Classes="sx-field" CutSize="11" Width="360" HorizontalAlignment="Left">
+                                    <comp:TriggerCaptureBox Classes="sx"
+                                                            Height="44"
+                                                            Padding="14,0"
+                                                            FontSize="14"
+                                                            FontFamily="{DynamicResource Sx.FontMono}"
+                                                            Trigger="{Binding ScanTrigger}"
+                                                            JoystickCaptureProvider="{Binding JoystickCaptureProvider}" />
                                 </comp:NotchedBorder>
                                 <TextBlock Classes="setting-desc"
-                                           Text="Le raccourci est actif même si StarXelem n'a pas le focus ; il n'est pas transmis au jeu. Le jeu doit être en mode fenêtré sans bordure pour que la capture et l'overlay fonctionnent correctement." />
+                                           Text="Le déclencheur est actif même si StarXelem n'a pas le focus. Une combinaison clavier n'est pas transmise au jeu ; un bouton de joystick l'est aussi : choisissez un bouton non assigné dans Star Citizen. Le jeu doit être en mode fenêtré sans bordure pour que la capture et l'overlay fonctionnent correctement." />
                             </StackPanel>
+
+                            <comp:NotchedBorder Classes="sx-badge warning" HorizontalAlignment="Left" IsVisible="{Binding IsTriggerDeviceMissing}">
+                                <TextBlock Text="Joystick non connecté — le déclencheur sera actif dès son branchement." TextWrapping="Wrap" />
+                            </comp:NotchedBorder>
 
                             <!-- OCR Windows indisponible (pack de langue manquant…) -->
                             <comp:NotchedBorder Classes="sx-badge warning" HorizontalAlignment="Left" IsVisible="{Binding !IsOcrAvailable}">
