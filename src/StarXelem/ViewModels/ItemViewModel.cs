@@ -31,6 +31,16 @@ public partial class ItemViewModel : ViewModelBase
     private ulong? _contentQuantity;
     private bool _isCrafted;
     private readonly Lazy<Task<CraftedItemInfo?>> _crafted;
+    private readonly Lazy<Task<string?>> _equipmentClass;
+
+    // Équipements de vaisseau : composants, armes, missiles et leurs supports (les mêmes que la fiche loadout).
+    private static readonly HashSet<EItemType> ShipEquipmentTypes =
+    [
+        EItemType.PowerPlant, EItemType.Cooler, EItemType.Shield, EItemType.Radar, EItemType.QuantumDrive, EItemType.JumpDrive,
+        EItemType.WeaponGun, EItemType.WeaponDefensive, EItemType.WeaponMining, EItemType.MiningModifier,
+        EItemType.Missile, EItemType.MissileLauncher, EItemType.Bomb, EItemType.BombLauncher,
+        EItemType.Turret, EItemType.TurretBase, EItemType.WeaponMount, EItemType.UtilityTurret
+    ];
 
     public ulong Id => _entityNodeProperties.EntityNodeProperties.Geid;
     public ulong OwnerId => _entityNodeProperties.EntityNodeProperties.OwnerId;
@@ -75,6 +85,27 @@ public partial class ItemViewModel : ViewModelBase
     public string? ContainedResourceRef => _scItem?.ContainedResourceRef;
     public AttachmentType? EdgeAttachmentType => _entityNodeProperties.EntityEdge?.Properties?.AttachmentType;
 
+    /// <summary>Vrai pour un équipement de vaisseau (composant, arme, missile, support) : le détail affiche sa catégorie, sa taille et son grade.</summary>
+    public bool IsShipEquipment => ShipEquipmentTypes.Contains(ItemType);
+
+    /// <summary>Taille de l'équipement (« S3 »), ou « — » si elle est inconnue.</summary>
+    public string EquipmentSizeLabel => _scItem?.Size is > 0 and var size ? $"S{size}" : "—";
+
+    /// <summary>Grade de l'équipement (A à E), ou <c>null</c> s'il n'en a pas.</summary>
+    public string? EquipmentGrade => _scItem?.Grade is > 0 and var grade ? ((char)('A' + grade - 1)).ToString() : null;
+
+    public bool HasEquipmentGrade => EquipmentGrade != null;
+    public bool IsGradeA => EquipmentGrade == "A";
+    public bool IsGradeB => EquipmentGrade == "B";
+    public bool IsGradeC => EquipmentGrade == "C";
+    public bool IsGradeLow => EquipmentGrade is "D" or "E";
+
+    /// <summary>
+    /// Catégorie du composant (Militaire, Compétition…), lue dans sa description localisée (« Class: Military ») à la première demande ;
+    /// null si la description n'en donne pas (armes, missiles).
+    /// </summary>
+    public Task<string?> EquipmentClass => _equipmentClass.Value;
+
 //    public string? TypeGuid => _entityClassProperties?.Guid;
 //    public string? TypeName => _entityClassProperties?.ClassName;
     // Mise en cache : le nom est lu à chaque affichage de cellule, tri et filtrage. Sans cela, chaque accès lançait
@@ -107,7 +138,26 @@ public partial class ItemViewModel : ViewModelBase
         _crafted = new Lazy<Task<CraftedItemInfo?>>(() => _isCrafted
             ? _parent.ReadCraftedInfoAsync(entityItemResult)
             : Task.FromResult<CraftedItemInfo?>(null));
+        _equipmentClass = new Lazy<Task<string?>>(GetEquipmentClassAsync);
     }
+
+    private async Task<string?> GetEquipmentClassAsync()
+    {
+        var descriptionKey = _scItem?.LocaleDescKey;
+        if (!IsShipEquipment || string.IsNullOrEmpty(descriptionKey))
+        {
+            return null;
+        }
+
+        var description = await _localeRepository.GetValueByKeyAsync(descriptionKey).ConfigureAwait(false);
+        var match = string.IsNullOrEmpty(description) ? null : ComponentClassRegex().Match(description);
+        return match is { Success: true } && Enum.TryParse<ComponentClass>(match.Groups[1].Value, out var componentClass)
+            ? P4kShipComponentModel.GetClassLabel(componentClass)
+            : null;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"Class:\s*(\w+)")]
+    private static partial System.Text.RegularExpressions.Regex ComponentClassRegex();
 
     private async Task<string?> GetLocaleValue()
     {

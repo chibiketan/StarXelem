@@ -693,6 +693,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
                 var itemsPage = _pages.OfType<ItemsTabViewModel>().First();
                 await Dispatcher.UIThread.InvokeAsync(() => itemsPage.RunAutomatedLoadAsync(AppConfig.ItemsReportPath));
+                if (AppConfig.SelectItem is { } selectItem)
+                {
+                    await Dispatcher.UIThread.InvokeAsync(() => itemsPage.RunAutomatedSelectItemAsync(selectItem));
+                }
             }
             catch (Exception ex)
             {

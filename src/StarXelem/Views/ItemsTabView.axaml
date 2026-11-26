@@ -418,6 +418,37 @@
                                                Text="{Binding Detail}" />
                                 </StackPanel>
                             </Grid>
+
+                            <!-- Équipement de vaisseau : catégorie (si la description la donne), taille et grade -->
+                            <StackPanel IsVisible="{Binding IsShipEquipment}">
+                                <Grid Classes="detail-row"
+                                      ColumnDefinitions="Auto,*"
+                                      IsVisible="{Binding EquipmentClass^, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                                    <TextBlock Classes="sx-caption" VerticalAlignment="Top" Text="Catégorie" />
+                                    <TextBlock Grid.Column="1" FontSize="13" Text="{Binding EquipmentClass^, FallbackValue=''}" />
+                                </Grid>
+                                <Grid Classes="detail-row" ColumnDefinitions="Auto,*">
+                                    <TextBlock Classes="sx-caption" VerticalAlignment="Top" Text="Taille" />
+                                    <TextBlock Grid.Column="1" FontFamily="{DynamicResource Sx.FontMono}" FontSize="13" Text="{Binding EquipmentSizeLabel}" />
+                                </Grid>
+                                <Grid Classes="detail-row" ColumnDefinitions="Auto,*" IsVisible="{Binding HasEquipmentGrade}">
+                                    <TextBlock Classes="sx-caption" VerticalAlignment="Center" Text="Grade" />
+                                    <comp:NotchedBorder Grid.Column="1"
+                                                        HorizontalAlignment="Right"
+                                                        Classes="sx-badge"
+                                                        Classes.success="{Binding IsGradeA}"
+                                                        Classes.info="{Binding IsGradeB}"
+                                                        Classes.warning="{Binding IsGradeC}"
+                                                        Classes.danger="{Binding IsGradeLow}"
+                                                        Cursor="Arrow">
+                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                            <Ellipse />
+                                            <TextBlock Text="{Binding EquipmentGrade}" />
+                                        </StackPanel>
+                                    </comp:NotchedBorder>
+                                </Grid>
+                            </StackPanel>
+
                             <Grid Classes="detail-row" ColumnDefinitions="Auto,*">
                                 <TextBlock Classes="sx-caption" VerticalAlignment="Top" Text="Quantité" />
                                 <TextBlock Grid.Column="1" FontFamily="{DynamicResource Sx.FontMono}" FontSize="13" Text="{Binding StackSize}" />

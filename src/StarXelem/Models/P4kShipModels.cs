@@ -26,7 +26,10 @@ public class P4kShipComponentModel
     public string DetailLabel => string.Join(" · ", new[] { ClassLabel, Size > 0 ? $"S{Size}" : null }.Where(part => part != null));
 
     /// <summary>Classe du composant en français, ou <c>null</c> si elle est inconnue.</summary>
-    public string? ClassLabel => Class switch
+    public string? ClassLabel => GetClassLabel(Class);
+
+    /// <summary>Libellé français d'une classe de composant, ou <c>null</c> si elle est inconnue.</summary>
+    public static string? GetClassLabel(ComponentClass componentClass) => componentClass switch
     {
         ComponentClass.Military => "Militaire",
         ComponentClass.Industrial => "Industriel",

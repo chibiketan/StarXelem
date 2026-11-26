@@ -4,7 +4,7 @@ using System.IO;
 namespace StarXelem.Models;
 
 /// <summary>
-/// Configuration CLI statique : --screen, --screenshot, --close, --load-items, --items-report, --load-ships, --ships-report, --open-loadout, --load-friends, --load-reputations, --grpc-trace
+/// Configuration CLI statique : --screen, --screenshot, --close, --load-items, --items-report, --select-item, --load-ships, --ships-report, --open-loadout, --load-friends, --load-reputations, --grpc-trace
 /// </summary>
 static class AppConfig
 {
@@ -15,6 +15,8 @@ static class AppConfig
     public static bool LoadItems { get; set; }
     /// <summary>Fichier JSON où écrire le détail des objets une fois le chargement terminé.</summary>
     public static string? ItemsReportPath { get; set; }
+    /// <summary>Après le chargement de l'écran Objets, sélectionne le premier objet dont le nom technique contient ce texte.</summary>
+    public static string? SelectItem { get; set; }
     /// <summary>Lance un vrai chargement de Mon hangar, comme un clic sur Actualiser.</summary>
     public static bool LoadShips { get; set; }
     /// <summary>Fichier JSON où écrire le détail des vaisseaux une fois le chargement terminé.</summary>
@@ -49,6 +51,11 @@ static class AppConfig
             else if (arg == "--items-report" && i + 1 < args.Length)
             {
                 ItemsReportPath = Path.GetFullPath(args[++i]);
+                LoadItems = true;
+            }
+            else if (arg == "--select-item" && i + 1 < args.Length)
+            {
+                SelectItem = args[++i];
                 LoadItems = true;
             }
             else if (arg == "--load-ships")
