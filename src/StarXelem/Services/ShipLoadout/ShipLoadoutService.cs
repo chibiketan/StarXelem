@@ -41,7 +41,8 @@ public sealed class ShipLoadoutService : IShipLoadoutService
     private static readonly HashSet<EItemType> MountTypes = [EItemType.Turret, EItemType.TurretBase, EItemType.WeaponMount, EItemType.UtilityTurret];
 
     /// <summary>Types dont on lit la description : les autres objets (portes, sièges…) ne servent qu'à parcourir l'arbre.</summary>
-    private static readonly HashSet<EItemType> DescribedTypes = [.. ComponentTypes, .. GunTypes, .. LauncherTypes, .. MissileTypes, .. MountTypes, .. ModuleTypes];
+    private static readonly HashSet<EItemType> DescribedTypes =
+        [.. ComponentTypes, .. GunTypes, .. LauncherTypes, .. MissileTypes, .. MountTypes, .. ModuleTypes, EItemType.Paints];
 
     private const string EntityClassUrnPrefix = "urn:sc:global:entityclass:uuid:";
     private const string SnapshotsDatasetPrefix = "ship-snapshots:";
@@ -140,6 +141,8 @@ public sealed class ShipLoadoutService : IShipLoadoutService
         {
             saved.Weapons[key] = entry;
         }
+
+        saved.Paint ??= origin.Paint;
 
         return CreateModel(OwnedShipLoadoutSource.Saved, saved, origin, cachedAt);
     }
@@ -471,7 +474,12 @@ public sealed class ShipLoadoutService : IShipLoadoutService
                 var top = hardpoint ?? node;
                 var type = node.Description?.Type;
 
-                if (IsShownComponent(node))
+                if (type == EItemType.Paints)
+                {
+                    // Une seule peinture par vaisseau (port hardpoint_paint) : la première rencontrée est retenue.
+                    flat.Paint ??= node;
+                }
+                else if (IsShownComponent(node))
                 {
                     flat.Components[key] = new FlatEntry(node, top, mounts, [], node.ClassCrc.ToString());
                 }
@@ -549,6 +557,9 @@ public sealed class ShipLoadoutService : IShipLoadoutService
         {
             Source = source,
             CachedAt = cachedAt,
+            Paint = shown.Paint?.Description is { } paint
+                ? new OwnedShipPaintModel(paint.DisplayName, shown.Paint.PortName, origin?.Paint?.Description?.DisplayName)
+                : null,
             ComponentSections = sections,
             Weapons = weapons
                 .OrderBy(row => row.IsMissile)
@@ -656,5 +667,8 @@ public sealed class ShipLoadoutService : IShipLoadoutService
     {
         public Dictionary<string, FlatEntry> Components { get; } = new();
         public Dictionary<string, FlatEntry> Weapons { get; } = new();
+
+        /// <summary>Peinture montée, ou <c>null</c> si le vaisseau n'en porte aucune.</summary>
+        public LoadoutNode? Paint { get; set; }
     }
 }

@@ -197,6 +197,12 @@
                                                     <TextBlock Text="{Binding SourceLabel}" />
                                                 </StackPanel>
                                             </comp:NotchedBorder>
+                                            <!-- Peinture du loadout affiché (réel, sauvegardé ou d'origine) -->
+                                            <comp:NotchedBorder Classes="sx-badge"
+                                                                IsVisible="{Binding Loadout.Paint, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                                                                ToolTip.Tip="{Binding Loadout.Paint.Tooltip, FallbackValue=''}">
+                                                <TextBlock Text="{Binding Loadout.Paint.Name, StringFormat='Peinture : {0}', FallbackValue=''}" />
+                                            </comp:NotchedBorder>
                                         </StackPanel>
                                     </StackPanel>
 

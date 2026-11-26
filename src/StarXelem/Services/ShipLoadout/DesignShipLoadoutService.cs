@@ -11,6 +11,7 @@ public sealed class DesignShipLoadoutService : IShipLoadoutService
     public static OwnedShipLoadoutModel Sample { get; } = new()
     {
         Source = OwnedShipLoadoutSource.Real,
+        Paint = new OwnedShipPaintModel("Gladius Valiant Livery", "hardpoint_paint", null),
         ComponentSections =
         [
             new OwnedShipComponentSection("Générateur", [Component("hardpoint_powerplant", "JS-300", ComponentClass.Civilian, 1, "C")]),

@@ -119,10 +119,20 @@ public class OwnedShipWeaponRow
     public string Tooltip => IsModified && OriginName != null ? $"{PortName}\nD'origine : {OriginName}" : PortName;
 }
 
+/// <summary>Peinture d'un vaisseau possédé, avec celle d'origine (souvent aucune : la peinture de série n'est pas toujours dans le loadout).</summary>
+public record OwnedShipPaintModel(string Name, string PortName, string? OriginName)
+{
+    /// <summary>Infobulle : port et, si elle diffère, peinture d'origine.</summary>
+    public string Tooltip => OriginName != null && OriginName != Name ? $"{PortName}\nD'origine : {OriginName}" : PortName;
+}
+
 /// <summary>Loadout d'un vaisseau possédé, prêt à afficher.</summary>
 public class OwnedShipLoadoutModel
 {
     public required OwnedShipLoadoutSource Source { get; init; }
+
+    /// <summary>Peinture montée, ou <c>null</c> si le loadout n'en contient aucune.</summary>
+    public OwnedShipPaintModel? Paint { get; init; }
     public required IReadOnlyList<OwnedShipComponentSection> ComponentSections { get; init; }
     public required IReadOnlyList<OwnedShipWeaponRow> Weapons { get; init; }
 
