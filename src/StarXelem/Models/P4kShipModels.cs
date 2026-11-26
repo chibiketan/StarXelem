@@ -48,7 +48,7 @@ public class P4kShipComponentModel
     public string SizeLabel => Size > 0 ? Size.ToString() : "—";
     public string WeaponTypeLabel => string.IsNullOrEmpty(WeaponType) ? "—" : WeaponType;
     public string GuidanceLabel => string.IsNullOrEmpty(GuidanceType) ? "—" : GuidanceType;
-    public string DamageLabel => AlphaDamage is > 0 ? AlphaDamage.Value.ToString("N1") : "—";
+    public string DamageLabel => AlphaDamage is > 0 ? DisplayNumber.N1(AlphaDamage.Value) : "—";
     public string ComponentClassLabel => ClassLabel ?? "—";
 
     public string? ClassIconPath

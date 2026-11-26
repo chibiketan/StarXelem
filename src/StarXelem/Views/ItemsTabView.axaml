@@ -26,6 +26,11 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="16,0,0,0" />
         </Style>
+        <!-- Valeur améliorée par le craft : or de la charte -->
+        <Style Selector="Grid.detail-row TextBlock.crafted">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.AccentBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
     </UserControl.Styles>
 
     <!-- La nouvelle charte n'existe qu'en thème sombre : l'écran reste sombre même si Windows est en thème clair. -->
@@ -446,6 +451,51 @@
                                             <TextBlock Text="{Binding EquipmentGrade}" />
                                         </StackPanel>
                                     </comp:NotchedBorder>
+                                </Grid>
+                            </StackPanel>
+
+                            <!-- Arme de vaisseau : dégâts par type, cadence et DPS ; valeurs améliorées en or, base à côté, pour une arme craftée -->
+                            <StackPanel Margin="0,8,0,8"
+                                        DataContext="{Binding WeaponDamage^}"
+                                        IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock x:DataType="models:WeaponDamageDisplay" Classes="sx-caption" Margin="0,0,0,8"
+                                           Text="{Binding CaptionLabel}" />
+                                <ItemsControl x:DataType="models:WeaponDamageDisplay" ItemsSource="{Binding AmountLines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:WeaponDamageLine">
+                                            <Grid Classes="detail-row" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                                <TextBlock Classes="sx-caption" VerticalAlignment="Center" Text="{Binding Name}" />
+                                                <TextBlock Grid.Column="1" FontFamily="{DynamicResource Sx.FontMono}" FontSize="11"
+                                                           Foreground="{DynamicResource Sx.MutedBrush}" VerticalAlignment="Center"
+                                                           IsVisible="{Binding HasBase}" Text="{Binding BaseLabel, StringFormat='base {0}'}" />
+                                                <TextBlock Grid.Column="2" FontFamily="{DynamicResource Sx.FontMono}" FontSize="13"
+                                                           Classes.crafted="{Binding HasBase}" Text="{Binding ValueLabel}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Grid x:DataType="models:WeaponDamageDisplay" Classes="detail-row" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"
+                                      IsVisible="{Binding !IsBeam}">
+                                    <TextBlock Classes="sx-caption" VerticalAlignment="Center" Text="Total par tir" />
+                                    <TextBlock Grid.Column="1" FontFamily="{DynamicResource Sx.FontMono}" FontSize="11" Foreground="{DynamicResource Sx.MutedBrush}"
+                                               VerticalAlignment="Center" Text="{Binding BaseAlphaLabel}" />
+                                    <TextBlock Grid.Column="2" FontFamily="{DynamicResource Sx.FontMono}" FontSize="13"
+                                               Classes.crafted="{Binding IsCrafted}" Text="{Binding AlphaLabel}" />
+                                </Grid>
+                                <Grid x:DataType="models:WeaponDamageDisplay" Classes="detail-row" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"
+                                      IsVisible="{Binding !IsBeam}">
+                                    <TextBlock Classes="sx-caption" VerticalAlignment="Center" Text="Cadence" />
+                                    <TextBlock Grid.Column="1" FontFamily="{DynamicResource Sx.FontMono}" FontSize="11" Foreground="{DynamicResource Sx.MutedBrush}"
+                                               VerticalAlignment="Center" Text="{Binding BaseFireRateLabel}" />
+                                    <TextBlock Grid.Column="2" FontFamily="{DynamicResource Sx.FontMono}" FontSize="13"
+                                               Classes.crafted="{Binding IsCrafted}" Text="{Binding FireRateLabel}" />
+                                </Grid>
+                                <Grid x:DataType="models:WeaponDamageDisplay" Classes="detail-row" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                    <TextBlock Classes="sx-caption" VerticalAlignment="Center" Text="DPS" ToolTip.Tip="Dégâts par seconde en tir soutenu" />
+                                    <TextBlock Grid.Column="1" FontFamily="{DynamicResource Sx.FontMono}" FontSize="11" Foreground="{DynamicResource Sx.MutedBrush}"
+                                               VerticalAlignment="Center" Text="{Binding BaseDpsLabel}" />
+                                    <TextBlock Grid.Column="2" FontFamily="{DynamicResource Sx.FontMono}" FontSize="13" FontWeight="SemiBold"
+                                               Classes.crafted="{Binding IsCrafted}" Text="{Binding DpsLabel}" />
                                 </Grid>
                             </StackPanel>
 

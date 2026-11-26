@@ -22,8 +22,12 @@ public record CraftedModifier(string Name, string ValueLabel);
 /// <summary>Matériau utilisé pour crafter un objet, avec sa qualité (sur 1000).</summary>
 public record CraftedMaterial(string Name, int Quality);
 
-/// <summary>Données de craft d'un objet (variable persistante « Crafting.PersistentItemData »).</summary>
-public record CraftedItemInfo(int Tier, IReadOnlyList<CraftedModifier> Modifiers, IReadOnlyList<CraftedMaterial> Materials)
+/// <summary>
+/// Données de craft d'un objet (variable persistante « Crafting.PersistentItemData »). <paramref name="Factors"/> donne le facteur brut de
+/// chaque propriété améliorée, par nom d'enregistrement (« GPP_Weapon_Damage » → 1,08).
+/// </summary>
+public record CraftedItemInfo(int Tier, IReadOnlyList<CraftedModifier> Modifiers, IReadOnlyList<CraftedMaterial> Materials,
+    IReadOnlyDictionary<string, float>? Factors = null)
 {
     /// <summary>Infobulle du marqueur « Craft » : valeurs améliorées, puis matériaux.</summary>
     public string Tooltip
@@ -96,6 +100,19 @@ public class OwnedShipWeaponRow
 
     public float? AlphaDamage { get; init; }
 
+    /// <summary>Dégâts par type, cadence et DPS (valeurs craft comprises), ou <c>null</c> pour un lanceur, un missile ou un port vide.</summary>
+    public WeaponDamageDisplay? Damage { get; init; }
+
+    public bool HasDamage => Damage != null;
+
+    /// <summary>Dégâts par tir affichés : améliorés si l'arme est craftée.</summary>
+    public string AlphaLabel => Damage?.AlphaLabel ?? DamageLabel;
+
+    public string DpsLabel => Damage?.DpsLabel ?? "—";
+
+    /// <summary>Infobulle des colonnes de dégâts : détail par type et cadence.</summary>
+    public string? DamageTooltip => Damage?.Tooltip;
+
     /// <summary>Vrai pour un missile, une bombe ou leur lanceur.</summary>
     public bool IsMissile { get; init; }
 
@@ -115,7 +132,7 @@ public class OwnedShipWeaponRow
     public bool HasMount => !string.IsNullOrEmpty(MountLabel);
     public string SizeLabel => Size > 0 ? $"S{Size}" : "—";
     public string TypeDisplay => string.IsNullOrEmpty(TypeLabel) ? "—" : TypeLabel;
-    public string DamageLabel => AlphaDamage is > 0 ? AlphaDamage.Value.ToString("N1") : "—";
+    public string DamageLabel => AlphaDamage is > 0 ? DisplayNumber.N1(AlphaDamage.Value) : "—";
     public string Tooltip => IsModified && OriginName != null ? $"{PortName}\nD'origine : {OriginName}" : PortName;
 }
 

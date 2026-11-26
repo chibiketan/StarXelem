@@ -33,7 +33,9 @@ public sealed class DesignShipLoadoutService : IShipLoadoutService
             new OwnedShipWeaponRow
             {
                 HardpointName = "Weapon wing right", PortName = "hardpoint_weapon_wing_right", EquipmentName = "M5A Cannon", Size = 3,
-                TypeLabel = "Laser Cannon", AlphaDamage = 230.4f
+                TypeLabel = "Laser Cannon", AlphaDamage = 230.4f,
+                Damage = new WeaponDamageDisplay(new WeaponDamageStats(0, 230.4f, 0, 0, 0, 0, 150, false),
+                    new WeaponDamageStats(0, 249.1f, 0, 0, 0, 0, 150, false))
             },
             new OwnedShipWeaponRow
             {

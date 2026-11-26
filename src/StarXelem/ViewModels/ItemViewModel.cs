@@ -32,6 +32,7 @@ public partial class ItemViewModel : ViewModelBase
     private bool _isCrafted;
     private readonly Lazy<Task<CraftedItemInfo?>> _crafted;
     private readonly Lazy<Task<string?>> _equipmentClass;
+    private readonly Lazy<Task<WeaponDamageDisplay?>> _weaponDamage;
 
     // Équipements de vaisseau : composants, armes, missiles et leurs supports (les mêmes que la fiche loadout).
     private static readonly HashSet<EItemType> ShipEquipmentTypes =
@@ -106,6 +107,12 @@ public partial class ItemViewModel : ViewModelBase
     /// </summary>
     public Task<string?> EquipmentClass => _equipmentClass.Value;
 
+    /// <summary>
+    /// Dégâts d'une arme de vaisseau (par type, cadence, DPS), avec les valeurs améliorées si elle est craftée, lus à la première demande ;
+    /// null pour les autres objets.
+    /// </summary>
+    public Task<WeaponDamageDisplay?> WeaponDamage => _weaponDamage.Value;
+
 //    public string? TypeGuid => _entityClassProperties?.Guid;
 //    public string? TypeName => _entityClassProperties?.ClassName;
     // Mise en cache : le nom est lu à chaque affichage de cellule, tri et filtrage. Sans cela, chaque accès lançait
@@ -139,6 +146,9 @@ public partial class ItemViewModel : ViewModelBase
             ? _parent.ReadCraftedInfoAsync(entityItemResult)
             : Task.FromResult<CraftedItemInfo?>(null));
         _equipmentClass = new Lazy<Task<string?>>(GetEquipmentClassAsync);
+        _weaponDamage = new Lazy<Task<WeaponDamageDisplay?>>(() => ItemType == EItemType.WeaponGun
+            ? _parent.ReadWeaponDamageAsync(entityItemResult, Crafted)
+            : Task.FromResult<WeaponDamageDisplay?>(null));
     }
 
     private async Task<string?> GetEquipmentClassAsync()

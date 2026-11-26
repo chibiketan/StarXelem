@@ -625,6 +625,9 @@ public sealed class ShipLoadoutService : IShipLoadoutService
             Size = description.Size,
             TypeLabel = isRemoved ? null : typeLabel,
             AlphaDamage = isRemoved || isMissile ? null : description.AlphaDamage,
+            Damage = isRemoved || isMissile || description.Damage is not { } stats
+                ? null
+                : new WeaponDamageDisplay(stats, stats.WithCraftedFactors(entry.Node.Crafted?.Factors)),
             IsMissile = isMissile,
             IsModified = isModified,
             IsRemoved = isRemoved,

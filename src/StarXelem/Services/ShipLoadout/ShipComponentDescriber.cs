@@ -51,12 +51,12 @@ public sealed partial class ShipComponentDescriber
 
         var grade = attachDef.Grade > 0 ? new string((char)(attachDef.Grade - 1 + 'A'), 1) : string.Empty;
         string? weaponType = null;
-        float? alphaDamage = null;
+        WeaponDamageStats? damage = null;
         string? guidanceType = null;
 
         if (attachDef.Type == EItemType.WeaponGun)
         {
-            (weaponType, alphaDamage) = DescribeWeapon(entityClass, technicalName, displayName);
+            (weaponType, damage) = DescribeWeapon(entityClass, technicalName, displayName);
         }
         else if (attachDef.Type == EItemType.Missile)
         {
@@ -65,16 +65,105 @@ public sealed partial class ShipComponentDescriber
 
         var recordId = entityClass.selfId != default ? entityClass.selfId.ToString() : null;
 
-        return new ShipComponentDescription(attachDef.Type, displayName, componentClass, attachDef.Size, grade, weaponType, guidanceType, alphaDamage,
+        return new ShipComponentDescription(attachDef.Type, displayName, componentClass, attachDef.Size, grade, weaponType, guidanceType, damage,
             technicalName, recordId);
     }
 
-    private static (string? WeaponType, float? AlphaDamage) DescribeWeapon(EntityClassDefinition entityClass, string? technicalName, string displayName)
+    /// <summary>
+    /// Dégâts d'une arme de vaisseau (définition chargée avec une profondeur d'au moins 3), ou <c>null</c> si ce n'est pas une arme ou si ses
+    /// dégâts sont inconnus.
+    /// </summary>
+    public static WeaponDamageStats? DescribeWeaponDamage(EntityClassDefinition entityClass)
+    {
+        var ammoParams = entityClass.Components.OfType<SAmmoContainerComponentParams>().FirstOrDefault()?.ammoParamsRecord;
+        var fireActions = entityClass.Components.OfType<SCItemWeaponComponentParams>().FirstOrDefault()?.fireActions ?? [];
+
+        if (ammoParams != null)
+        {
+            var projectile = ammoParams.projectileParams switch
+            {
+                BulletProjectileParams bullet => bullet.damage as DamageInfo,
+                TachyonProjectileParams tachyon => tachyon.damage as DamageInfo,
+                _ => null
+            };
+
+            // Munitions explosives (Jericho, Suckerpunch) : dégâts de détonation.
+            if ((projectile == null || Sum(projectile) <= 1) && ammoParams.projectileParams?.detonationParams?.explosionParams?.damage is DamageInfo detonation)
+            {
+                projectile = detonation;
+            }
+
+            if (projectile != null && Sum(projectile) > 0)
+            {
+                // Mode de tir principal : le premier de la liste.
+                var (fireRate, launcher) = ResolveFireRate(fireActions.FirstOrDefault(), 0);
+                var pellets = launcher?.pelletCount is > 0 ? launcher.pelletCount : 1;
+                var multiplier = launcher?.damageMultiplier is > 0 ? launcher.damageMultiplier : 1f;
+                return Scale(projectile, pellets * multiplier, fireRate, false);
+            }
+        }
+
+        // Rayon (Supremacy-10T) : dégâts par seconde.
+        var beam = fireActions.OfType<SWeaponActionFireBeamParams>().FirstOrDefault(action => action.damagePerSecond is DamageInfo);
+        return beam?.damagePerSecond is DamageInfo beamDamage && Sum(beamDamage) > 0 ? Scale(beamDamage, 1f, null, true) : null;
+    }
+
+    private static WeaponDamageStats Scale(DamageInfo damage, float factor, float? fireRate, bool isBeam) => new(
+        damage.DamagePhysical * factor, damage.DamageEnergy * factor, damage.DamageDistortion * factor, damage.DamageThermal * factor,
+        damage.DamageBiochemical * factor, damage.DamageStun * factor, fireRate, isBeam);
+
+    /// <summary>
+    /// Cadence soutenue d'un mode de tir, en tirs par minute, et lanceur (nombre de plombs). Une rafale compte son temps de recharge, un tir chargé
+    /// son temps de charge ; une séquence (canons alternés) prend la cadence de sa première étape.
+    /// </summary>
+    private static (float? FireRate, SProjectileLauncher? Launcher) ResolveFireRate(SWeaponActionParams? action, int depth)
+    {
+        if (depth > 4)
+        {
+            return (null, null);
+        }
+
+        switch (action)
+        {
+            case SWeaponActionFireSingleParams single:
+                return (single.fireRate > 0 ? single.fireRate : null, single.launchParams as SProjectileLauncher);
+            case SWeaponActionFireRapidParams rapid:
+                return (rapid.fireRate > 0 ? rapid.fireRate : null, rapid.launchParams as SProjectileLauncher);
+            case SWeaponActionFireBurstParams burst:
+            {
+                if (burst.fireRate <= 0)
+                {
+                    return (null, burst.launchParams as SProjectileLauncher);
+                }
+
+                var shots = Math.Max((int)burst.shotCount, 1);
+                var burstSeconds = shots * 60f / burst.fireRate + Math.Max(burst.cooldownTime, 0f);
+                return (shots * 60f / burstSeconds, burst.launchParams as SProjectileLauncher);
+            }
+            case SWeaponActionFireChargedParams charged:
+            {
+                var (innerRate, launcher) = ResolveFireRate(charged.weaponAction, depth + 1);
+                if (innerRate is not > 0)
+                {
+                    return (null, launcher);
+                }
+
+                var cycleSeconds = 60f / innerRate.Value + Math.Max(charged.chargeTime, 0f) + Math.Max(charged.cooldownTime, 0f);
+                return (60f / cycleSeconds, launcher);
+            }
+            case SWeaponActionSequenceParams sequence:
+                return ResolveFireRate(sequence.sequenceEntries?.FirstOrDefault()?.weaponAction, depth + 1);
+            default:
+                return (null, null);
+        }
+    }
+
+    private static (string? WeaponType, WeaponDamageStats? Damage) DescribeWeapon(EntityClassDefinition entityClass, string? technicalName, string displayName)
     {
         string? weaponType = null;
-        float? alphaDamage = null;
+        var damage = DescribeWeaponDamage(entityClass);
 
-        // Type de munition et dégâts : lus dans SAmmoContainerComponentParams (profondeur de chargement >= 3).
+        // Type de munition : lu dans SAmmoContainerComponentParams (profondeur de chargement >= 3).
         var ammoParams = entityClass.Components.OfType<SAmmoContainerComponentParams>().FirstOrDefault()?.ammoParamsRecord;
         if (ammoParams != null)
         {
@@ -87,35 +176,6 @@ public sealed partial class ShipComponentDescriber
                 AmmoCategory.Electron => "Electron",
                 _ => null
             };
-
-            var damageBase = ammoParams.projectileParams switch
-            {
-                BulletProjectileParams bullet => bullet.damage,
-                TachyonProjectileParams tachyon => tachyon.damage,
-                _ => null
-            };
-            if (damageBase is DamageInfo damageInfo)
-            {
-                alphaDamage = Sum(damageInfo);
-            }
-
-            // Munitions explosives (Jericho, Suckerpunch) : dégâts de détonation.
-            if (alphaDamage is null or <= 1 && ammoParams.projectileParams?.detonationParams?.explosionParams?.damage is DamageInfo detonation)
-            {
-                alphaDamage = Sum(detonation);
-            }
-
-            // Rayon (Supremacy-10T) : dégâts par seconde.
-            if (alphaDamage is null or <= 0)
-            {
-                var beam = entityClass.Components.OfType<SCItemWeaponComponentParams>().FirstOrDefault()?.fireActions?
-                    .OfType<SWeaponActionFireBeamParams>()
-                    .FirstOrDefault(action => action.damagePerSecond is DamageInfo);
-                if (beam?.damagePerSecond is DamageInfo beamDamage)
-                {
-                    alphaDamage = Sum(beamDamage);
-                }
-            }
 
             if (ammoTypeName != null)
             {
@@ -133,7 +193,7 @@ public sealed partial class ShipComponentDescriber
                 : subtype;
         }
 
-        return (weaponType, alphaDamage);
+        return (weaponType, damage);
     }
 
     private static string? DescribeGuidance(EntityClassDefinition entityClass)
@@ -215,6 +275,10 @@ public sealed record ShipComponentDescription(
     string Grade,
     string? WeaponType,
     string? GuidanceType,
-    float? AlphaDamage,
+    WeaponDamageStats? Damage,
     string? TechnicalName,
-    string? RecordId);
+    string? RecordId)
+{
+    /// <summary>Dégâts d'un tir (par seconde pour un rayon), ou <c>null</c> si l'objet n'est pas une arme.</summary>
+    public float? AlphaDamage => Damage?.Total;
+}

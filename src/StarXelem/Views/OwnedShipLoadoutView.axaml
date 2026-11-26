@@ -107,6 +107,10 @@
         <Style Selector="Border.table-row TextBlock.mono">
             <Setter Property="FontFamily" Value="{DynamicResource Sx.FontMono}" />
         </Style>
+        <Style Selector="Border.table-row TextBlock.crafted">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.AccentBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
         <Style Selector="TextBlock.removed">
             <Setter Property="Foreground" Value="{DynamicResource Sx.MutedBrush}" />
             <Setter Property="FontStyle" Value="Italic" />
@@ -335,20 +339,21 @@
                                 <StackPanel IsVisible="{Binding HasWeapons}">
                                     <TextBlock Classes="section-title" Text="Armes et missiles" />
                                     <Border Classes="table-head">
-                                        <Grid ColumnDefinitions="2*,3*,60,2*,90,90" ColumnSpacing="12">
+                                        <Grid ColumnDefinitions="2*,3*,60,2*,2*,90,90" ColumnSpacing="12">
                                             <TextBlock Text="Point d'emport" />
                                             <TextBlock Grid.Column="1" Text="Équipement" />
                                             <TextBlock Grid.Column="2" Text="Taille" />
                                             <TextBlock Grid.Column="3" Text="Type" />
-                                            <TextBlock Grid.Column="4" Text="Dégâts" ToolTip.Tip="Dégâts par tir" />
-                                            <TextBlock Grid.Column="5" Text="Écart" />
+                                            <TextBlock Grid.Column="4" Text="Dégâts" ToolTip.Tip="Dégâts par tir, par type (par seconde pour un rayon)" />
+                                            <TextBlock Grid.Column="5" Text="DPS" ToolTip.Tip="Dégâts par seconde en tir soutenu" />
+                                            <TextBlock Grid.Column="6" Text="Écart" />
                                         </Grid>
                                     </Border>
                                     <ItemsControl ItemsSource="{Binding Weapons}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="models:OwnedShipWeaponRow">
                                                 <Border Classes="table-row" Background="Transparent" ToolTip.Tip="{Binding Tooltip}">
-                                                    <Grid ColumnDefinitions="2*,3*,60,2*,90,90" ColumnSpacing="12">
+                                                    <Grid ColumnDefinitions="2*,3*,60,2*,2*,90,90" ColumnSpacing="12">
                                                         <StackPanel VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding HardpointName}" />
                                                             <TextBlock Classes="mono muted small" Text="{Binding PortName}" />
@@ -366,8 +371,25 @@
                                                         </StackPanel>
                                                         <TextBlock Grid.Column="2" Classes="mono" Text="{Binding SizeLabel}" />
                                                         <TextBlock Grid.Column="3" Classes="muted" Text="{Binding TypeDisplay}" />
-                                                        <TextBlock Grid.Column="4" Classes="mono" Text="{Binding DamageLabel}" />
-                                                        <comp:NotchedBorder Grid.Column="5"
+                                                        <!-- Dégâts par tir : valeur améliorée en or pour une arme craftée, base et détail par type dessous -->
+                                                        <StackPanel Grid.Column="4" VerticalAlignment="Center" Background="Transparent"
+                                                                    ToolTip.Tip="{Binding DamageTooltip}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                <TextBlock Classes="mono" Classes.crafted="{Binding Damage.IsCrafted, FallbackValue=False}" Text="{Binding AlphaLabel}" />
+                                                                <TextBlock Classes="mono muted small"
+                                                                           IsVisible="{Binding Damage.BaseAlphaLabel, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                                                                           Text="{Binding Damage.BaseAlphaLabel, FallbackValue=''}" />
+                                                            </StackPanel>
+                                                            <TextBlock Classes="muted small" IsVisible="{Binding HasDamage}" Text="{Binding Damage.AmountsLabel, FallbackValue=''}" />
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="5" VerticalAlignment="Center" Background="Transparent"
+                                                                    ToolTip.Tip="{Binding DamageTooltip}">
+                                                            <TextBlock Classes="mono" Classes.crafted="{Binding Damage.IsCrafted, FallbackValue=False}" Text="{Binding DpsLabel}" />
+                                                            <TextBlock Classes="mono muted small"
+                                                                       IsVisible="{Binding Damage.BaseDpsLabel, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                                                                       Text="{Binding Damage.BaseDpsLabel, FallbackValue=''}" />
+                                                        </StackPanel>
+                                                        <comp:NotchedBorder Grid.Column="6"
                                                                             Classes="sx-badge warning"
                                                                             HorizontalAlignment="Left"
                                                                             VerticalAlignment="Center"
