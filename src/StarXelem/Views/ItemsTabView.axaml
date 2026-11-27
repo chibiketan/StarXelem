@@ -234,6 +234,17 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate x:DataType="models:ItemViewModel">
                                             <DockPanel Margin="12,0,10,0" VerticalAlignment="Center">
+                                                <!-- Objet bricked (rouge) ou loué (bleu) : date de début en infobulle -->
+                                                <comp:NotchedBorder DockPanel.Dock="Right"
+                                                                    Classes="sx-badge"
+                                                                    Classes.danger="{Binding Ownership.IsBricked, FallbackValue=False}"
+                                                                    Classes.info="{Binding Ownership.IsRented, FallbackValue=False}"
+                                                                    Margin="8,0,0,0"
+                                                                    Cursor="Help"
+                                                                    IsVisible="{Binding HasOwnershipBadge}"
+                                                                    ToolTip.Tip="{Binding Ownership.Tooltip, FallbackValue=''}">
+                                                    <TextBlock Text="{Binding Ownership.Label, FallbackValue=''}" />
+                                                </comp:NotchedBorder>
                                                 <!-- Objet crafté : valeurs améliorées en infobulle, détail complet dans le panneau latéral -->
                                                 <comp:NotchedBorder DockPanel.Dock="Right"
                                                                     Classes="sx-badge craft"
@@ -403,6 +414,24 @@
                                        TextWrapping="Wrap"
                                        Margin="0,4,0,18"
                                        Text="{Binding Name^, FallbackValue=Chargement}" />
+
+                            <!-- Objet bricked ou loué : explication et date de début -->
+                            <comp:NotchedBorder CutSize="10"
+                                                Padding="14,10"
+                                                Margin="0,0,0,16"
+                                                Background="{DynamicResource Sx.DangerSoftBrush}"
+                                                IsVisible="{Binding Ownership.IsBricked, FallbackValue=False}">
+                                <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Sx.TextBrush}"
+                                           Text="{Binding Ownership.Tooltip, FallbackValue=''}" />
+                            </comp:NotchedBorder>
+                            <comp:NotchedBorder CutSize="10"
+                                                Padding="14,10"
+                                                Margin="0,0,0,16"
+                                                Background="{DynamicResource Sx.InfoSoftBrush}"
+                                                IsVisible="{Binding Ownership.IsRented, FallbackValue=False}">
+                                <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Sx.TextBrush}"
+                                           Text="{Binding Ownership.Tooltip, FallbackValue=''}" />
+                            </comp:NotchedBorder>
 
                             <Grid ColumnDefinitions="Auto,*"
                                   ColumnSpacing="10"

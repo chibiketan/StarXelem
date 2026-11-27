@@ -86,7 +86,9 @@ public sealed class ShipLoadoutService : IShipLoadoutService
             CollectPortNames(origin, originPortNames);
             var real = await BuildRealNodesAsync(ship, shipDefinition, originPortNames, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
-            return CreateModel(OwnedShipLoadoutSource.Real, Flatten(real), originEntries);
+            var model = CreateModel(OwnedShipLoadoutSource.Real, Flatten(real), originEntries);
+            model.ShipOwnership = ItemOwnership.From(ship.EntityProperties?.EntityNodeProperties);
+            return model;
         }
 
         // Un vaisseau jamais demandé n'a pas de snapshot : inutile d'interroger le serveur.
@@ -429,7 +431,8 @@ public sealed class ShipLoadoutService : IShipLoadoutService
             var node = new LoadoutNode(portName, portCrc, properties.ClassGuidCrc)
             {
                 Description = isDescribed && definition != null ? await DescribeAsync(definition, record!.RecordName).ConfigureAwait(false) : null,
-                Crafted = await _craftedReader.ReadAsync(child.EntitySnapshot?.Variables, (EItemType)properties.ItemTypeEnum, definition).ConfigureAwait(false)
+                Crafted = await _craftedReader.ReadAsync(child.EntitySnapshot?.Variables, (EItemType)properties.ItemTypeEnum, definition).ConfigureAwait(false),
+                Ownership = ItemOwnership.From(properties)
             };
             node.Children.AddRange(await BuildRealChildrenAsync(properties.Geid, definition, byParent, originPortNames, depth + 1, token).ConfigureAwait(false));
             nodes.Add(node);
@@ -582,7 +585,8 @@ public sealed class ShipLoadoutService : IShipLoadoutService
             IsModified = isModified,
             IsRemoved = isRemoved,
             OriginName = reference?.Node.Description?.DisplayName,
-            Crafted = isRemoved ? null : entry.Node.Crafted
+            Crafted = isRemoved ? null : entry.Node.Crafted,
+            Ownership = isRemoved ? null : entry.Node.Ownership
         };
 
         return (description.Type, model);
@@ -632,7 +636,8 @@ public sealed class ShipLoadoutService : IShipLoadoutService
             IsModified = isModified,
             IsRemoved = isRemoved,
             OriginName = reference?.Node.Description?.DisplayName,
-            Crafted = isRemoved ? null : entry.Node.Crafted
+            Crafted = isRemoved ? null : entry.Node.Crafted,
+            Ownership = isRemoved ? null : entry.Node.Ownership
         };
     }
 
@@ -654,6 +659,9 @@ public sealed class ShipLoadoutService : IShipLoadoutService
 
         /// <summary>Données de craft (loadouts réel et sauvegardé uniquement), ou <c>null</c> si l'objet n'est pas crafté.</summary>
         public CraftedItemInfo? Crafted { get; init; }
+
+        /// <summary>Objet loué ou bricked (loadout réel uniquement : l'information vient de l'entitygraph), sinon <c>null</c>.</summary>
+        public ItemOwnership? Ownership { get; init; }
 
         public List<LoadoutNode> Children { get; } = [];
     }

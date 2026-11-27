@@ -201,6 +201,18 @@
                                                     <TextBlock Text="{Binding SourceLabel}" />
                                                 </StackPanel>
                                             </comp:NotchedBorder>
+                                            <!-- Vaisseau bricked ou loué (loadout réel uniquement) -->
+                                            <comp:NotchedBorder Classes="sx-badge"
+                                                                Classes.danger="{Binding Loadout.ShipOwnership.IsBricked, FallbackValue=False}"
+                                                                Classes.info="{Binding Loadout.ShipOwnership.IsRented, FallbackValue=False}"
+                                                                Cursor="Help"
+                                                                IsVisible="{Binding Loadout.ShipOwnership, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                                                                ToolTip.Tip="{Binding Loadout.ShipOwnership.Tooltip, FallbackValue=''}">
+                                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                                    <Ellipse />
+                                                    <TextBlock Text="{Binding Loadout.ShipOwnership.Label, FallbackValue=''}" />
+                                                </StackPanel>
+                                            </comp:NotchedBorder>
                                             <!-- Peinture du loadout affiché (réel, sauvegardé ou d'origine) -->
                                             <comp:NotchedBorder Classes="sx-badge"
                                                                 IsVisible="{Binding Loadout.Paint, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
@@ -290,6 +302,16 @@
                                                                       ToolTip.Tip="{Binding Tooltip}">
                                                                     <DockPanel>
                                                                         <comp:NotchedBorder DockPanel.Dock="Right"
+                                                                                            Classes="sx-badge"
+                                                                                            Classes.danger="{Binding Ownership.IsBricked, FallbackValue=False}"
+                                                                                            Classes.info="{Binding Ownership.IsRented, FallbackValue=False}"
+                                                                                            Margin="8,0,0,0"
+                                                                                            Cursor="Help"
+                                                                                            IsVisible="{Binding HasOwnershipBadge}"
+                                                                                            ToolTip.Tip="{Binding Ownership.Tooltip, FallbackValue=''}">
+                                                                            <TextBlock Text="{Binding Ownership.Label, FallbackValue=''}" />
+                                                                        </comp:NotchedBorder>
+                                                                        <comp:NotchedBorder DockPanel.Dock="Right"
                                                                                             Classes="sx-badge craft"
                                                                                             Margin="8,0,0,0"
                                                                                             IsVisible="{Binding IsCrafted}"
@@ -365,6 +387,14 @@
                                                                                     IsVisible="{Binding IsCrafted}"
                                                                                     ToolTip.Tip="{Binding Crafted.Tooltip, FallbackValue=''}">
                                                                     <TextBlock Text="Craft" />
+                                                                </comp:NotchedBorder>
+                                                                <comp:NotchedBorder Classes="sx-badge"
+                                                                                    Classes.danger="{Binding Ownership.IsBricked, FallbackValue=False}"
+                                                                                    Classes.info="{Binding Ownership.IsRented, FallbackValue=False}"
+                                                                                    Cursor="Help"
+                                                                                    IsVisible="{Binding HasOwnershipBadge}"
+                                                                                    ToolTip.Tip="{Binding Ownership.Tooltip, FallbackValue=''}">
+                                                                    <TextBlock Text="{Binding Ownership.Label, FallbackValue=''}" />
                                                                 </comp:NotchedBorder>
                                                             </StackPanel>
                                                             <TextBlock Classes="muted small" IsVisible="{Binding HasMount}" Text="{Binding MountLabel, StringFormat='sur {0}'}" />

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Sc.External.Common.Game.V1;
 using Sc.External.Services.Entitygraph.V1;
 using StarBreaker.DataCoreGenerated;
 using StarXelem.Data;
@@ -51,6 +52,16 @@ public partial class ItemViewModel : ViewModelBase
     public string ItemTypeLabel => ItemTypeLabels.Get(ItemType);
     public EItemSubType ItemSubType => (EItemSubType)_entityNodeProperties.EntityNodeProperties.ItemSubTypeEnum;
     public uint LocationId => _entityNodeProperties.EntityNodeProperties.LocationId;
+
+    /// <summary>Statut de propriété (imprimé, loué, bricked…) porté par le nœud de l'entitygraph.</summary>
+    public OwnershipStatus OwnershipStatus => _entityNodeProperties.EntityNodeProperties.OwnershipStatus;
+
+    /// <summary>Horodatage du statut de propriété (début du bricking, imprint…), ou null s'il n'est pas renseigné.</summary>
+    public System.DateTime? OwnershipTimestamp => ItemOwnership.ToDate(_entityNodeProperties.EntityNodeProperties.OwnershipTimestamp);
+
+    /// <summary>Objet loué ou bricked, à signaler ; null pour un objet ordinaire.</summary>
+    public ItemOwnership? Ownership => ItemOwnership.From(_entityNodeProperties.EntityNodeProperties);
+    public bool HasOwnershipBadge => Ownership != null;
     public string? StowLocation => null;
     public string? StowShard => null;
     public string? LocalTypeName => _scItem?.TechnicalName;

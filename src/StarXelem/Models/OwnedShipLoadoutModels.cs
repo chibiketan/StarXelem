@@ -58,6 +58,11 @@ public class OwnedShipComponentModel : P4kShipComponentModel
 
     public bool IsCrafted => Crafted != null;
 
+    /// <summary>Composant loué ou bricked (loadout réel uniquement), sinon <c>null</c>.</summary>
+    public ItemOwnership? Ownership { get; init; }
+
+    public bool HasOwnershipBadge => Ownership != null;
+
     /// <summary>Vrai si le composant diffère de celui d'origine sur ce port.</summary>
     public bool IsModified { get; init; }
 
@@ -129,6 +134,11 @@ public class OwnedShipWeaponRow
 
     public bool IsCrafted => Crafted != null;
 
+    /// <summary>Équipement loué ou bricked (loadout réel uniquement), sinon <c>null</c>.</summary>
+    public ItemOwnership? Ownership { get; init; }
+
+    public bool HasOwnershipBadge => Ownership != null;
+
     public bool HasMount => !string.IsNullOrEmpty(MountLabel);
     public string SizeLabel => Size > 0 ? $"S{Size}" : "—";
     public string TypeDisplay => string.IsNullOrEmpty(TypeLabel) ? "—" : TypeLabel;
@@ -150,6 +160,9 @@ public class OwnedShipLoadoutModel
 
     /// <summary>Peinture montée, ou <c>null</c> si le loadout n'en contient aucune.</summary>
     public OwnedShipPaintModel? Paint { get; init; }
+
+    /// <summary>Vaisseau loué ou bricked (loadout réel uniquement), sinon <c>null</c>.</summary>
+    public ItemOwnership? ShipOwnership { get; set; }
     public required IReadOnlyList<OwnedShipComponentSection> ComponentSections { get; init; }
     public required IReadOnlyList<OwnedShipWeaponRow> Weapons { get; init; }
 

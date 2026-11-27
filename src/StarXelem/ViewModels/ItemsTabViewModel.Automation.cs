@@ -113,7 +113,9 @@ public partial class ItemsTabViewModel
                 ParentLoaded = parent != null,
                 ParentClassGuidCrc = parent?.ClassGuidCrc,
                 ParentTechnicalName = parent?.LocalTypeName,
-                ParentType = parent?.ItemType.ToString()
+                ParentType = parent?.ItemType.ToString(),
+                OwnershipStatus = item.OwnershipStatus.ToString(),
+                OwnershipTimestamp = item.OwnershipTimestamp
             });
         }
 

@@ -49,8 +49,10 @@ public partial class ShipTabViewModel
     {
         Dispatcher.UIThread.VerifyAccess();
 
-        var ship = _allShips.FirstOrDefault(s => s.Name.Contains(shipName, StringComparison.CurrentCultureIgnoreCase)
-                                                 || s.Shipname.Contains(shipName, StringComparison.CurrentCultureIgnoreCase));
+        // Un nom de modèle exact l'emporte : sinon « RSI Aurora Mk II » ouvrait le premier vaisseau dont le nom personnalisé le contenait.
+        var ship = _allShips.FirstOrDefault(s => s.Shipname.Equals(shipName, StringComparison.CurrentCultureIgnoreCase))
+                   ?? _allShips.FirstOrDefault(s => s.Name.Contains(shipName, StringComparison.CurrentCultureIgnoreCase)
+                                                    || s.Shipname.Contains(shipName, StringComparison.CurrentCultureIgnoreCase));
         if (ship == null)
         {
             return false;
