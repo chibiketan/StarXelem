@@ -70,10 +70,11 @@ public sealed class GrpcDataCache : IGrpcDataCache
 
     /// <summary>
     /// Empreinte du format des entrées : version du format de l'application et identifiant du module qui porte les définitions gRPC.
-    /// Une mise à jour de <c>StarBreaker.Grpc.dll</c> (nouvelle version des échanges avec le jeu) change l'empreinte.
+    /// Une mise à jour de <c>StarBreaker.Grpc.dll</c> (nouvelle version des échanges avec le jeu) change l'empreinte. Le type de référence doit
+    /// venir de cette DLL : un type de l'application (<c>EntityItemQueryResult</c>) changeait l'empreinte, et vidait le cache, à chaque compilation.
     /// </summary>
     public static string Fingerprint { get; } = string.Create(CultureInfo.InvariantCulture,
-        $"{SchemaVersion}:{typeof(EntityItemQueryResult).Assembly.ManifestModule.ModuleVersionId:N}");
+        $"{SchemaVersion}:{typeof(EntityNodeProperties).Assembly.ManifestModule.ModuleVersionId:N}");
 
     /// <inheritdoc />
     public async Task<CachedDataset<byte[]>?> LoadAsync(string datasetKey, CancellationToken token = default)
