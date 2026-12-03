@@ -380,9 +380,17 @@ public partial class MainWindowViewModel : ViewModelBase
             // On termine par attendre l'initialisation du client gRPC
             await RunRebuildWithPopupAsync().ConfigureAwait(false);
             // La base locale est prête : les données du dernier chargement peuvent être réaffichées sans attendre le jeu.
+            // Un cache défaillant ne doit ni bloquer les autres écrans ni faire échouer le chargement du P4K.
             foreach (var page in Pages.OfType<ICachedDataPage>())
             {
-                await page.RestoreCachedDataAsync().ConfigureAwait(false);
+                try
+                {
+                    await page.RestoreCachedDataAsync().ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "Réaffichage du cache impossible pour {Page}", page.GetType().Name);
+                }
             }
             _startupDataLoaded.TrySetResult();
             await initClientTask;

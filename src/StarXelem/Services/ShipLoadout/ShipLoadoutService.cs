@@ -179,6 +179,7 @@ public sealed class ShipLoadoutService : IShipLoadoutService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Loadout sauvegardé illisible dans le cache pour {Urn}", urn);
+            await _dataCache.InvalidateAsync(datasetKey, token).ConfigureAwait(false);
             return (null, null);
         }
     }

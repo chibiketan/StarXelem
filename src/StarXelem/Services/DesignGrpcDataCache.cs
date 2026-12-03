@@ -18,4 +18,10 @@ public class DesignGrpcDataCache : IGrpcDataCache
     {
         return Task.CompletedTask;
     }
+
+    /// <inheritdoc />
+    public Task InvalidateAsync(string datasetKey, CancellationToken token = default)
+    {
+        return Task.CompletedTask;
+    }
 }

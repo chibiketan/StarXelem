@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
@@ -162,7 +163,14 @@ public class ReputationService : IReputationService
         // entity(extraire le geid pour avoir la faction) => scopeName pour avoir le scope => standing.name pour récupérer le standing (inutile, on se base sur la valeur de réputation et en déduit le standing)
         foreach (var playerRep in playerReputations)
         {
-            var geid = ulong.Parse(playerRep.Reputation.Entity.Split(":")[^1]);
+            // Une réputation dont l'identifiant n'a pas la forme attendue (format du jeu modifié) est ignorée, sans bloquer les autres.
+            if (playerRep.Reputation?.Entity is not { } entity
+                || !ulong.TryParse(entity.Split(':')[^1], NumberStyles.None, CultureInfo.InvariantCulture, out var geid))
+            {
+                _logger.LogWarning("Réputation ignorée : entité {Entity} inattendue", playerRep.Reputation?.Entity);
+                continue;
+            }
+
             // Match playerRep.Contractor with contractorMap
             if (!contractorMap.TryGetValue(geid, out var contractor))
             {
@@ -257,6 +265,7 @@ public class ReputationService : IReputationService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Réputations illisibles dans le cache");
+            await _dataCache.InvalidateAsync(DatasetKey).ConfigureAwait(false);
             return null;
         }
     }

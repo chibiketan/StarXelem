@@ -65,6 +65,7 @@ public sealed class ObtainedBlueprintService : IObtainedBlueprintService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Blueprints obtenus illisibles dans le cache");
+            await _dataCache.InvalidateAsync(DatasetKey, token).ConfigureAwait(false);
             return null;
         }
     }

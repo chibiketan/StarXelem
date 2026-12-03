@@ -69,7 +69,9 @@ public partial class ShipTabViewModel : ICachedDataPage
         }
         catch (Exception ex)
         {
+            // Données d'un format que cette version ne sait plus relire : supprimées, le prochain chargement les recrée.
             _logger.LogError(ex, "Impossible de réafficher les vaisseaux enregistrés");
+            await _dataCache.InvalidateAsync(ShipsDatasetKey);
         }
         finally
         {

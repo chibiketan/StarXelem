@@ -52,7 +52,7 @@ public static class GrpcCachePayload
         using var stream = new MemoryStream(payload, writable: false);
         while (stream.Position < stream.Length)
         {
-            messages.Add(parser.ParseDelimitedFrom(stream));
+            messages.Add(ReadDelimited(stream, parser));
         }
 
         return messages;
@@ -142,16 +142,26 @@ public static class GrpcCachePayload
         while (stream.Position < stream.Length)
         {
             var flags = reader.ReadByte();
-            var ship = new SpaceshipModel(Entitlement.Parser.ParseDelimitedFrom(stream));
+            if ((flags & ~(HasStowContext | HasEntityProperties | HasResolvedLocation)) != 0)
+            {
+                throw new InvalidDataException("Vaisseau d'un format inconnu dans le cache");
+            }
+
+            var ship = new SpaceshipModel(ReadDelimited(stream, Entitlement.Parser));
             if ((flags & HasStowContext) != 0)
             {
-                ship.StowContext = EntityStowContext.Parser.ParseDelimitedFrom(stream);
+                ship.StowContext = ReadDelimited(stream, EntityStowContext.Parser);
             }
 
             if ((flags & HasEntityProperties) != 0)
             {
                 ship.EntityProperties = ReadItem(stream);
                 var attachedCount = reader.Read7BitEncodedInt();
+                if (attachedCount < 0 || attachedCount > stream.Length - stream.Position)
+                {
+                    throw new InvalidDataException("Nombre d'objets montés incohérent dans le cache");
+                }
+
                 var attached = new List<EntityItemQueryResult>(attachedCount);
                 for (var index = 0; index < attachedCount; index++)
                 {
@@ -194,6 +204,36 @@ public static class GrpcCachePayload
         return JsonSerializer.Deserialize<T>(payload);
     }
 
+    // Relit un message précédé de sa taille, comme ParseDelimitedFrom, mais refuse une taille qui dépasse le contenu restant :
+    // ParseDelimitedFrom tronquerait le message en silence et rendrait des données fausses au lieu d'une erreur.
+    private static T ReadDelimited<T>(Stream stream, MessageParser<T> parser) where T : IMessage<T>
+    {
+        var length = 0;
+        for (var shift = 0; ; shift += 7)
+        {
+            var value = stream.ReadByte();
+            if (value < 0 || shift > 28)
+            {
+                throw new InvalidDataException("Taille de message illisible dans le cache");
+            }
+
+            length |= (value & 0x7F) << shift;
+            if ((value & 0x80) == 0)
+            {
+                break;
+            }
+        }
+
+        if (length < 0 || length > stream.Length - stream.Position)
+        {
+            throw new InvalidDataException("Message tronqué dans le cache");
+        }
+
+        var buffer = new byte[length];
+        stream.ReadExactly(buffer);
+        return parser.ParseFrom(buffer);
+    }
+
     private static void WriteItem(Stream stream, EntityItemQueryResult item)
     {
         var flags = (byte)((item.EntityNodeProperties != null ? HasNodeProperties : 0)
@@ -215,12 +255,17 @@ public static class GrpcCachePayload
             throw new EndOfStreamException("Objet tronqué dans le cache");
         }
 
+        if ((flags & ~(HasNodeProperties | HasSnapshot | HasEdge | HasClassProperties)) != 0)
+        {
+            throw new InvalidDataException("Objet d'un format inconnu dans le cache");
+        }
+
         return new EntityItemQueryResult
         {
-            EntityNodeProperties = (flags & HasNodeProperties) != 0 ? EntityNodeProperties.Parser.ParseDelimitedFrom(stream) : null,
-            EntitySnapshot = (flags & HasSnapshot) != 0 ? EntitySnapshot.Parser.ParseDelimitedFrom(stream) : null,
-            EntityEdge = (flags & HasEdge) != 0 ? EntityEdge.Parser.ParseDelimitedFrom(stream) : null,
-            EntityClassProperties = (flags & HasClassProperties) != 0 ? EntityClassProperties.Parser.ParseDelimitedFrom(stream) : null
+            EntityNodeProperties = (flags & HasNodeProperties) != 0 ? ReadDelimited(stream, EntityNodeProperties.Parser) : null,
+            EntitySnapshot = (flags & HasSnapshot) != 0 ? ReadDelimited(stream, EntitySnapshot.Parser) : null,
+            EntityEdge = (flags & HasEdge) != 0 ? ReadDelimited(stream, EntityEdge.Parser) : null,
+            EntityClassProperties = (flags & HasClassProperties) != 0 ? ReadDelimited(stream, EntityClassProperties.Parser) : null
         };
     }
 }

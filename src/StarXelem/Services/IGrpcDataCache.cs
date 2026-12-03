@@ -26,4 +26,12 @@ public interface IGrpcDataCache
     /// <param name="fetchedAt">Date de récupération des données auprès du serveur.</param>
     /// <param name="token">Jeton d'annulation.</param>
     Task SaveAsync(string datasetKey, byte[] payload, DateTimeOffset fetchedAt, CancellationToken token = default);
+
+    /// <summary>
+    /// Supprime un jeu de données devenu illisible (format de l'application ou du jeu modifié depuis l'enregistrement), pour qu'il ne
+    /// soit plus relu aux lancements suivants. Le prochain chargement auprès du jeu le recrée. Une erreur est journalisée sans être propagée.
+    /// </summary>
+    /// <param name="datasetKey">Nom du jeu de données (ex : « items »).</param>
+    /// <param name="token">Jeton d'annulation.</param>
+    Task InvalidateAsync(string datasetKey, CancellationToken token = default);
 }
