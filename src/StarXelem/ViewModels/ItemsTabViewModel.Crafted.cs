@@ -30,4 +30,28 @@ public partial class ItemsTabViewModel
             return null;
         }
     }
+
+    /// <summary>
+    /// Dégâts d'une arme de vaisseau (par type, cadence, DPS) d'après sa définition, avec les valeurs améliorées si elle est craftée. Appelé une
+    /// seule fois par objet, à l'affichage de son détail.
+    /// </summary>
+    internal async Task<WeaponDamageDisplay?> ReadWeaponDamageAsync(EntityItemQueryResult item, Task<CraftedItemInfo?> crafted)
+    {
+        try
+        {
+            var record = await _p4kService.GetEntityType(item.EntityNodeProperties.ClassGuidCrc, CraftedDefinitionDepth).ConfigureAwait(false);
+            if (record?.Data is not EntityClassDefinition definition || ShipComponentDescriber.DescribeWeaponDamage(definition) is not { } stats)
+            {
+                return null;
+            }
+
+            var craftedInfo = await crafted.ConfigureAwait(false);
+            return new WeaponDamageDisplay(stats, stats.WithCraftedFactors(craftedInfo?.Factors));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Lecture des dégâts impossible pour l'objet {Id}", item.EntityNodeProperties?.Geid);
+            return null;
+        }
+    }
 }

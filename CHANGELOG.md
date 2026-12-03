@@ -7,6 +7,16 @@ Version SC : 4.10.3
 - Chaque écran concerné indique la date de ses données : « À jour » après un chargement, ou date du dernier chargement conservé
 - Les blueprints obtenus et les réputations sont relus du dernier chargement conservé, sans interroger le jeu ; le bouton de chargement de l'écran les actualise
 - Les données conservées qui ne sont plus lisibles (nouvelle version des échanges avec le jeu, fichier endommagé) sont supprimées automatiquement et rechargées depuis le jeu, sans intervention
+- Affichage de la catégorie, de la taille et du grade des équipements de vaisseau dans le détail d'un objet
+- Affichage de la peinture dans la fiche loadout des vaisseaux
+- Affichage des dégâts par type, de la cadence et du DPS des armes de vaisseau (détail d'un objet et fiche loadout), avec les valeurs améliorées des armes craftées
+- Signalement des objets loués ou bricked dans la liste des objets et dans le loadout réel des vaisseaux
+- Ajout d'une section Débogage dans les paramètres pour vider le cache des données du jeu et reconstruire la base de données
+
+### Corrigé
+- Les données conservées ne sont plus supprimées à chaque nouvelle version de l'application
+- Une reconstruction de la base de données interrompue est relancée au démarrage suivant, au lieu de laisser des écrans vides
+- Uniformisation du séparateur de milliers dans les valeurs numériques
 
 ## [0.3.0]
 Version SC : 4.10.3

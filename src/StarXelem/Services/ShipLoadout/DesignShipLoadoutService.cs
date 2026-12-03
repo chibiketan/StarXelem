@@ -11,6 +11,7 @@ public sealed class DesignShipLoadoutService : IShipLoadoutService
     public static OwnedShipLoadoutModel Sample { get; } = new()
     {
         Source = OwnedShipLoadoutSource.Real,
+        Paint = new OwnedShipPaintModel("Gladius Valiant Livery", "hardpoint_paint", null),
         ComponentSections =
         [
             new OwnedShipComponentSection("Générateur", [Component("hardpoint_powerplant", "JS-300", ComponentClass.Civilian, 1, "C")]),
@@ -19,7 +20,14 @@ public sealed class DesignShipLoadoutService : IShipLoadoutService
                 Component("hardpoint_cooler_left", "Bracer", ComponentClass.Military, 1, "A", "Arctic"),
                 Component("hardpoint_cooler_right", "Arctic", ComponentClass.Industrial, 1, "C")
             ]),
-            new OwnedShipComponentSection("Bouclier", [Component("hardpoint_shield_generator", "FR-66", ComponentClass.Military, 1, "A")]),
+            new OwnedShipComponentSection("Bouclier",
+            [
+                new OwnedShipComponentModel
+                {
+                    PortName = "hardpoint_shield_generator", DisplayName = "FR-66", Class = ComponentClass.Military, Size = 1, Grade = "A",
+                    Ownership = new ItemOwnership(Sc.External.Common.Game.V1.OwnershipStatus.Bricked, new System.DateTime(2026, 11, 19, 23, 40, 0))
+                }
+            ]),
             new OwnedShipComponentSection("Réacteur quantique", [Component("hardpoint_quantum_drive", "Atlas", ComponentClass.Civilian, 1, "C")])
         ],
         Weapons =
@@ -32,7 +40,9 @@ public sealed class DesignShipLoadoutService : IShipLoadoutService
             new OwnedShipWeaponRow
             {
                 HardpointName = "Weapon wing right", PortName = "hardpoint_weapon_wing_right", EquipmentName = "M5A Cannon", Size = 3,
-                TypeLabel = "Laser Cannon", AlphaDamage = 230.4f
+                TypeLabel = "Laser Cannon", AlphaDamage = 230.4f,
+                Damage = new WeaponDamageDisplay(new WeaponDamageStats(0, 230.4f, 0, 0, 0, 0, 150, false),
+                    new WeaponDamageStats(0, 249.1f, 0, 0, 0, 0, 150, false))
             },
             new OwnedShipWeaponRow
             {

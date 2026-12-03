@@ -41,7 +41,8 @@ public sealed class ShipLoadoutService : IShipLoadoutService
     private static readonly HashSet<EItemType> MountTypes = [EItemType.Turret, EItemType.TurretBase, EItemType.WeaponMount, EItemType.UtilityTurret];
 
     /// <summary>Types dont on lit la description : les autres objets (portes, sièges…) ne servent qu'à parcourir l'arbre.</summary>
-    private static readonly HashSet<EItemType> DescribedTypes = [.. ComponentTypes, .. GunTypes, .. LauncherTypes, .. MissileTypes, .. MountTypes, .. ModuleTypes];
+    private static readonly HashSet<EItemType> DescribedTypes =
+        [.. ComponentTypes, .. GunTypes, .. LauncherTypes, .. MissileTypes, .. MountTypes, .. ModuleTypes, EItemType.Paints];
 
     private const string EntityClassUrnPrefix = "urn:sc:global:entityclass:uuid:";
     private const string SnapshotsDatasetPrefix = "ship-snapshots:";
@@ -85,7 +86,9 @@ public sealed class ShipLoadoutService : IShipLoadoutService
             CollectPortNames(origin, originPortNames);
             var real = await BuildRealNodesAsync(ship, shipDefinition, originPortNames, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
-            return CreateModel(OwnedShipLoadoutSource.Real, Flatten(real), originEntries);
+            var model = CreateModel(OwnedShipLoadoutSource.Real, Flatten(real), originEntries);
+            model.ShipOwnership = ItemOwnership.From(ship.EntityProperties?.EntityNodeProperties);
+            return model;
         }
 
         // Un vaisseau jamais demandé n'a pas de snapshot : inutile d'interroger le serveur.
@@ -140,6 +143,8 @@ public sealed class ShipLoadoutService : IShipLoadoutService
         {
             saved.Weapons[key] = entry;
         }
+
+        saved.Paint ??= origin.Paint;
 
         return CreateModel(OwnedShipLoadoutSource.Saved, saved, origin, cachedAt);
     }
@@ -426,7 +431,8 @@ public sealed class ShipLoadoutService : IShipLoadoutService
             var node = new LoadoutNode(portName, portCrc, properties.ClassGuidCrc)
             {
                 Description = isDescribed && definition != null ? await DescribeAsync(definition, record!.RecordName).ConfigureAwait(false) : null,
-                Crafted = await _craftedReader.ReadAsync(child.EntitySnapshot?.Variables, (EItemType)properties.ItemTypeEnum, definition).ConfigureAwait(false)
+                Crafted = await _craftedReader.ReadAsync(child.EntitySnapshot?.Variables, (EItemType)properties.ItemTypeEnum, definition).ConfigureAwait(false),
+                Ownership = ItemOwnership.From(properties)
             };
             node.Children.AddRange(await BuildRealChildrenAsync(properties.Geid, definition, byParent, originPortNames, depth + 1, token).ConfigureAwait(false));
             nodes.Add(node);
@@ -471,7 +477,12 @@ public sealed class ShipLoadoutService : IShipLoadoutService
                 var top = hardpoint ?? node;
                 var type = node.Description?.Type;
 
-                if (IsShownComponent(node))
+                if (type == EItemType.Paints)
+                {
+                    // Une seule peinture par vaisseau (port hardpoint_paint) : la première rencontrée est retenue.
+                    flat.Paint ??= node;
+                }
+                else if (IsShownComponent(node))
                 {
                     flat.Components[key] = new FlatEntry(node, top, mounts, [], node.ClassCrc.ToString());
                 }
@@ -549,6 +560,9 @@ public sealed class ShipLoadoutService : IShipLoadoutService
         {
             Source = source,
             CachedAt = cachedAt,
+            Paint = shown.Paint?.Description is { } paint
+                ? new OwnedShipPaintModel(paint.DisplayName, shown.Paint.PortName, origin?.Paint?.Description?.DisplayName)
+                : null,
             ComponentSections = sections,
             Weapons = weapons
                 .OrderBy(row => row.IsMissile)
@@ -571,7 +585,8 @@ public sealed class ShipLoadoutService : IShipLoadoutService
             IsModified = isModified,
             IsRemoved = isRemoved,
             OriginName = reference?.Node.Description?.DisplayName,
-            Crafted = isRemoved ? null : entry.Node.Crafted
+            Crafted = isRemoved ? null : entry.Node.Crafted,
+            Ownership = isRemoved ? null : entry.Node.Ownership
         };
 
         return (description.Type, model);
@@ -614,11 +629,15 @@ public sealed class ShipLoadoutService : IShipLoadoutService
             Size = description.Size,
             TypeLabel = isRemoved ? null : typeLabel,
             AlphaDamage = isRemoved || isMissile ? null : description.AlphaDamage,
+            Damage = isRemoved || isMissile || description.Damage is not { } stats
+                ? null
+                : new WeaponDamageDisplay(stats, stats.WithCraftedFactors(entry.Node.Crafted?.Factors)),
             IsMissile = isMissile,
             IsModified = isModified,
             IsRemoved = isRemoved,
             OriginName = reference?.Node.Description?.DisplayName,
-            Crafted = isRemoved ? null : entry.Node.Crafted
+            Crafted = isRemoved ? null : entry.Node.Crafted,
+            Ownership = isRemoved ? null : entry.Node.Ownership
         };
     }
 
@@ -641,6 +660,9 @@ public sealed class ShipLoadoutService : IShipLoadoutService
         /// <summary>Données de craft (loadouts réel et sauvegardé uniquement), ou <c>null</c> si l'objet n'est pas crafté.</summary>
         public CraftedItemInfo? Crafted { get; init; }
 
+        /// <summary>Objet loué ou bricked (loadout réel uniquement : l'information vient de l'entitygraph), sinon <c>null</c>.</summary>
+        public ItemOwnership? Ownership { get; init; }
+
         public List<LoadoutNode> Children { get; } = [];
     }
 
@@ -656,5 +678,8 @@ public sealed class ShipLoadoutService : IShipLoadoutService
     {
         public Dictionary<string, FlatEntry> Components { get; } = new();
         public Dictionary<string, FlatEntry> Weapons { get; } = new();
+
+        /// <summary>Peinture montée, ou <c>null</c> si le vaisseau n'en porte aucune.</summary>
+        public LoadoutNode? Paint { get; set; }
     }
 }

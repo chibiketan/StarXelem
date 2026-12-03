@@ -93,6 +93,47 @@
                             </comp:NotchedBorder>
                         </StackPanel>
                     </comp:NotchedBorder>
+
+                    <!-- Section : dépannage, pour sortir d'un écran vide sans toucher au registre -->
+                    <TextBlock Classes="section-label" Text="Débogage" />
+
+                    <comp:NotchedBorder Classes="setting-card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Classes="setting-title" Text="Vider le cache" />
+                                    <TextBlock Classes="setting-desc"
+                                               Text="Supprime les données du jeu enregistrées pour être réaffichées au lancement (objets, vaisseaux, loadouts, réputations, blueprints obtenus). Elles seront de nouveau récupérées au prochain chargement auprès du jeu. Les données déjà affichées restent visibles jusque-là." />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="sx" VerticalAlignment="Center" Command="{Binding ClearCacheCommand}">Vider le cache</Button>
+                            </Grid>
+                            <comp:NotchedBorder Classes="sx-badge success" HorizontalAlignment="Left" IsVisible="{Binding HasCacheStatus}">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <Ellipse />
+                                    <TextBlock Text="{Binding CacheStatus}" />
+                                </StackPanel>
+                            </comp:NotchedBorder>
+                        </StackPanel>
+                    </comp:NotchedBorder>
+
+                    <comp:NotchedBorder Classes="setting-card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Classes="setting-title" Text="Reconstruire la base de données" />
+                                    <TextBlock Classes="setting-desc"
+                                               Text="Relit le Data.p4k pour recréer la base locale (vaisseaux, missions, blueprints…). À utiliser si des écrans restent vides alors que le jeu est bien chargé, par exemple après une mise à jour interrompue. Compter quelques minutes, pendant lesquelles l'application est bloquée." />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="sx" VerticalAlignment="Center" Command="{Binding RebuildDatabaseCommand}">Reconstruire la base</Button>
+                            </Grid>
+                            <comp:NotchedBorder Classes="sx-badge success" HorizontalAlignment="Left" IsVisible="{Binding HasRebuildStatus}">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <Ellipse />
+                                    <TextBlock Text="{Binding RebuildStatus}" />
+                                </StackPanel>
+                            </comp:NotchedBorder>
+                        </StackPanel>
+                    </comp:NotchedBorder>
                 </StackPanel>
                 </Grid>
             </ScrollViewer>

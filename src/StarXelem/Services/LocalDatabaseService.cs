@@ -58,6 +58,13 @@ public interface ILocalDatabaseService
 {
     Task RebuildDbAsync(IProgress<RebuildProgress>? progress = null);
     Task<bool> NeedsRebuildCheckAsync();
+
+    /// <summary>
+    /// Marque la base comme à reconstruire : <see cref="NeedsRebuildCheckAsync"/> renvoie ensuite <c>true</c>, et le prochain
+    /// <see cref="EnsureDbAsync"/> (au plus tard au prochain lancement) la reconstruit entièrement.
+    /// </summary>
+    Task InvalidateDbAsync();
+
     Task EnsureDbAsync(IProgress<RebuildProgress>? progress = null);
     Task<List<MissionEntity>> GetMissionsForShipAsync(string shipGuid);
     Task<List<ShipEntity>> GetShipsForMissionAsync(string missionDebugName);
@@ -73,6 +80,9 @@ public interface ILocalDatabaseService
 
 public class LocalDatabaseService : ILocalDatabaseService
 {
+    // Version de la base enregistrée après une reconstruction complète ; absente, elle impose une reconstruction.
+    private const string DatabaseVersionSettingName = "DatabaseVersion";
+
     private readonly IP4kService _p4kService;
     private readonly ShipComponentDescriber _componentDescriber;
     private readonly ILogger<LocalDatabaseService> _logger;
@@ -104,9 +114,15 @@ public class LocalDatabaseService : ILocalDatabaseService
     {
         string? currentP4kVersion = _p4kService.SelectedP4KFile?.Manifest?.Data?.RequestedP4ChangeNum;
         string? storedP4kVersion = await _settingsService.GetAsync("P4KVersion").ConfigureAwait(false);
-        string? storedDbVersion = await _settingsService.GetAsync("DatabaseVersion").ConfigureAwait(false);
+        string? storedDbVersion = await _settingsService.GetAsync(DatabaseVersionSettingName).ConfigureAwait(false);
         bool dbVersionMismatch = !int.TryParse(storedDbVersion, out int parsedDbVersion) || parsedDbVersion != DatabaseConstants.DatabaseVersion;
         return !File.Exists(_factory.DbPath) || currentP4kVersion != storedP4kVersion || dbVersionMismatch;
+    }
+
+    public Task InvalidateDbAsync()
+    {
+        _logger.LogInformation("Reconstruction de la base demandée");
+        return _settingsService.ClearAsync(DatabaseVersionSettingName);
     }
 
     public async Task EnsureDbAsync(IProgress<RebuildProgress>? progress = null)
@@ -156,11 +172,15 @@ public class LocalDatabaseService : ILocalDatabaseService
         _rebuildCts = new CancellationTokenSource();
         var cancellationToken = _rebuildCts.Token;
 
+        // La version n'est enregistrée qu'une fois la reconstruction terminée : une reconstruction interrompue (erreur, annulation,
+        // application fermée) laisse une base vide ou partielle, qui sera reconstruite au lancement suivant au lieu d'être tenue pour à jour.
+        await _settingsService.ClearAsync(DatabaseVersionSettingName).ConfigureAwait(false);
+
         _rebuildTask = RebuildDbCoreAsync(cancellationToken, progress);
         try
         {
             await _rebuildTask.ConfigureAwait(false);
-            await _settingsService.SetAsync("DatabaseVersion", DatabaseConstants.DatabaseVersion.ToString()).ConfigureAwait(false);
+            await _settingsService.SetAsync(DatabaseVersionSettingName, DatabaseConstants.DatabaseVersion.ToString()).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

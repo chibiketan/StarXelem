@@ -49,8 +49,18 @@ public partial class ShipTabViewModel
     {
         Dispatcher.UIThread.VerifyAccess();
 
-        var ship = _allShips.FirstOrDefault(s => s.Name.Contains(shipName, StringComparison.CurrentCultureIgnoreCase)
-                                                 || s.Shipname.Contains(shipName, StringComparison.CurrentCultureIgnoreCase));
+        // Le tableau se remplit par paquets de 20 et la liste de gauche de la fiche en est une copie : ouverte trop tôt, elle ne
+        // montrerait qu'une partie de la flotte (20 ou 40 vaisseaux sur 62).
+        var displayDeadline = DateTime.UtcNow + AutomationConnectionTimeout;
+        while ((IsFiltering || DisplayedShips.Count != FilteredCount) && DateTime.UtcNow < displayDeadline)
+        {
+            await Task.Delay(100);
+        }
+
+        // Un nom de modèle exact l'emporte : sinon « RSI Aurora Mk II » ouvrait le premier vaisseau dont le nom personnalisé le contenait.
+        var ship = _allShips.FirstOrDefault(s => s.Shipname.Equals(shipName, StringComparison.CurrentCultureIgnoreCase))
+                   ?? _allShips.FirstOrDefault(s => s.Name.Contains(shipName, StringComparison.CurrentCultureIgnoreCase)
+                                                    || s.Shipname.Contains(shipName, StringComparison.CurrentCultureIgnoreCase));
         if (ship == null)
         {
             return false;

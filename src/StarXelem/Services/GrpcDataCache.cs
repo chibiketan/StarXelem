@@ -70,10 +70,11 @@ public sealed class GrpcDataCache : IGrpcDataCache
 
     /// <summary>
     /// Empreinte du format des entrées : version du format de l'application et identifiant du module qui porte les définitions gRPC.
-    /// Une mise à jour de <c>StarBreaker.Grpc.dll</c> (nouvelle version des échanges avec le jeu) change l'empreinte.
+    /// Une mise à jour de <c>StarBreaker.Grpc.dll</c> (nouvelle version des échanges avec le jeu) change l'empreinte. Le type de référence doit
+    /// venir de cette DLL : un type de l'application (<c>EntityItemQueryResult</c>) changeait l'empreinte, et vidait le cache, à chaque compilation.
     /// </summary>
     public static string Fingerprint { get; } = string.Create(CultureInfo.InvariantCulture,
-        $"{SchemaVersion}:{typeof(EntityItemQueryResult).Assembly.ManifestModule.ModuleVersionId:N}");
+        $"{SchemaVersion}:{typeof(EntityNodeProperties).Assembly.ManifestModule.ModuleVersionId:N}");
 
     /// <inheritdoc />
     public async Task<CachedDataset<byte[]>?> LoadAsync(string datasetKey, CancellationToken token = default)
@@ -215,6 +216,42 @@ public sealed class GrpcDataCache : IGrpcDataCache
         {
             _logger.LogWarning(ex, "Suppression du cache impossible pour {Dataset}", datasetKey);
             await RecoverAsync(ex, channel: null, accountKey: null, datasetKey).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> ClearAsync(CancellationToken token = default)
+    {
+        try
+        {
+            await using var connection = await OpenAsync(token).ConfigureAwait(false);
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "DELETE FROM GrpcDataset; DELETE FROM CacheAccount;";
+                await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            }
+
+            // Rend au disque la place des données supprimées (plusieurs Mo pour les objets).
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "VACUUM;";
+                await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            }
+
+            _logger.LogInformation("Cache vidé à la demande de l'utilisateur");
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Impossible de vider le cache");
+            if (IsCorruption(ex))
+            {
+                // Un fichier endommagé est supprimé : le cache est alors bien vide.
+                await ResetFileAsync().ConfigureAwait(false);
+                return !File.Exists(_databasePath);
+            }
+
+            return false;
         }
     }
 

@@ -15,6 +15,8 @@ public class DesignLocalDatabaseService : ILocalDatabaseService
 
     public Task<bool> NeedsRebuildCheckAsync() => Task.FromResult(false);
 
+    public Task InvalidateDbAsync() => Task.CompletedTask;
+
     public Task EnsureDbAsync(IProgress<RebuildProgress>? progress = null) => Task.CompletedTask;
 
     public Task<List<MissionEntity>> GetMissionsForShipAsync(string shipGuid)

@@ -42,9 +42,14 @@ public sealed partial class CraftedItemReader
         }
 
         var modifiers = new List<CraftedModifier>(data.Modifiers.Count);
+        var factors = new Dictionary<string, float>(StringComparer.Ordinal);
         foreach (var (propertyId, value) in data.Modifiers)
         {
             modifiers.Add(await DescribeModifierAsync(propertyId, value, itemType, definition).ConfigureAwait(false));
+            if (ShortName((await GetRecordAsync(propertyId).ConfigureAwait(false))?.RecordName) is { } propertyName)
+            {
+                factors[propertyName] = value;
+            }
         }
 
         var materials = new List<CraftedMaterial>(data.Materials.Count);
@@ -53,7 +58,7 @@ public sealed partial class CraftedItemReader
             materials.Add(new CraftedMaterial(await MaterialNameAsync(materialId).ConfigureAwait(false), quality));
         }
 
-        return new CraftedItemInfo(data.Tier, modifiers, materials);
+        return new CraftedItemInfo(data.Tier, modifiers, materials, factors);
     }
 
     /* ========================================================================

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 
@@ -54,6 +55,41 @@ public partial class ItemsTabViewModel
         }
     }
 
+    /// <summary>
+    /// Sélectionne le premier objet affiché dont le nom technique contient <paramref name="technicalName"/> (option <c>--select-item</c>),
+    /// en attendant que le tableau soit rempli. À appeler depuis le thread d'UI, après <see cref="RunAutomatedLoadAsync"/>.
+    /// </summary>
+    /// <returns><c>true</c> si un objet correspond.</returns>
+    public async Task<bool> RunAutomatedSelectItemAsync(string technicalName)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            // Résultat filtré complet : le tableau se remplit par paquets et n'a pas encore toutes les lignes.
+            var candidates = ItemList is { IsCompletedSuccessfully: true } list ? list.Result : [];
+
+            // Un identifiant (geid) désigne un exemplaire précis, par exemple l'arme craftée parmi plusieurs du même modèle.
+            var item = candidates.FirstOrDefault(candidate => candidate.Id.ToString(CultureInfo.InvariantCulture) == technicalName)
+                       ?? candidates.FirstOrDefault(candidate =>
+                           candidate.LocalTypeName?.Contains(technicalName, StringComparison.OrdinalIgnoreCase) == true);
+            if (item != null)
+            {
+                SelectedItem = item;
+                // Laisse aux valeurs lues à la demande (catégorie, données de craft) le temps d'arriver avant la capture.
+                await item.EquipmentClass;
+                return true;
+            }
+
+            await Task.Delay(200);
+        }
+
+        _logger.LogWarning("Aucun objet affiché ne correspond à {TechnicalName} ({Count} objets après filtres, liste {Status})", technicalName,
+            ItemList is { IsCompletedSuccessfully: true } shown ? shown.Result.Count : -1, ItemList?.Status);
+        return false;
+    }
+
     private async Task WriteItemsReportAsync(IList<ItemViewModel> items, string path)
     {
         var itemsById = items.GroupBy(item => item.Id).ToDictionary(group => group.Key, group => group.First());
@@ -84,7 +120,9 @@ public partial class ItemsTabViewModel
                 ParentLoaded = parent != null,
                 ParentClassGuidCrc = parent?.ClassGuidCrc,
                 ParentTechnicalName = parent?.LocalTypeName,
-                ParentType = parent?.ItemType.ToString()
+                ParentType = parent?.ItemType.ToString(),
+                OwnershipStatus = item.OwnershipStatus.ToString(),
+                OwnershipTimestamp = item.OwnershipTimestamp
             });
         }
 
