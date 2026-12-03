@@ -371,7 +371,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
-            var initClientTask = _grpcClientService.InitClient(e).WaitAsync(ct);
+            // --offline : pas de connexion au jeu, pour vérifier l'affichage des données relues du cache.
+            var initClientTask = AppConfig.Offline ? Task.CompletedTask : _grpcClientService.InitClient(e).WaitAsync(ct);
             UpdateP4kStatus("Chargement du fichier Data.p4k...");
             await _p4kService.OpenP4k(e.Path, new Progress<double>(), new Progress<double>()).WaitAsync(ct).ConfigureAwait(false);
             UpdateP4kStatus("Mise en cache des donnnées...");
@@ -632,7 +633,8 @@ public partial class MainWindowViewModel : ViewModelBase
         var hasScreenshot = !string.IsNullOrWhiteSpace(AppConfig.ScreenshotPath);
         var hasClose = AppConfig.AutoClose;
 
-        if (!hasScreen && !hasScreenshot && !hasClose && !AppConfig.LoadItems && !AppConfig.LoadShips && !AppConfig.LoadFriends && !AppConfig.LoadReputations)
+        if (!hasScreen && !hasScreenshot && !hasClose && !AppConfig.LoadItems && !AppConfig.LoadShips && !AppConfig.LoadFriends && !AppConfig.LoadReputations
+            && AppConfig.SelectItem == null && AppConfig.OpenLoadoutShip == null)
             return;
 
         // 1. Navigation vers l'onglet demandé
@@ -725,6 +727,37 @@ public partial class MainWindowViewModel : ViewModelBase
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Erreur lors du chargement automatique de la flotte");
+            }
+        }
+
+        // Sans chargement demandé, sélection et fiche loadout portent sur les données relues du cache au démarrage
+        if (!AppConfig.LoadItems && AppConfig.SelectItem is { } cachedItem)
+        {
+            try
+            {
+                await WaitForCachedDataAsync();
+                var itemsPage = _pages.OfType<ItemsTabViewModel>().First();
+                await Dispatcher.UIThread.InvokeAsync(() => itemsPage.RunAutomatedSelectItemAsync(cachedItem));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Erreur lors de la sélection automatique d'un objet relu du cache");
+            }
+        }
+
+        if (!AppConfig.LoadShips && AppConfig.OpenLoadoutShip is { } cachedShip)
+        {
+            try
+            {
+                await WaitForCachedDataAsync();
+                var shipsPage = _pages.OfType<ShipTabViewModel>().First();
+                var isOpened = await Dispatcher.UIThread.InvokeAsync(() => shipsPage.RunAutomatedOpenLoadoutAsync(cachedShip));
+                _logger.LogInformation("Ouverture automatique du loadout « {Ship} » relu du cache : {Result}", cachedShip,
+                    isOpened ? "faite" : "aucun vaisseau ne correspond");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Erreur lors de l'ouverture automatique d'un loadout relu du cache");
             }
         }
 
@@ -873,6 +906,14 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             _p4kService.PropertyChanged -= OnStateChanged;
         }
+    }
+
+    // La relecture du cache suit le chargement du P4K et de la base : attendus d'abord, sinon l'attente ci-dessous rend la main trop tôt.
+    private async Task WaitForCachedDataAsync()
+    {
+        await WaitForP4kReadyAsync();
+        await WaitForDbReadyAsync();
+        await WaitForStartupDataAsync();
     }
 
     /// <summary>

@@ -4,7 +4,7 @@ using System.IO;
 namespace StarXelem.Models;
 
 /// <summary>
-/// Configuration CLI statique : --screen, --screenshot, --close, --load-items, --items-report, --select-item, --load-ships, --ships-report, --open-loadout, --load-friends, --load-reputations, --grpc-trace
+/// Configuration CLI statique : --screen, --screenshot, --close, --load-items, --items-report, --select-item, --load-ships, --ships-report, --open-loadout, --offline, --load-friends, --load-reputations, --grpc-trace
 /// </summary>
 static class AppConfig
 {
@@ -15,14 +15,22 @@ static class AppConfig
     public static bool LoadItems { get; set; }
     /// <summary>Fichier JSON où écrire le détail des objets une fois le chargement terminé.</summary>
     public static string? ItemsReportPath { get; set; }
-    /// <summary>Après le chargement de l'écran Objets, sélectionne le premier objet dont le nom technique contient ce texte.</summary>
+    /// <summary>
+    /// Sélectionne le premier objet dont le nom technique contient ce texte : après le chargement si <c>--load-items</c> est donné, sinon parmi
+    /// les objets relus du cache au démarrage.
+    /// </summary>
     public static string? SelectItem { get; set; }
     /// <summary>Lance un vrai chargement de Mon hangar, comme un clic sur Actualiser.</summary>
     public static bool LoadShips { get; set; }
     /// <summary>Fichier JSON où écrire le détail des vaisseaux une fois le chargement terminé.</summary>
     public static string? ShipsReportPath { get; set; }
-    /// <summary>Après le chargement de Mon hangar, ouvre la fiche loadout du premier vaisseau dont le nom contient ce texte.</summary>
+    /// <summary>
+    /// Ouvre la fiche loadout du premier vaisseau dont le nom contient ce texte : après le chargement si <c>--load-ships</c> est donné, sinon
+    /// parmi les vaisseaux relus du cache au démarrage.
+    /// </summary>
     public static string? OpenLoadoutShip { get; set; }
+    /// <summary>Ne se connecte pas au jeu : les écrans n'affichent que les données relues du cache.</summary>
+    public static bool Offline { get; set; }
     /// <summary>Lance un vrai chargement de la liste d'amis, comme un clic sur Actualiser.</summary>
     public static bool LoadFriends { get; set; }
     /// <summary>Recharge les réputations une fois le P4K et la base prêts, comme un clic sur Charger les données.</summary>
@@ -56,7 +64,6 @@ static class AppConfig
             else if (arg == "--select-item" && i + 1 < args.Length)
             {
                 SelectItem = args[++i];
-                LoadItems = true;
             }
             else if (arg == "--load-ships")
             {
@@ -70,7 +77,10 @@ static class AppConfig
             else if (arg == "--open-loadout" && i + 1 < args.Length)
             {
                 OpenLoadoutShip = args[++i];
-                LoadShips = true;
+            }
+            else if (arg == "--offline")
+            {
+                Offline = true;
             }
             else if (arg == "--load-friends")
             {

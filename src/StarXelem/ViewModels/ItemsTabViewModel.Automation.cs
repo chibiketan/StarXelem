@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 
@@ -63,11 +64,16 @@ public partial class ItemsTabViewModel
     {
         Dispatcher.UIThread.VerifyAccess();
 
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
         while (DateTime.UtcNow < deadline)
         {
-            var item = DisplayedItems.FirstOrDefault(candidate =>
-                candidate.LocalTypeName?.Contains(technicalName, StringComparison.OrdinalIgnoreCase) == true);
+            // Résultat filtré complet : le tableau se remplit par paquets et n'a pas encore toutes les lignes.
+            var candidates = ItemList is { IsCompletedSuccessfully: true } list ? list.Result : [];
+
+            // Un identifiant (geid) désigne un exemplaire précis, par exemple l'arme craftée parmi plusieurs du même modèle.
+            var item = candidates.FirstOrDefault(candidate => candidate.Id.ToString(CultureInfo.InvariantCulture) == technicalName)
+                       ?? candidates.FirstOrDefault(candidate =>
+                           candidate.LocalTypeName?.Contains(technicalName, StringComparison.OrdinalIgnoreCase) == true);
             if (item != null)
             {
                 SelectedItem = item;
@@ -79,7 +85,8 @@ public partial class ItemsTabViewModel
             await Task.Delay(200);
         }
 
-        _logger.LogWarning("Aucun objet affiché ne correspond à {TechnicalName}", technicalName);
+        _logger.LogWarning("Aucun objet affiché ne correspond à {TechnicalName} ({Count} objets après filtres, liste {Status})", technicalName,
+            ItemList is { IsCompletedSuccessfully: true } shown ? shown.Result.Count : -1, ItemList?.Status);
         return false;
     }
 
