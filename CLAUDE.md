@@ -17,6 +17,7 @@
 
 ## Rules
 
+- Chaque section de version du CHANGELOG.md ne doit pas dépasser 1500 caractères (en-tête « ## [x.y.z] » et ligne « Version SC » compris), sinon la publication de l'application la rejette. C'est un pré-requis avant de pousser une PR : mesurer la longueur de la section et la condenser si besoin.
 - Toujours compiler StarXelem en mode non incrémental : `dotnet build src\StarXelem.sln --no-incremental`. En compilation incrémentale, l'étape de compilation XAML d'Avalonia (AVLN) peut être sautée : une première compilation renvoie les erreurs AXAML, puis la suivante affiche « 0 erreur » alors que le XAML est toujours invalide (vécu lors de la migration Avalonia 12 : 123 erreurs AVLN2000 sur ui:ProgressRing masquées). Ne considérer une compilation comme valide qu'avec --no-incremental, et chercher les erreurs avec le motif « error AVLN » en plus de « error CS ».
 - Les messages de commit doivent TOUJOURS utiliser le format GitHub (conventional commits) et être écrits en français.
 
