@@ -219,6 +219,42 @@ public sealed class GrpcDataCache : IGrpcDataCache
         }
     }
 
+    /// <inheritdoc />
+    public async Task<bool> ClearAsync(CancellationToken token = default)
+    {
+        try
+        {
+            await using var connection = await OpenAsync(token).ConfigureAwait(false);
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "DELETE FROM GrpcDataset; DELETE FROM CacheAccount;";
+                await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            }
+
+            // Rend au disque la place des données supprimées (plusieurs Mo pour les objets).
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "VACUUM;";
+                await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            }
+
+            _logger.LogInformation("Cache vidé à la demande de l'utilisateur");
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Impossible de vider le cache");
+            if (IsCorruption(ex))
+            {
+                // Un fichier endommagé est supprimé : le cache est alors bien vide.
+                await ResetFileAsync().ConfigureAwait(false);
+                return !File.Exists(_databasePath);
+            }
+
+            return false;
+        }
+    }
+
     // Le geid n'est connu qu'une fois le client gRPC connecté au jeu.
     private string? GetConnectedAccountKey()
     {

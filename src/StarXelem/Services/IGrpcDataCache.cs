@@ -34,4 +34,12 @@ public interface IGrpcDataCache
     /// <param name="datasetKey">Nom du jeu de données (ex : « items »).</param>
     /// <param name="token">Jeton d'annulation.</param>
     Task InvalidateAsync(string datasetKey, CancellationToken token = default);
+
+    /// <summary>
+    /// Supprime toutes les données enregistrées, de tous les environnements et comptes (bouton « Vider le cache » des paramètres).
+    /// Les écrans retombent sur un chargement auprès du jeu. Une erreur est journalisée sans être propagée.
+    /// </summary>
+    /// <param name="token">Jeton d'annulation.</param>
+    /// <returns><c>true</c> si le cache a été vidé.</returns>
+    Task<bool> ClearAsync(CancellationToken token = default);
 }

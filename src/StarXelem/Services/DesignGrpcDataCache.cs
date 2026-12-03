@@ -24,4 +24,10 @@ public class DesignGrpcDataCache : IGrpcDataCache
     {
         return Task.CompletedTask;
     }
+
+    /// <inheritdoc />
+    public Task<bool> ClearAsync(CancellationToken token = default)
+    {
+        return Task.FromResult(true);
+    }
 }
