@@ -2,21 +2,19 @@
 Version SC : 4.10.3
 
 ### Ajouté
-- Un clic sur le logo affiche ou masque le nom des écrans dans le menu latéral ; ce choix est conservé au redémarrage
-- Les données chargées depuis le jeu sont conservées d'un lancement à l'autre et réaffichées au démarrage, même jeu fermé : objets, vaisseaux de Mon hangar et leur loadout sauvegardé, blueprints obtenus et réputations
-- Chaque écran concerné indique la date de ses données : « À jour » après un chargement, ou date du dernier chargement conservé
-- Les blueprints obtenus et les réputations sont relus du dernier chargement conservé, sans interroger le jeu ; le bouton de chargement de l'écran les actualise
-- Les données conservées qui ne sont plus lisibles (nouvelle version des échanges avec le jeu, fichier endommagé) sont supprimées automatiquement et rechargées depuis le jeu, sans intervention
-- Affichage de la catégorie, de la taille et du grade des équipements de vaisseau dans le détail d'un objet
-- Affichage de la peinture dans la fiche loadout des vaisseaux
-- Affichage des dégâts par type, de la cadence et du DPS des armes de vaisseau (détail d'un objet et fiche loadout), avec les valeurs améliorées des armes craftées
-- Signalement des objets loués ou bricked dans la liste des objets et dans le loadout réel des vaisseaux
-- Ajout d'une section Débogage dans les paramètres pour vider le cache des données du jeu et reconstruire la base de données
+- Clic sur le logo pour afficher ou masquer le nom des écrans du menu (choix conservé)
+- Les données du jeu (objets, Mon hangar et loadouts, blueprints, réputations) sont conservées et réaffichées au démarrage, même jeu fermé ; chaque écran indique leur date
+- Les données conservées illisibles sont supprimées et rechargées automatiquement
+- Catégorie, taille et grade des équipements de vaisseau dans le détail d'un objet
+- Peinture dans la fiche loadout des vaisseaux
+- Dégâts par type, cadence et DPS des armes de vaisseau, valeurs craftées incluses
+- Signalement des objets loués ou bricked (liste des objets, loadout réel)
+- Section Débogage dans les paramètres : vider le cache, reconstruire la base
 
 ### Corrigé
-- Les données conservées ne sont plus supprimées à chaque nouvelle version de l'application
-- Une reconstruction de la base de données interrompue est relancée au démarrage suivant, au lieu de laisser des écrans vides
-- Uniformisation du séparateur de milliers dans les valeurs numériques
+- Les données conservées ne sont plus supprimées à chaque mise à jour de l'application
+- Une reconstruction de la base interrompue est relancée au démarrage suivant
+- Séparateur de milliers uniformisé
 
 ## [0.3.0]
 Version SC : 4.10.3
