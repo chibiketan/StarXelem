@@ -3,6 +3,10 @@ Version SC : 4.10.3
 
 ### Ajouté
 - Un clic sur le logo affiche ou masque le nom des écrans dans le menu latéral ; ce choix est conservé au redémarrage
+- Les données chargées depuis le jeu sont conservées d'un lancement à l'autre et réaffichées au démarrage, même jeu fermé : objets, vaisseaux de Mon hangar et leur loadout sauvegardé, blueprints obtenus et réputations
+- Chaque écran concerné indique la date de ses données : « À jour » après un chargement, ou date du dernier chargement conservé
+- Les blueprints obtenus et les réputations sont relus du dernier chargement conservé, sans interroger le jeu ; le bouton de chargement de l'écran les actualise
+- Les données conservées qui ne sont plus lisibles (nouvelle version des échanges avec le jeu, fichier endommagé) sont supprimées automatiquement et rechargées depuis le jeu, sans intervention
 
 ## [0.3.0]
 Version SC : 4.10.3
