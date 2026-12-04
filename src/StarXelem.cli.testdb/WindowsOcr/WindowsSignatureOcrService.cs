@@ -5,12 +5,13 @@ using Microsoft.Extensions.Logging;
 using SkiaSharp;
 using StarXelem.Constants;
 using StarXelem.Models;
+using StarXelem.Services.Scan;
 using Windows.Globalization;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 using Windows.Security.Cryptography;
 
-namespace StarXelem.Services.Scan;
+namespace StarXelem.Cli.TestDb.WindowsOcr;
 
 /// <summary>
 /// Reconnaissance de la signature radar affichée sur le HUD via le moteur OCR intégré à Windows (<see cref="OcrEngine"/>).
@@ -20,9 +21,20 @@ namespace StarXelem.Services.Scan;
 /// 2. lecture : recadrage serré autour de chaque boîte, OCR à plusieurs échelles en couleur et sur le canal vert
 ///    (qui supprime la frange chromatique rouge/bleue du HUD), puis vote majoritaire. Aucune passe seule n'est
 ///    fiable à cette taille de texte, le vote l'est. La binarisation par teinte a été testée et abandonnée (2026-09-07).
+/// Retiré de l'application au profit du lecteur ONNX (<see cref="BadgeSignatureReaderService"/>), gardé dans le CLI pour
+/// comparaison au banc (<c>scan-image --windows-ocr</c>). La confiance renvoyée est la part des passes qui ont voté
+/// pour la valeur.
 /// </summary>
-public partial class WindowsSignatureOcrService : ISignatureOcrService
+public partial class WindowsSignatureOcrService : ISignatureReaderService
 {
+    // Candidat interne : les votes servent au tri, à l'arbitrage par gabarits et à l'auto-apprentissage.
+    private sealed record OcrCandidate(int Value, string RawText, PixelRect ScreenBounds, int Votes, int ValidPasses, bool FromTemplates = false)
+    {
+        public double Confidence => ValidPasses == 0 ? 0 : (double)Votes / ValidPasses;
+
+        public SignatureCandidate ToSignatureCandidate() => new(Value, RawText, ScreenBounds, Confidence);
+    }
+
     // Plus petite signature de base connue : 3000 (FPS) / 3170 (Quantainium). En dessous, ce sont des lectures
     // parasites du HUD (cap « 258° » lu 2582, etc.).
     private const int MinPlausibleSignature = 3000;
@@ -93,12 +105,12 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
         // chaque étage supplémentaire coûte surtout le redimensionnement de la zone.
         var roi = CenterRoi(source);
         var full = new SKRectI(0, 0, source.Width, source.Height);
-        var stages = new List<(SKRectI Zone, double Scale, string Name)> { (roi, ScanConstants.OcrLocalizationScales[0], "roi") };
-        stages.Add((PriorZone(source), ScanConstants.OcrPriorZoneScale, "prior"));
-        stages.AddRange(ScanConstants.OcrLocalizationScales.Skip(1).Select(s => (roi, s, "roi")));
-        stages.AddRange(ScanConstants.OcrFullFrameLocalizationScales.Select(s => (full, s, "full")));
+        var stages = new List<(SKRectI Zone, double Scale, string Name)> { (roi, WindowsOcrConstants.OcrLocalizationScales[0], "roi") };
+        stages.Add((PriorZone(source), WindowsOcrConstants.OcrPriorZoneScale, "prior"));
+        stages.AddRange(WindowsOcrConstants.OcrLocalizationScales.Skip(1).Select(s => (roi, s, "roi")));
+        stages.AddRange(WindowsOcrConstants.OcrFullFrameLocalizationScales.Select(s => (full, s, "full")));
 
-        var candidates = new List<SignatureCandidate>();
+        var candidates = new List<OcrCandidate>();
         var readBoxes = new List<SKRectI>();
         var stageIndex = 0;
         foreach (var stage in stages)
@@ -109,7 +121,7 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
             boxes = boxes
                 .Where(b => !readBoxes.Any(r => r.IntersectsWith(b)))
                 .OrderBy(b => DistanceSquared(b, centerX, centerY))
-                .Take(ScanConstants.OcrMaxLocalizationBoxes)
+                .Take(WindowsOcrConstants.OcrMaxLocalizationBoxes)
                 .ToList();
             var localizationMs = stageSw.ElapsedMilliseconds;
 
@@ -140,7 +152,7 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
         _logger.LogInformation("OCR : {Count} candidat(s) en {TotalMs}ms ({Stages} étage(s)) : {Values}.",
             candidates.Count, sw.ElapsedMilliseconds, stageIndex,
             string.Join(", ", candidates.Select(c => $"{c.Value} ({c.Votes}/{c.ValidPasses})")));
-        return candidates;
+        return candidates.Select(c => c.ToSignatureCandidate()).ToList();
     }
 
     /// <summary>
@@ -155,7 +167,7 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
         var source = frame.Bitmap;
         var prior = PriorZone(source);
         var boxes = await LocalizeAsync(source, CenterRoi(source), 1.0, "roi_x1", ct).ConfigureAwait(false);
-        foreach (var box in await LocalizeAsync(source, prior, ScanConstants.OcrPriorZoneScale, "prior_x2", ct).ConfigureAwait(false))
+        foreach (var box in await LocalizeAsync(source, prior, WindowsOcrConstants.OcrPriorZoneScale, "prior_x2", ct).ConfigureAwait(false))
         {
             var overlapping = boxes.FindIndex(b => b.IntersectsWith(box));
             if (overlapping >= 0) boxes[overlapping] = SKRectI.Union(boxes[overlapping], box);
@@ -167,8 +179,8 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
 
     private static SKRectI CenterRoi(SKBitmap source)
     {
-        var w = (int)(source.Width * ScanConstants.OcrRoiWidthRatio);
-        var h = (int)(source.Height * ScanConstants.OcrRoiHeightRatio);
+        var w = (int)(source.Width * WindowsOcrConstants.OcrRoiWidthRatio);
+        var h = (int)(source.Height * WindowsOcrConstants.OcrRoiHeightRatio);
         var x = (source.Width - w) / 2;
         var y = (source.Height - h) / 2;
         return new SKRectI(x, y, x + w, y + h);
@@ -176,10 +188,10 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
 
     private static SKRectI PriorZone(SKBitmap source)
     {
-        var w = (int)(source.Width * ScanConstants.OcrPriorZoneWidthRatio);
-        var h = (int)(source.Height * ScanConstants.OcrPriorZoneHeightRatio);
+        var w = (int)(source.Width * WindowsOcrConstants.OcrPriorZoneWidthRatio);
+        var h = (int)(source.Height * WindowsOcrConstants.OcrPriorZoneHeightRatio);
         var x = (source.Width - w) / 2;
-        var y = Math.Max(0, (int)(source.Height * ScanConstants.OcrPriorZoneCenterYRatio) - h / 2);
+        var y = Math.Max(0, (int)(source.Height * WindowsOcrConstants.OcrPriorZoneCenterYRatio) - h / 2);
         return new SKRectI(x, y, x + w, Math.Min(source.Height, y + h));
     }
 
@@ -200,7 +212,7 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
             else if (c is ',' or '.' or '/' or '*') separators++;
             else return false;
         }
-        return digits >= ScanConstants.OcrLocalizationMinDigits && digits <= 6 && separators <= 1;
+        return digits >= WindowsOcrConstants.OcrLocalizationMinDigits && digits <= 6 && separators <= 1;
     }
 
     /// <summary>Retourne les boîtes (coordonnées de la capture) des mots ressemblant à un nombre dans la zone donnée.</summary>
@@ -209,7 +221,7 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
         using var region = ScanImageOps.Crop(source, roi);
         using var scaled = ScanImageOps.Scale(region, scale);
         using var green = ScanImageOps.GreenChannel(scaled);
-        using var normalized = ScanImageOps.NormalizeContrast(green, (int)(ScanConstants.OcrNormalizeTileSize * scale));
+        using var normalized = ScanImageOps.NormalizeContrast(green, (int)(WindowsOcrConstants.OcrNormalizeTileSize * scale));
         SaveDebugImage(region, $"{debugName}.png");
         SaveDebugImage(normalized, $"{debugName}_norm.png");
 
@@ -251,10 +263,10 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
     }
 
     /// <summary>Recadre serré autour de la boîte, lit à plusieurs échelles (couleur et canal vert) et retient la valeur majoritaire.</summary>
-    private async Task<IReadOnlyList<SignatureCandidate>> ReadByVoteAsync(SKBitmap source, SKRectI box, CapturedFrame frame, int index, CancellationToken ct)
+    private async Task<IReadOnlyList<OcrCandidate>> ReadByVoteAsync(SKBitmap source, SKRectI box, CapturedFrame frame, int index, CancellationToken ct)
     {
-        var marginX = (int)(box.Height * ScanConstants.OcrCropMarginHorizontal);
-        var marginY = (int)(box.Height * ScanConstants.OcrCropMarginVertical);
+        var marginX = (int)(box.Height * WindowsOcrConstants.OcrCropMarginHorizontal);
+        var marginY = (int)(box.Height * WindowsOcrConstants.OcrCropMarginVertical);
         var crop = new SKRectI(
             Math.Max(0, box.Left - marginX),
             Math.Max(0, box.Top - marginY),
@@ -265,7 +277,7 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
         SaveDebugImage(color, $"badge_{index}.png");
 
         var readings = new List<(int Value, string Raw, Windows.Foundation.Rect Rect, double Scale)>();
-        foreach (var scale in ScanConstants.OcrReadingScales)
+        foreach (var scale in WindowsOcrConstants.OcrReadingScales)
         {
             // Agrandir AVANT de normaliser : mesuré nettement plus lisible que l'inverse (×3 : 15/18 contre 9/18),
             // l'anti-aliasing du texte agrandi survit mieux au gamma.
@@ -276,7 +288,7 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
             // (confusions 6/8), leurs lectures se complètent dans le vote. Le bilinéaire, lui, est nettement pire.
             using var lanczos = ScanImageOps.ScaleLanczos(color, scale);
             using var lanczosNormalized = ScanImageOps.NormalizeContrast(ScanImageOps.GreenChannel(lanczos), tileSize: 0);
-            if (Math.Abs(scale - ScanConstants.OcrReadingScales[^1]) < 0.001) SaveDebugImage(normalized, $"badge_{index}_norm.png");
+            if (Math.Abs(scale - WindowsOcrConstants.OcrReadingScales[^1]) < 0.001) SaveDebugImage(normalized, $"badge_{index}_norm.png");
 
             foreach (var (image, kind) in new[] { (scaled, "color"), (green, "green"), (normalized, "norm"), (lanczosNormalized, "lanczos-norm") })
             {
@@ -293,7 +305,7 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
             }
         }
 
-        var candidates = new List<SignatureCandidate>();
+        var candidates = new List<OcrCandidate>();
         var boxScreenRect = new PixelRect(frame.ScreenX + box.Left, frame.ScreenY + box.Top, box.Width, box.Height);
 
         // Lecture par gabarits sur un recadrage serré du nombre : candidat supplémentaire (poids faible) qui sert
@@ -319,7 +331,7 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
                 (int)(rect.Width / scaleUsed),
                 (int)(rect.Height / scaleUsed));
 
-            var ocrCandidate = new SignatureCandidate(winner.Value, winner.First.Raw, screenRect, winner.Votes, readings.Count);
+            var ocrCandidate = new OcrCandidate(winner.Value, winner.First.Raw, screenRect, winner.Votes, readings.Count);
             candidates.Add(ocrCandidate);
             TryLearn(source, box, ocrCandidate, templateReading);
         }
@@ -330,16 +342,16 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
 
         if (templateReading != null && candidates.All(c => c.Value != templateReading.Value))
         {
-            candidates.Add(new SignatureCandidate(templateReading.Value, $"gabarits {templateReading.Digits}", boxScreenRect,
-                ScanConstants.TemplateVoteWeight, Math.Max(readings.Count, ScanConstants.TemplateVoteWeight)) { FromTemplates = true });
+            candidates.Add(new OcrCandidate(templateReading.Value, $"gabarits {templateReading.Digits}", boxScreenRect,
+                WindowsOcrConstants.TemplateVoteWeight, Math.Max(readings.Count, WindowsOcrConstants.TemplateVoteWeight), FromTemplates: true));
         }
         return candidates;
     }
 
     private static SKRectI TemplateCrop(SKBitmap source, SKRectI box)
     {
-        var mx = (int)(box.Height * ScanConstants.TemplateCropMarginX);
-        var my = (int)(box.Height * ScanConstants.TemplateCropMarginY);
+        var mx = (int)(box.Height * WindowsOcrConstants.TemplateCropMarginX);
+        var my = (int)(box.Height * WindowsOcrConstants.TemplateCropMarginY);
         return new SKRectI(
             Math.Max(0, box.Left - mx),
             Math.Max(0, box.Top - my),
@@ -360,7 +372,7 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
 
             _logger.LogDebug("Gabarits [boîte {Index}] : {Digits} (score moyen {Mean:F3}, min {Min:F3}, base {Count} glyphes).",
                 index, reading.Digits, reading.MeanScore, reading.MinScore, glyphs.Count);
-            var good = reading.MinScore >= ScanConstants.TemplateGoodMinScore && reading.MeanScore >= ScanConstants.TemplateGoodMeanScore
+            var good = reading.MinScore >= WindowsOcrConstants.TemplateGoodMinScore && reading.MeanScore >= WindowsOcrConstants.TemplateGoodMeanScore
                        && reading.Value >= MinPlausibleSignature && reading.Value <= MaxPlausibleSignature;
             return good ? reading : null;
         }
@@ -376,10 +388,10 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
     /// Pas d'apprentissage si une lecture par gabarits de qualité contredit l'OCR : c'est le signe d'une confusion
     /// OCR (18,960 unanime pour 16,960) et apprendre ici empoisonnerait la base avec la mauvaise étiquette.
     /// </summary>
-    private void TryLearn(SKBitmap source, SKRectI box, SignatureCandidate ocr, DigitTemplateReader.Reading? templateReading)
+    private void TryLearn(SKBitmap source, SKRectI box, OcrCandidate ocr, DigitTemplateReader.Reading? templateReading)
     {
         if (!_glyphStore.AutoLearnEnabled) return;
-        if (ocr.Votes < ScanConstants.AutoLearnMinVotes || ocr.Confidence < ScanConstants.AutoLearnMinConfidence) return;
+        if (ocr.Votes < WindowsOcrConstants.AutoLearnMinVotes || ocr.Confidence < WindowsOcrConstants.AutoLearnMinConfidence) return;
         if (templateReading != null && templateReading.Value != ocr.Value)
         {
             _logger.LogInformation("Auto-apprentissage : OCR {Ocr} contredit par les gabarits {Template}, glyphes non appris.", ocr.Value, templateReading.Value);
@@ -464,7 +476,7 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
         return (double)dx * dx + (double)dy * dy;
     }
 
-    private static double DistanceSquared(SignatureCandidate c, CapturedFrame frame, int centerX, int centerY)
+    private static double DistanceSquared(OcrCandidate c, CapturedFrame frame, int centerX, int centerY)
     {
         var dx = c.ScreenBounds.X - frame.ScreenX + c.ScreenBounds.Width / 2 - centerX;
         var dy = c.ScreenBounds.Y - frame.ScreenY + c.ScreenBounds.Height / 2 - centerY;

@@ -1,5 +1,9 @@
 # Scan OCR — pipeline fiabilisé (2026-09-14, deux itérations)
 
+> **Historique (2026-12-04)** : ce pipeline n'est plus dans l'application, remplacé par le lecteur ONNX du plan
+> `Documents/Plans/2026-12-04-scan-lecteur-police-jeu.md`. Son code est dans `src/StarXelem.cli.testdb/WindowsOcr/`
+> (banc `scan-image --windows-ocr`, `scan-template`) ; les constantes citées ici sont dans `WindowsOcrConstants`.
+
 Plan et mesures : `Documents/Plans/2026-09-14-scan-ocr-fiabilisation.md`. Voir aussi `mem:scan_signature_overlay_decisions`.
 
 ## Constat

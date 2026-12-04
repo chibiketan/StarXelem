@@ -85,7 +85,7 @@ Budget visé : capture 30–60 ms, détection 30–50 ms, lecture 5–10 ms par 
 | 2 | Chaîne `tools/scan-model/` + lecteur ONNX | lecture évaluée au banc, comparée à l'OCR Windows | **fait** : 64/66 contre 28/66 pour l'OCR Windows, ≈ 70 ms |
 | 2 bis | Lecteur multipolice (11 polices des constructeurs) | même banc réel, lecture de chaque police mesurée | **fait** : 64/66 au banc, 93 à 98 % par police (avant : 0,5 à 95 %) |
 | 3 | Intégration dans l'application | délai réel < 1 s, overlay inchangé | **fait** : 22/22 par le service de l'application, 47–250 ms en Release ; test en jeu à faire |
-| 4 | Retrait de l'OCR Windows | si 2–3 font mieux et plus robuste (décision utilisateur) | — |
+| 4 | Retrait de l'OCR Windows | si 2–3 font mieux et plus robuste (décision utilisateur) | **fait** : OCR sorti de l'application, gardé dans le CLI pour comparaison ; application en `net10.0` (−24 Mo publiés) |
 
 ## Étape 0 — identification de la police
 
@@ -441,3 +441,40 @@ synthèse d'alors, sans facteur d'échelle ni zone élargie) :
   écrit dans le journal au niveau Information, donc visible en Debug seulement.
 - Plus de filtre de plausibilité, contrairement à l'OCR Windows (3 000 à 120 000) : un faux candidat qui lirait
   « 9 » s'afficherait comme « signature inconnue ». Au banc, les faux candidats ne lisent rien.
+
+## Étape 4 — retrait de l'OCR Windows
+
+### Décisions (validées par l'utilisateur le 2026-12-04)
+
+- **Application en `net10.0`**, comme avant le scan. Le TFM `net10.0-windows10.0.19041.0` n'avait été adopté
+  (commit 0ef2065) que pour `Windows.Media.Ocr` ; il faisait publier `Microsoft.Windows.SDK.NET.dll` (23,7 Mo) et
+  `WinRT.Runtime.dll`. Contrepartie acceptée : avertissements CA1416 sur les API Windows (10, dans
+  `RegistrySettingsService`), laissés tels quels.
+- **OCR déplacé dans le CLI**, pour garder la comparaison au banc (`scan-image --windows-ocr [--learn]`,
+  `scan-template`). Le CLI reste en `net10.0-windows10.0.19041.0`.
+- **Fichier `scan-glyphs.json` des utilisateurs laissé en place** (base apprise à côté de la base locale) : inerte,
+  aucun code de nettoyage.
+- **Renommage** : plus de « OCR » dans les noms de l'application, et la confiance du lecteur remplace les votes.
+
+### Code
+
+- Déplacés dans `src/StarXelem.cli.testdb/WindowsOcr/` (espace de noms `StarXelem.Cli.TestDb.WindowsOcr`) :
+  `WindowsSignatureOcrService`, `DigitTemplateReader`, `DigitGlyphStore`, `IDigitGlyphStore`, `ScanImageOps`, et la
+  graine `scan-glyphs.json` (ressource embarquée du CLI, nom logique `WindowsOcr.scan-glyphs.json`). Les réglages
+  `Ocr*`, `Template*`, `AutoLearn*` et `Glyph*` passent de `ScanConstants` à `WindowsOcrConstants` (CLI) ;
+  `GlyphStoreFileName` disparaît avec l'enregistrement de `IDigitGlyphStore` dans l'injection de dépendances.
+- `ISignatureOcrService` → `ISignatureReaderService`, `DesignSignatureOcrService` → `DesignSignatureReaderService` ;
+  dans les Paramètres, `IsOcrAvailable` → `IsReaderAvailable` et `OcrUnavailableReason` → `ReaderUnavailableReason`.
+- `SignatureCandidate(Value, RawText, ScreenBounds, Confidence)` : `Votes`, `ValidPasses` et `FromTemplates`
+  disparaissent. L'OCR du CLI les garde dans un candidat interne et renvoie comme confiance la part des passes qui
+  ont voté pour la valeur. Le banc `scan-image` affiche la confiance.
+
+### Résultat (2026-12-04, Debug)
+
+| Vérification | Résultat |
+|---|---|
+| Compilation de la solution (`--no-incremental`) | 0 erreur CS ou AVLN ; 10 avertissements CA1416 nouveaux, tous dans `RegistrySettingsService` (API du registre) |
+| `scan-image`, lecteur de l'application | 18/18 au sol, 4/4 dans l'espace |
+| `scan-image --windows-ocr`, OCR déplacé dans le CLI | 16/18 et 4/4 : les deux échecs du point de départ (18 960 pour 16 960, 64 000 jamais localisé) ; graine de 118 glyphes chargée |
+| `scan-template` | s'exécute (code de l'expérience seulement déplacé ; résultats non comparés à l'avant) |
+| Application lancée (`bin\Debug\net10.0\`), onglet Paramètres | paramètres du registre et joystick chargés ; aucun avertissement de scan une fois le `Data.p4k` chargé |

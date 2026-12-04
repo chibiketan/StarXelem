@@ -1,6 +1,6 @@
 using SkiaSharp;
 
-namespace StarXelem.Services.Scan;
+namespace StarXelem.Cli.TestDb.WindowsOcr;
 
 /// <summary>
 /// Reconnaissance des chiffres du badge de signature par gabarits : la police du HUD est fixe, un OCR

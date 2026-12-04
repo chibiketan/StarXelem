@@ -20,7 +20,7 @@ public partial class SettingsTabViewModel : PageViewModelBase
     private readonly ISettingsService _settingsService;
     private readonly IGrpcDataCache _dataCache;
     private readonly IScanSignatureOrchestrator _scanOrchestrator;
-    private readonly ISignatureOcrService _ocrService;
+    private readonly ISignatureReaderService _readerService;
     private readonly IOverlayNotificationService _overlayService;
     private readonly IJoystickTriggerService _joystickService;
     private readonly ILogger<SettingsTabViewModel> _logger;
@@ -59,8 +59,8 @@ public partial class SettingsTabViewModel : PageViewModelBase
     [ObservableProperty]
     private bool _isTriggerDeviceMissing;
 
-    public bool IsOcrAvailable => _ocrService.IsAvailable;
-    public string? OcrUnavailableReason => _ocrService.UnavailableReason;
+    public bool IsReaderAvailable => _readerService.IsAvailable;
+    public string? ReaderUnavailableReason => _readerService.UnavailableReason;
 
     /// <summary>Fourni au contrôle de saisie pour capturer le prochain bouton de joystick pressé.</summary>
     public Func<CancellationToken, Task<JoystickBinding?>> JoystickCaptureProvider { get; }
@@ -79,7 +79,7 @@ public partial class SettingsTabViewModel : PageViewModelBase
         ISettingsService settingsService,
         IGrpcDataCache dataCache,
         IScanSignatureOrchestrator scanOrchestrator,
-        ISignatureOcrService ocrService,
+        ISignatureReaderService readerService,
         IOverlayNotificationService overlayService,
         IJoystickTriggerService joystickService,
         ILogger<SettingsTabViewModel> logger)
@@ -87,7 +87,7 @@ public partial class SettingsTabViewModel : PageViewModelBase
         _settingsService = settingsService;
         _dataCache = dataCache;
         _scanOrchestrator = scanOrchestrator;
-        _ocrService = ocrService;
+        _readerService = readerService;
         _overlayService = overlayService;
         _joystickService = joystickService;
         _logger = logger;
@@ -97,13 +97,13 @@ public partial class SettingsTabViewModel : PageViewModelBase
         ResumeTriggerAction = _scanOrchestrator.ResumeTriggers;
         _scanOrchestrator.TriggerStatusChanged += (_, _) => Dispatcher.UIThread.Post(UpdateTriggerStatus);
         // La lecture devient possible une fois le Data.p4k chargé (icône de l'épingle) : l'avertissement suit.
-        _ocrService.AvailabilityChanged += (_, _) => Dispatcher.UIThread.Post(UpdateOcrAvailability);
+        _readerService.AvailabilityChanged += (_, _) => Dispatcher.UIThread.Post(UpdateReaderAvailability);
     }
 
-    private void UpdateOcrAvailability()
+    private void UpdateReaderAvailability()
     {
-        OnPropertyChanged(nameof(IsOcrAvailable));
-        OnPropertyChanged(nameof(OcrUnavailableReason));
+        OnPropertyChanged(nameof(IsReaderAvailable));
+        OnPropertyChanged(nameof(ReaderUnavailableReason));
     }
 
     private void UpdateTriggerStatus()
@@ -248,7 +248,7 @@ public partial class SettingsTabViewModel : PageViewModelBase
         var bounds = desktop?.MainWindow?.Screens?.Primary?.WorkingArea ?? new Avalonia.PixelRect(0, 0, 1920, 1080);
         var center = new Avalonia.PixelRect(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2, 10, 10);
 
-        var fakeCandidate = new Models.SignatureCandidate(21350, "21,350", center);
+        var fakeCandidate = new Models.SignatureCandidate(21350, "21,350", center, 1.0);
         var fakeRow = new Data.MineralSignatureEntity
         {
             MineralName = "Iron", MineralKey = "iron", Rarity = "Common",

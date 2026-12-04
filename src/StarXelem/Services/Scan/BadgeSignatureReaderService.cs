@@ -18,7 +18,7 @@ namespace StarXelem.Services.Scan;
 /// seuil de confiance. L'icône de l'épingle, gabarit du détecteur, est lue dans le <c>Data.p4k</c> dès qu'il est
 /// chargé : le scan est indisponible avant. Voir <c>Documents/Plans/2026-12-04-scan-lecteur-police-jeu.md</c>.
 /// </summary>
-public sealed class BadgeSignatureReaderService : ISignatureOcrService, IDisposable
+public sealed class BadgeSignatureReaderService : ISignatureReaderService, IDisposable
 {
     // Capture fictive du premier passage (hors scan), qui absorbe la compilation JIT et l'initialisation d'OnnxRuntime.
     private const int WarmUpWidth = 1920;
@@ -137,10 +137,10 @@ public sealed class BadgeSignatureReaderService : ISignatureOcrService, IDisposa
             return [];
         }
 
-        return [new SignatureCandidate(value, best.Text, ToScreenBounds(frame, reader.Metadata.Crop, best.Candidate))];
+        return [new SignatureCandidate(value, best.Text, ToScreenBounds(frame, reader.Metadata.Crop, best.Candidate), best.Confidence)];
     }
 
-    // Zone lue par le modèle, en coordonnées écran : l'overlay se place sous son bord bas, comme sous la boîte de l'OCR.
+    // Zone lue par le modèle, en coordonnées écran : l'overlay se place sous son bord bas.
     private static PixelRect ToScreenBounds(CapturedFrame frame, BadgeReaderMetadata.CropSpec crop, BadgeCandidate candidate)
     {
         var p = candidate.PinHeight;

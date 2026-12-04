@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using StarXelem.Cli.TestDb.WindowsOcr;
 using StarXelem.Models;
-using StarXelem.Services.Scan;
 
 namespace StarXelem.Cli.TestDb;
 

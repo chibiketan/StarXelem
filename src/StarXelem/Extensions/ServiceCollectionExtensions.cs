@@ -57,7 +57,7 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<IShipLoadoutService, DesignShipLoadoutService>();
             services.AddSingleton<IGrpcDataCache, DesignGrpcDataCache>();
             services.AddSingleton<IScreenCaptureService, DesignScreenCaptureService>();
-            services.AddSingleton<ISignatureOcrService, DesignSignatureOcrService>();
+            services.AddSingleton<ISignatureReaderService, DesignSignatureReaderService>();
             services.AddSingleton<IOverlayNotificationService, DesignOverlayNotificationService>();
             services.AddSingleton<IGlobalHotkeyService, DesignGlobalHotkeyService>();
             services.AddSingleton<IJoystickTriggerService, DesignJoystickTriggerService>();
@@ -82,8 +82,8 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<IShipLoadoutService, ShipLoadoutService>();
             services.AddSingleton<IGrpcDataCache, GrpcDataCache>();
             services.AddSingleton<IScreenCaptureService, GdiScreenCaptureService>();
-            // Détecteur d'épingle + lecteur ONNX ; l'OCR Windows n'est plus appelé (retrait prévu à l'étape 4 du plan).
-            services.AddSingleton<ISignatureOcrService, BadgeSignatureReaderService>();
+            // Détecteur d'épingle + lecteur ONNX entraîné sur les polices du jeu (l'ancien OCR Windows n'est plus que dans le CLI).
+            services.AddSingleton<ISignatureReaderService, BadgeSignatureReaderService>();
             services.AddSingleton<IOverlayNotificationService, OverlayNotificationService>();
             services.AddSingleton<IGlobalHotkeyService, Win32GlobalHotkeyService>();
             services.AddSingleton<IJoystickTriggerService, DirectInputJoystickService>();
@@ -104,10 +104,6 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IOwnedMaterialService, OwnedMaterialService>();
         services.AddSingleton<IMineralSignatureExtractor, MineralSignatureExtractor>();
         services.AddSingleton<IMineralSignatureRepository, MineralSignatureRepository>();
-        services.AddSingleton<IDigitGlyphStore>(sp => new DigitGlyphStore(
-            Path.Combine(Path.GetDirectoryName(sp.GetRequiredService<IDbContextFactory>().DbPath)!, ScanConstants.GlyphStoreFileName),
-            autoLearnEnabled: !Design.IsDesignMode,
-            sp.GetRequiredService<ILogger<DigitGlyphStore>>()));
 
         // Service API externe pour la communication avec Alliance Orbital (profil utilisateur)
         services.AddSingleton<IAllianceOrbitalService, AllianceOrbitalService>();

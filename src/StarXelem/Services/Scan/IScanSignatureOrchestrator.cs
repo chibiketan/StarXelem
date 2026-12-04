@@ -2,7 +2,7 @@ namespace StarXelem.Services.Scan;
 
 /// <summary>
 /// Enchaîne, depuis le déclencheur configuré (raccourci clavier ou bouton de joystick), la capture d'écran,
-/// l'OCR, la recherche en base et l'affichage de l'overlay de résultat.
+/// la lecture du badge, la recherche en base et l'affichage de l'overlay de résultat.
 /// </summary>
 public interface IScanSignatureOrchestrator
 {
@@ -12,7 +12,7 @@ public interface IScanSignatureOrchestrator
     /// <summary>Sauvegarde et applique de nouveaux paramètres de déclencheur (appelé depuis la page Paramètres).</summary>
     Task<(bool Success, string? Error)> ApplySettingsAsync(ScanTriggerSettings settings);
 
-    /// <summary>Exécute une fois le pipeline complet (capture → OCR → recherche → overlay). Utilisable par le déclencheur ou un bouton "Tester".</summary>
+    /// <summary>Exécute une fois le pipeline complet (capture → lecture → recherche → overlay). Utilisable par le déclencheur ou un bouton "Tester".</summary>
     Task RunOnceAsync();
 
     /// <summary>Arrête tous les déclencheurs (à la fermeture de l'application).</summary>

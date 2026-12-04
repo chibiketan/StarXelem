@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using StarXelem.Cli.TestDb.WindowsOcr;
 using StarXelem.Models;
 using StarXelem.Services;
 using StarXelem.Services.Scan;
@@ -8,9 +9,9 @@ using StarXelem.Services.Scan;
 namespace StarXelem.Cli.TestDb;
 
 /// <summary>
-/// Banc du service de lecture de l'application (<see cref="ISignatureOcrService"/>) sur des fichiers image (captures
-/// du jeu) : affiche les candidats lus. Par défaut, le service de l'application (<see cref="BadgeSignatureReaderService"/>)
-/// avec l'icône de l'épingle lue dans le vrai <c>Data.p4k</c> ; <c>--windows-ocr</c> pour l'ancien OCR Windows. Sert de
+/// Banc du service de lecture (<see cref="ISignatureReaderService"/>) sur des fichiers image (captures du jeu) : affiche
+/// les candidats lus. Par défaut, le service de l'application (<see cref="BadgeSignatureReaderService"/>) avec l'icône
+/// de l'épingle lue dans le vrai <c>Data.p4k</c> ; <c>--windows-ocr</c> pour l'ancien OCR Windows, gardé dans le CLI. Sert de
 /// jeu de non-régression : chaque capture ratée est à ajouter à <c>private/debug/</c> et à repasser ici.
 /// Usage : <c>scan-image &lt;image|dossier&gt;… [--expect 19425,16900,…] [--p4k &lt;Data.p4k&gt;] [--windows-ocr [--learn]]</c>
 /// (ou un <c>expected.txt</c> dans le dossier).
@@ -66,7 +67,7 @@ public static class ScanImageCommand
         }
 
         DigitGlyphStore? glyphStore = null;
-        ISignatureOcrService ocr;
+        ISignatureReaderService ocr;
         if (windowsOcr)
         {
             // Base de glyphes figée (graine embarquée, ou STARXELEM_SCAN_GLYPHS) : le banc doit rester reproductible,
@@ -88,7 +89,7 @@ public static class ScanImageCommand
 
         if (!ocr.IsAvailable)
         {
-            Console.Error.WriteLine($"OCR indisponible : {ocr.UnavailableReason}");
+            Console.Error.WriteLine($"Lecture indisponible : {ocr.UnavailableReason}");
             return 3;
         }
 
@@ -119,11 +120,11 @@ public static class ScanImageCommand
             if (expect != null && best?.Value == expect) success++;
 
             Console.WriteLine($"[{Path.GetFileName(file)}] {bitmap.Width}x{bitmap.Height} {sw.ElapsedMilliseconds}ms → " +
-                              (best == null ? "aucune lecture" : $"{best.Value} ({best.Votes}/{best.ValidPasses} votes, '{best.RawText}' à {best.ScreenBounds})") + verdict);
+                              (best == null ? "aucune lecture" : $"{best.Value} (confiance {best.Confidence:F2}, '{best.RawText}' à {best.ScreenBounds})") + verdict);
             foreach (var other in candidates.Skip(1))
             {
                 var mark = expect != null && other.Value == expect ? "  ✓ (arbitrage possible)" : "";
-                Console.WriteLine($"    autre : {other.Value} ({other.Votes}/{other.ValidPasses}, '{other.RawText}'){mark}");
+                Console.WriteLine($"    autre : {other.Value} (confiance {other.Confidence:F2}, '{other.RawText}'){mark}");
             }
         }
 

@@ -2,19 +2,19 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
-using StarXelem.Constants;
 
-namespace StarXelem.Services.Scan;
+namespace StarXelem.Cli.TestDb.WindowsOcr;
 
 /// <summary>
-/// Implémentation fichier de <see cref="IDigitGlyphStore"/> : JSON (chiffre + 16×24 octets en base64) dans le
-/// dossier de données de l'application, initialisé depuis la graine embarquée <c>Resources/scan-glyphs.json</c>.
+/// Implémentation fichier de <see cref="IDigitGlyphStore"/> : JSON (chiffre + 16×24 octets en base64), initialisé
+/// depuis la graine embarquée <c>WindowsOcr/scan-glyphs.json</c>.
 /// La base est plafonnée par chiffre (les plus anciens glyphes sont évincés) pour borner le coût du plus proche
 /// voisin et laisser la base suivre d'éventuels changements de police du HUD.
 /// </summary>
 public sealed class DigitGlyphStore : IDigitGlyphStore
 {
-    private const string SeedResourceName = "StarXelem.Resources.scan-glyphs.json";
+    // Nom fixé par le LogicalName du csproj du CLI.
+    private const string SeedResourceName = "WindowsOcr.scan-glyphs.json";
 
     private readonly string? _userFilePath;
     private readonly ILogger<DigitGlyphStore> _logger;
@@ -64,11 +64,11 @@ public sealed class DigitGlyphStore : IDigitGlyphStore
                 foreach (var known in list)
                 {
                     var score = Correlation(glyph.Pixels, known.Pixels);
-                    if (known.Digit != glyph.Digit && score >= ScanConstants.GlyphConflictCorrelation)
+                    if (known.Digit != glyph.Digit && score >= WindowsOcrConstants.GlyphConflictCorrelation)
                     {
                         return new LearnResult(0, 0, $"{glyph.Digit} ressemble à {known.Digit} ({score:F3})");
                     }
-                    if (known.Digit == glyph.Digit && score >= ScanConstants.GlyphDuplicateCorrelation)
+                    if (known.Digit == glyph.Digit && score >= WindowsOcrConstants.GlyphDuplicateCorrelation)
                     {
                         isDuplicate = true;
                     }
@@ -79,9 +79,9 @@ public sealed class DigitGlyphStore : IDigitGlyphStore
             if (toAdd.Count == 0) return new LearnResult(0, duplicates, null);
 
             list.AddRange(toAdd);
-            foreach (var group in list.GroupBy(g => g.Digit).Where(g => g.Count() > ScanConstants.GlyphStoreMaxPerDigit).ToList())
+            foreach (var group in list.GroupBy(g => g.Digit).Where(g => g.Count() > WindowsOcrConstants.GlyphStoreMaxPerDigit).ToList())
             {
-                foreach (var old in group.Take(group.Count() - ScanConstants.GlyphStoreMaxPerDigit)) list.Remove(old);
+                foreach (var old in group.Take(group.Count() - WindowsOcrConstants.GlyphStoreMaxPerDigit)) list.Remove(old);
             }
             _snapshot = null;
             var toSave = list.ToList();

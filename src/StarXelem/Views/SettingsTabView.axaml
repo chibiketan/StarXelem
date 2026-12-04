@@ -130,8 +130,8 @@
                             </comp:NotchedBorder>
 
                             <!-- Lecture du badge indisponible (Data.p4k pas encore chargé…) -->
-                            <comp:NotchedBorder Classes="sx-badge warning" HorizontalAlignment="Left" IsVisible="{Binding !IsOcrAvailable}">
-                                <TextBlock Text="{Binding OcrUnavailableReason}" TextWrapping="Wrap" />
+                            <comp:NotchedBorder Classes="sx-badge warning" HorizontalAlignment="Left" IsVisible="{Binding !IsReaderAvailable}">
+                                <TextBlock Text="{Binding ReaderUnavailableReason}" TextWrapping="Wrap" />
                             </comp:NotchedBorder>
 
                             <StackPanel Orientation="Horizontal" Spacing="10">

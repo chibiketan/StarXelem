@@ -1,8 +1,7 @@
 using System.Runtime.InteropServices;
 using SkiaSharp;
-using StarXelem.Constants;
 
-namespace StarXelem.Services.Scan;
+namespace StarXelem.Cli.TestDb.WindowsOcr;
 
 /// <summary>
 /// Opérations d'image partagées par la reconnaissance de signature (OCR et gabarits). Toutes travaillent en
@@ -62,7 +61,7 @@ public static class ScanImageOps
     }
 
     /// <summary>
-    /// Étire le contraste (percentiles 1–99 %) puis applique un gamma sombre (<see cref="ScanConstants.OcrGamma"/>),
+    /// Étire le contraste (percentiles 1–99 %) puis applique un gamma sombre (<see cref="WindowsOcrConstants.OcrGamma"/>),
     /// par tuiles de <paramref name="tileSize"/> px (0 = toute l'image). Attend une image en niveaux de gris
     /// (les trois canaux égaux) ; renvoie de même.
     /// </summary>
@@ -93,7 +92,7 @@ public static class ScanImageOps
                 var lo = Percentile(histogram, total, 0.01);
                 var hi = Percentile(histogram, total, 0.99);
                 var range = hi - lo;
-                if (range < ScanConstants.OcrNormalizeMinRange)
+                if (range < WindowsOcrConstants.OcrNormalizeMinRange)
                 {
                     Array.Clear(lut);
                 }
@@ -102,7 +101,7 @@ public static class ScanImageOps
                     for (var v = 0; v < 256; v++)
                     {
                         var n = Math.Clamp((v - lo) / (double)range, 0, 1);
-                        lut[v] = (byte)(Math.Pow(n, ScanConstants.OcrGamma) * 255);
+                        lut[v] = (byte)(Math.Pow(n, WindowsOcrConstants.OcrGamma) * 255);
                     }
                 }
 

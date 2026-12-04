@@ -13,7 +13,7 @@ public class ScanSignatureOrchestrator : IScanSignatureOrchestrator
     private readonly IJoystickTriggerService _joystickService;
     private ScanTriggerKind _currentKind = ScanTriggerKind.Keyboard;
     private readonly IScreenCaptureService _captureService;
-    private readonly ISignatureOcrService _ocrService;
+    private readonly ISignatureReaderService _readerService;
     private readonly IMineralSignatureRepository _signatureRepository;
     private readonly IOverlayNotificationService _overlayService;
     private readonly ISettingsService _settingsService;
@@ -34,7 +34,7 @@ public class ScanSignatureOrchestrator : IScanSignatureOrchestrator
         IGlobalHotkeyService hotkeyService,
         IJoystickTriggerService joystickService,
         IScreenCaptureService captureService,
-        ISignatureOcrService ocrService,
+        ISignatureReaderService readerService,
         IMineralSignatureRepository signatureRepository,
         IOverlayNotificationService overlayService,
         ISettingsService settingsService,
@@ -43,7 +43,7 @@ public class ScanSignatureOrchestrator : IScanSignatureOrchestrator
         _hotkeyService = hotkeyService;
         _joystickService = joystickService;
         _captureService = captureService;
-        _ocrService = ocrService;
+        _readerService = readerService;
         _signatureRepository = signatureRepository;
         _overlayService = overlayService;
         _settingsService = settingsService;
@@ -137,16 +137,16 @@ public class ScanSignatureOrchestrator : IScanSignatureOrchestrator
             }
 
             var center = new PixelPoint(frame.ScreenX + frame.Bitmap.Width / 2, frame.ScreenY + frame.Bitmap.Height / 2);
-            if (!_ocrService.IsAvailable)
+            if (!_readerService.IsAvailable)
             {
                 // Ex. Data.p4k pas encore chargé : l'icône de l'épingle, gabarit du détecteur, n'est pas encore lue.
-                var reason = _ocrService.UnavailableReason ?? "Scan indisponible";
+                var reason = _readerService.UnavailableReason ?? "Scan indisponible";
                 _logger.LogWarning("Scan impossible : {Reason}", reason);
                 await _overlayService.ShowMessageAsync([reason], center).ConfigureAwait(false);
                 return;
             }
 
-            var candidates = await _ocrService.FindSignatureCandidatesAsync(frame).ConfigureAwait(false);
+            var candidates = await _readerService.FindSignatureCandidatesAsync(frame).ConfigureAwait(false);
             if (candidates.Count == 0)
             {
                 _logger.LogInformation("Scan : aucune signature détectée à l'écran ({Elapsed}ms).", sw.ElapsedMilliseconds);

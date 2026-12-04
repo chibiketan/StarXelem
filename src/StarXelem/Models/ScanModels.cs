@@ -21,17 +21,11 @@ public sealed class CapturedFrame : IDisposable
     public void Dispose() => Bitmap.Dispose();
 }
 
-/// <summary>Nombre lu par l'OCR et sa boîte en coordonnées écran.</summary>
-/// <param name="Votes">Nombre de passes OCR ayant lu exactement cette valeur.</param>
-/// <param name="ValidPasses">Nombre de passes OCR ayant produit une valeur plausible (toutes valeurs confondues).</param>
-public sealed record SignatureCandidate(int Value, string RawText, PixelRect ScreenBounds, int Votes = 1, int ValidPasses = 1)
-{
-    /// <summary>true si la valeur vient de la reconnaissance par gabarits (candidat d'arbitrage, jamais prioritaire sur l'OCR).</summary>
-    public bool FromTemplates { get; init; }
-
-    /// <summary>Part des passes valides concordantes, 0..1.</summary>
-    public double Confidence => ValidPasses == 0 ? 0 : (double)Votes / ValidPasses;
-}
+/// <summary>Nombre lu sur le badge de signature et sa boîte en coordonnées écran.</summary>
+/// <param name="RawText">Texte lu tel quel (avec séparateur de milliers).</param>
+/// <param name="ScreenBounds">Zone lue, en pixels physiques de l'écran : l'overlay s'affiche sous elle.</param>
+/// <param name="Confidence">Confiance du lecteur, de 0 à 1 : journal et bancs seulement, aucun seuil n'est appliqué.</param>
+public sealed record SignatureCandidate(int Value, string RawText, PixelRect ScreenBounds, double Confidence);
 
 /// <summary>Un candidat de signature détecté à l'écran et les lignes de la base qui lui correspondent.</summary>
 public sealed record SignatureMatch(SignatureCandidate Candidate, IReadOnlyList<MineralSignatureEntity> Rows);

@@ -1,8 +1,8 @@
-namespace StarXelem.Services.Scan;
+namespace StarXelem.Cli.TestDb.WindowsOcr;
 
 /// <summary>
-/// Base de glyphes de chiffres étiquetés pour <see cref="DigitTemplateReader"/> : une graine embarquée dans
-/// l'application, enrichie au fil des scans par auto-apprentissage et persistée dans le profil utilisateur.
+/// Base de glyphes de chiffres étiquetés pour <see cref="DigitTemplateReader"/> : une graine embarquée, enrichie
+/// par auto-apprentissage (<c>scan-image --windows-ocr --learn</c>) dans le fichier <c>STARXELEM_SCAN_GLYPHS</c>.
 /// </summary>
 public interface IDigitGlyphStore
 {
