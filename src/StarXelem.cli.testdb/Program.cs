@@ -32,6 +32,11 @@ if (args.Length > 0 && args[0] == "scan-detect")
     return ScanDetectCommand.Run(args[1..]);
 }
 
+if (args.Length > 0 && args[0] == "scan-read")
+{
+    return ScanReadCommand.Run(args[1..]);
+}
+
 if (args.Length > 0 && args[0] == "scan-assets")
 {
     var assetsLoggerFactory = LoggerFactory.Create(b =>

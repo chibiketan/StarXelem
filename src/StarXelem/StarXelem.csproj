@@ -21,6 +21,9 @@
     <ItemGroup>
         <AvaloniaResource Include="Assets\**" />
         <EmbeddedResource Include="Resources\scan-glyphs.json" />
+        <!-- Lecteur du badge de signature, produit par tools/scan-model (voir son README). -->
+        <EmbeddedResource Include="Resources\badge-reader.onnx" />
+        <EmbeddedResource Include="Resources\badge-reader.json" />
     </ItemGroup>
 
     <ItemGroup>
@@ -40,6 +43,7 @@
         <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.15" />
         <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.15" />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.15" />
+        <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
         <PackageReference Include="OneOf" Version="3.0.271" />
         <PackageReference Include="SkiaSharp" Version="3.119.4" />
         <PackageReference Include="Vortice.DirectInput" Version="3.8.3" />
@@ -90,6 +94,15 @@
         <HintPath>..\..\libs\StarBreaker.P4k.dll</HintPath>
       </Reference>
     </ItemGroup>
+
+    <!-- Le paquet OnnxRuntime livre aussi des bibliothèques d'édition de liens C++ (.lib, dont 21 Mo pour le fournisseur
+         Azure) que la publication copierait à côté de l'exécutable : inutiles à l'exécution. -->
+    <Target Name="ExcludeOnnxRuntimeLinkLibraries" AfterTargets="ResolvePackageAssets">
+      <ItemGroup>
+        <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Extension)' == '.lib'" />
+        <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="'%(Extension)' == '.lib'" />
+      </ItemGroup>
+    </Target>
 
     <ItemGroup>
       <Folder Include="DeployAssets\" />

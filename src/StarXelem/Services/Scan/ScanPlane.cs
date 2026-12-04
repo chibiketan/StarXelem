@@ -137,6 +137,32 @@ public sealed class ScanPlane
     }
 
     /// <summary>
+    /// Copie d'un rectangle de l'image ; hors de l'image, le pixel de bord le plus proche est répété (même règle que
+    /// la chaîne d'entraînement).
+    /// </summary>
+    /// <param name="x0">Bord gauche (inclus).</param>
+    /// <param name="y0">Bord haut (inclus).</param>
+    /// <param name="x1">Bord droit (exclu), au moins <paramref name="x0"/> + 1.</param>
+    /// <param name="y1">Bord bas (exclu), au moins <paramref name="y0"/> + 1.</param>
+    /// <returns>Un nouveau plan.</returns>
+    public ScanPlane Crop(int x0, int y0, int x1, int y1)
+    {
+        var width = Math.Max(1, x1 - x0);
+        var height = Math.Max(1, y1 - y0);
+        var result = new ScanPlane(width, height);
+        for (var y = 0; y < height; y++)
+        {
+            var sy = Math.Clamp(y0 + y, 0, Height - 1);
+            for (var x = 0; x < width; x++)
+            {
+                result.Pixels[y * width + x] = Pixels[sy * Width + Math.Clamp(x0 + x, 0, Width - 1)];
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Moyenne de |L(x+1) − L(x)| (énergie de gradient horizontal) sur un rectangle, bornée à l'image. Les chiffres
     /// en donnent beaucoup, un fond uni ou un dégradé de ciel très peu.
     /// </summary>

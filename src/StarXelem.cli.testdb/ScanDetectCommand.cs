@@ -10,7 +10,9 @@ namespace StarXelem.Cli.TestDb;
 /// <summary>
 /// Banc du détecteur de badge (<see cref="BadgeDetector"/>) : cherche l'épingle dans des captures, à leur résolution
 /// d'origine et en variantes réduites, et compare à une vérité terrain facultative.
-/// Usage : <c>scan-detect &lt;image|dossier&gt;… [--svg &lt;icône&gt;] [--truth &lt;fichier&gt;] [--height 2160,1440,1080]</c>.
+/// Usage : <c>scan-detect &lt;image|dossier&gt;… [--svg &lt;icône&gt;] [--truth &lt;fichier&gt;] [--height 2160,1440,1080] [--export &lt;fichier.csv&gt;]</c>.
+/// <c>--export</c> écrit les candidats détectés (avec valeur attendue et rang du vrai badge) : c'est l'ensemble de
+/// test réel de la chaîne d'entraînement <c>tools/scan-model</c>.
 /// </summary>
 /// <remarks>
 /// Fichier de vérité terrain : une ligne par capture, <c>nom_du_fichier x y largeur hauteur</c> (boîte du texte de la
@@ -34,6 +36,7 @@ public static class ScanDetectCommand
     {
         var svgPath = DefaultSvg;
         string? truthPath = null;
+        string? exportPath = null;
         var heights = new List<int>();
         var paths = new List<string>();
         for (var i = 0; i < args.Length; i++)
@@ -49,6 +52,9 @@ public static class ScanDetectCommand
                 case "--height" when i + 1 < args.Length:
                     heights.AddRange(args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse));
                     break;
+                case "--export" when i + 1 < args.Length:
+                    exportPath = args[++i];
+                    break;
                 default:
                     paths.Add(args[i]);
                     break;
@@ -63,7 +69,7 @@ public static class ScanDetectCommand
             .ToList();
         if (files.Count == 0 || !File.Exists(svgPath))
         {
-            Console.Error.WriteLine("Usage : scan-detect <image|dossier>… [--svg <icône>] [--truth <fichier>] [--height 2160,1440,1080]");
+            Console.Error.WriteLine("Usage : scan-detect <image|dossier>… [--svg <icône>] [--truth <fichier>] [--height 2160,1440,1080] [--export <fichier.csv>]");
             Console.Error.WriteLine($"Icône de l'épingle : {svgPath} (à extraire avec scan-assets).");
             return 2;
         }
@@ -92,20 +98,54 @@ public static class ScanDetectCommand
             heights.Add(0);
         }
 
+        var export = exportPath is null ? null : new List<string> { "height;file;expected;truthRank;rank;centerX;centerY;pinHeight;score" };
+        var expected = LoadExpectedValues(files);
         foreach (var height in heights)
         {
-            RunVariant(detector, files, truth, height);
+            RunVariant(detector, files, truth, height, expected, export);
+        }
+
+        if (exportPath is not null && export is not null)
+        {
+            File.WriteAllLines(exportPath, export);
+            Console.WriteLine($"Candidats exportés : {exportPath} ({export.Count - 1} lignes)");
         }
 
         return 0;
     }
 
-    private static void RunVariant(BadgeDetector detector, List<string> files, Dictionary<string, (int X, int Y, int W, int H)> truth, int height)
+    // Valeurs attendues lues dans les expected.txt de chaque dossier (même convention que scan-image : valeurs
+    // séparées par des virgules, dans l'ordre alphabétique des captures du dossier).
+    private static Dictionary<string, int> LoadExpectedValues(List<string> files)
+    {
+        var expected = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var group in files.GroupBy(f => Path.GetDirectoryName(Path.GetFullPath(f)) ?? string.Empty))
+        {
+            var expectedFile = Path.Combine(group.Key, "expected.txt");
+            if (!File.Exists(expectedFile))
+            {
+                continue;
+            }
+
+            var values = File.ReadAllText(expectedFile).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(int.Parse).ToList();
+            var ordered = group.OrderBy(f => f).ToList();
+            for (var i = 0; i < Math.Min(values.Count, ordered.Count); i++)
+            {
+                expected[Path.GetFullPath(ordered[i])] = values[i];
+            }
+        }
+
+        return expected;
+    }
+
+    private static void RunVariant(BadgeDetector detector, List<string> files, Dictionary<string, (int X, int Y, int W, int H)> truth, int height,
+        Dictionary<string, int> expected, List<string>? export)
     {
         var label = height == 0 ? "origine" : $"{height}p";
         var ranks = new List<int?>();
         var times = new List<double>();
         var luminanceTimes = new List<double>();
+        var truthRanks = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
         var geometry = new List<(double Left, double Right, double MidY, double TextHeight)>();
         foreach (var file in files)
         {
@@ -155,9 +195,22 @@ public static class ScanDetectCommand
                     null => "  ÉCHEC",
                     _ => $"  rang {rank} (vrai {candidates[rank.Value - 1].Score:F2})",
                 };
+                truthRanks[name] = rank;
             }
 
             Console.WriteLine(line);
+            if (export is not null)
+            {
+                // Coordonnées dans l'image de la variante (capture réduite à « height » lignes le cas échéant).
+                var value = expected.TryGetValue(Path.GetFullPath(file), out var v) ? v.ToString(CultureInfo.InvariantCulture) : string.Empty;
+                var truthRank = truthRanks.TryGetValue(name, out var tr) && tr is not null ? tr.Value.ToString(CultureInfo.InvariantCulture) : string.Empty;
+                for (var i = 0; i < candidates.Count; i++)
+                {
+                    var c = candidates[i];
+                    export.Add(string.Create(CultureInfo.InvariantCulture,
+                        $"{plane.Height};{Path.GetFullPath(file)};{value};{truthRank};{i + 1};{c.CenterX:R};{c.CenterY:R};{c.PinHeight:R};{c.Score:R}"));
+                }
+            }
         }
 
         var summary = $"== {label} : détection {times.Average():F0} ms en moyenne, {times.Max():F0} ms au pire"

@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "trainedAt": "2026-12-04T12:59:23+01:00",
+  "input": {
+    "name": "image",
+    "height": 32,
+    "width": 96,
+    "values": "luminance (R + G + B) / 3 divisée par 255"
+  },
+  "output": {
+    "name": "log_probs",
+    "blank": 0,
+    "alphabet": "0123456789,"
+  },
+  "crop": {
+    "left": 0.35,
+    "right": 4.55,
+    "top": -0.55,
+    "bottom": 0.85
+  },
+  "gameAssets": {
+    "channel": "LIVE",
+    "font": {
+      "file": "fonts_en.swf",
+      "sha256": "fc2d896123af5c2aebc68f93ec836145c5a84e0d8cacd2bf62664b9f8ac5d358"
+    },
+    "pinIcon": {
+      "file": "PU_mobiapp_icon_current_location.svg",
+      "sha256": "0945c926dc7bae06fc0b81a0fcf9e54ac520eb0d6c1faa20aa48b64f4f6c871d"
+    }
+  },
+  "training": {
+    "steps": 4000,
+    "batch": 256,
+    "seed": 2026,
+    "ema": 0.999,
+    "synthAccuracy": 0.956,
+    "real": {
+      "2160p": {
+        "correct": 20,
+        "truthCandidateCorrect": 20,
+        "total": 22
+      },
+      "1440p": {
+        "correct": 22,
+        "truthCandidateCorrect": 22,
+        "total": 22
+      },
+      "1080p": {
+        "correct": 22,
+        "truthCandidateCorrect": 22,
+        "total": 22
+      }
+    }
+  }
+}

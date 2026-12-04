@@ -82,7 +82,7 @@ Budget visé : capture 30–60 ms, détection 30–50 ms, lecture 5–10 ms par 
 |---|---|---|---|
 | 0 | Identifier la police du badge parmi celles du jeu | police exacte, ou constat d'échec → rediscussion | **fait** : Barlow Condensed SemiBold |
 | 1 | Détecteur d'épingle en C# | localisation sur 22/22 captures (et variantes réduites), temps mesuré | **fait** : 22/22 au rang 1, ~55 ms |
-| 2 | Chaîne `tools/scan-model/` + lecteur ONNX | lecture évaluée au banc, comparée à l'OCR Windows | — |
+| 2 | Chaîne `tools/scan-model/` + lecteur ONNX | lecture évaluée au banc, comparée à l'OCR Windows | **fait** : 64/66 contre 28/66 pour l'OCR Windows, ≈ 70 ms |
 | 3 | Intégration dans l'application | délai réel < 1 s, overlay inchangé | — |
 | 4 | Retrait de l'OCR Windows | si 2–3 font mieux et plus robuste (décision utilisateur) | — |
 
@@ -185,3 +185,90 @@ début des chiffres de +0,67 à +1,21 P du centre, fin de +2,1 à +3,5 P, centre
 centre de l'épingle, hauteur des chiffres ≈ 0,66 P (boîtes serrées). Servira au recadrage du lecteur (étape 2).
 
 Le compilé Debug est environ 10 fois plus lent (≈ 600 ms) : ne mesurer les temps qu'en Release.
+
+## Étape 2 — chaîne `tools/scan-model/` et lecteur ONNX
+
+### Méthode
+
+- **Apprentissage sur des badges synthétiques uniquement** ; les 22 vraies captures (et leurs réductions) ne servent
+  qu'à évaluer. Procédure complète et contrat entre l'entraînement et l'application : `tools/scan-model/README.md`.
+- **Mesures sur les vrais badges** (en hauteurs d'épingle P) : chiffres de 0,57 à 0,70 P de haut (moyenne 0,61),
+  début des chiffres à 0,66–0,88 P du centre de l'épingle, centre du texte 0,04 à 0,17 P plus bas que celui de
+  l'épingle. Couleur du texte variable : blanc ou jaune pâle au sol, orange ou rouge en vaisseau. Aberration
+  chromatique d'environ 2 px en 4K.
+- **Synthèse** : chiffres dessinés avec la police du jeu (Barlow Condensed SemiBold lue dans `fonts_en.swf`) et
+  l'épingle du SVG du jeu ; pastille translucide avec trame et liseré, couleurs du HUD, ombre, lueur, aberration
+  chromatique, léger épaississement, flou, bruit, JPEG ; fonds tirés des captures (1100 morceaux loin des badges) ou
+  procéduraux ; erreurs du détecteur simulées (centre ± 0,04 P, échelle 0,88–1,14) ; contraste minimal garanti ;
+  10 % d'exemples sans badge (texte vide), pour que les faux candidats du détecteur ne donnent pas de lecture sûre
+  d'elle. Environ 4,6 ms par badge, 20 processus en parallèle.
+- **Recadrage** autour du centre de l'épingle : x de +0,35 à +4,55 P, y de −0,55 à +0,85 P, ramené à 96 × 32 en
+  luminance.
+- **Ombre et graisse** (mesurées sur le « 17,080 » en 4K) : fond ≈ 180, intérieur des chiffres 210–250, ombre nette
+  d'environ 1 px en bas à droite qui descend à 120–150 ; traits de 3 px pour 15 px de haut, plus gras que la police.
+  La synthèse met cette ombre dans 85 % des cas et épaissit les chiffres de 1 à 5 % de leur hauteur par côté.
+- **Réseau** : CRNN (convolutions 32-64-128-128-192, convolution 1D résiduelle, ≈ 690 000 paramètres), sortie CTC
+  sur 24 pas, alphabet `0-9` et `,`. AdamW + OneCycle, **4000 pas** de 256 badges (1 million de badges, ≈ 5 min),
+  moyenne glissante des poids (EMA 0,999) évaluée et exportée.
+- **Choix de la valeur** (décision du 2026-12-04, « la meilleure lecture ») : les 5 candidats du détecteur sont lus
+  en un seul passage du modèle ; la valeur retenue est la lecture bien formée (`^[1-9]\d{0,2}(,\d{3})*$`) de plus
+  forte confiance (probabilité minimale des caractères émis).
+- **Export** ONNX (opset 18, taille de lot libre) contrôlé contre PyTorch (écart < 1e-3), avec `badge-reader.json` :
+  géométrie du recadrage, entrée et sortie, empreintes de la police et de l'icône utilisées, résultats de
+  l'évaluation.
+
+### Code
+
+- `tools/scan-model/` : `scanmodel/` (lecture du SWF, rendu de l'épingle, synthèse, géométrie, réseau),
+  `prepare_backgrounds.py`, `preview.py`, `train.py`, README. `data/` et `runs/` ne sont pas versionnés.
+- `Services/Scan/BadgeReader.cs` (session ONNX Runtime, recadrage, décodage CTC, meilleure lecture),
+  `BadgeReaderMetadata.cs`, `BadgeReading.cs`, `ScanPlane.Crop`. Modèle embarqué :
+  `Resources/badge-reader.onnx` et `.json`. Paquet `Microsoft.ML.OnnxRuntime` 1.32.0.
+- CLI : `scan-read <dossiers> [--height 2160,1440,1080] [--dump <dossier>] [--model <onnx>]` (banc de lecture) ;
+  `scan-detect --export <csv>` (candidats des vraies captures pour l'évaluation Python).
+- Publication : les `.lib` livrés par le paquet OnnxRuntime (21 Mo, inutiles à l'exécution) sont exclus par la cible
+  `ExcludeOnnxRuntimeLinkLibraries` du csproj.
+
+### Mise au point
+
+| Essai | 2160p | 1440p | 1080p | Synthétique |
+|---|---|---|---|---|
+| 1000 pas, première synthèse | 20/22 | 18/22 | 19/22 | — |
+| 20 000 pas, première synthèse | 15/22 | 15/22 | 18/22 | 96,9 % |
+| 6000 pas, ombre + fonds clairs + EMA (meilleur point : 3000–4000 pas) | 22/22 | 22/22 | 22/22 | 95,7 % |
+| **4000 pas, graine 2026 (modèle exporté)** | **20/22** | **22/22** | **22/22** | 95,6 % |
+| 4000 pas, graine 2027 | 20/22 | 22/22 | 21/22 | 95,4 % |
+| 4000 pas, épaississement jusqu'à 7 % (graines 2026 / 2027) | 22 / 19 | 22 / 22 | 20 / 21 | ≈ 94,3 % |
+
+- **Entraîner longtemps dégrade la lecture réelle** alors que la précision synthétique monte encore : le modèle se
+  spécialise sur ce que la synthèse a d'artificiel. Avec la première synthèse (ombre faible une fois sur deux, fonds
+  surtout sombres), la lecture réelle oscillait de 14 à 22/22 d'un point de contrôle à l'autre.
+- L'ombre nette, les fonds clairs (60 % de morceaux de captures) et la moyenne des poids ont supprimé l'essentiel de
+  l'écart. Les erreurs restantes changent de place selon la graine et portent presque toutes sur le **6** des captures
+  `13-54-11-546` (64 000) et `22-40-14-83E` (16 900, espace) : en 4K, l'ouverture du 6 est presque fermée par la graisse
+  ajoutée par le moteur, l'ombre et l'aberration chromatique (confusion 6/8 déjà notée à l'étape 0).
+- **Biais** : les 22 captures ont servi à la fois de source de fonds (loin des badges), de guide pour la synthèse et
+  pour le nombre de pas. Le score réel est donc optimiste ; il faudra le revalider sur les captures de la semaine du
+  2026-12-07, sans retoucher la synthèse entre-temps.
+- Essayé et écarté pour l'instant : vote sur trois échelles de recadrage (0,94 / 1 / 1,06) : +1 à +2 lectures justes
+  en basse résolution avec le modèle d'essai, mais de nouvelles erreurs (« 84,000 », lecture « 4 » d'un faux
+  candidat répétée sur les trois échelles).
+
+### Résultat (2026-12-04, CLI en Release, captures de `private/debug`)
+
+| Variante | Nouvelle chaîne | OCR Windows (`scan-image`) |
+|---|---|---|
+| 2160p (captures d'origine) | **20/22** | 20/22 |
+| 1440p (réduction) | **22/22** | 8/22 |
+| 1080p (réduction) | **22/22** | 0/22 |
+| Temps par capture | détection 47–68 ms + lecture des 5 candidats ≈ 2 ms | 0,6 à 1,1 s en moyenne, jusqu'à 3,1 s |
+
+- Les deux échecs en 4K : `22-40-14-83E` lu « 186,900 » (confiance 0,36) et `13-54-11-546` lu « 4,000 » (0,71) au
+  lieu de 16 900 et 64 000. L'OCR Windows échoue aussi sur `13-54-11-546` (badge jamais trouvé). Les faux candidats
+  du détecteur ne donnent plus aucune lecture grâce aux exemples sans badge.
+- **Le C# reproduit exactement l'évaluation Python** : recadrages identiques à 1 niveau de gris près (0,02 % des
+  pixels), mêmes lectures et mêmes confiances. Les entrées sont arrondies à l'entier comme les images d'entraînement.
+- Poids : modèle de 2,7 Mo (2,5 Mo compressé), OnnxRuntime ≈ 20 Mo (7,2 Mo compressé dans l'exécutable à fichier
+  unique). L'exécutable publié passe à ≈ 85 Mo, soit environ +10 Mo.
+- À voir à l'étape 3 : la confiance de la lecture retenue (seuil d'affichage) ; un seuil vers 0,4 aurait écarté
+  « 186,900 » mais pas « 4,000 ».
