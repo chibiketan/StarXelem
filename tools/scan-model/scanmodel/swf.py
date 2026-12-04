@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw
 
 EM = 1024 * 20
 DEFINE_FONT3 = 75
+EXPORT_ASSETS = 56
 
 
 def _read_tags(path):
@@ -108,7 +109,7 @@ class Font:
     """Police ``DefineFont3`` : contours, avances et métriques des glyphes."""
 
     def __init__(self, data):
-        _fid, flags, _lang, namelen = struct.unpack_from('<HBBB', data, 0)
+        self.id, flags, _lang, namelen = struct.unpack_from('<HBBB', data, 0)
         self.name = data[5:5 + namelen].split(b'\0')[0].decode('latin-1')
         p = 5 + namelen
         n, = struct.unpack_from('<H', data, p)
@@ -147,6 +148,30 @@ class Font:
             acc ^= np.asarray(mask)
         img = Image.fromarray(acc * 255).resize((w // 4, h // 4), Image.BOX)
         return img, -x0 / 4, -y0 / 4, advance * px_per_em / EM
+
+
+def load_exported_fonts(path, exports):
+    """Charge les polices par leur nom d'export (``$Billboard``…), celui des fiches de police du DataCore.
+
+    Renvoie un dictionnaire nom d'export → ``Font`` ; lève une ``KeyError`` si l'un des noms n'est pas exporté.
+    """
+    wanted, fonts, ids = set(exports), {}, {}
+    for code, data in _read_tags(path):
+        if code == DEFINE_FONT3:
+            font_id, = struct.unpack_from('<H', data, 0)
+            fonts[font_id] = data
+        elif code == EXPORT_ASSETS:
+            count, = struct.unpack_from('<H', data, 0)
+            p = 2
+            for _ in range(count):
+                tag_id, = struct.unpack_from('<H', data, p)
+                end = data.index(b'\0', p + 2)
+                ids[data[p + 2:end].decode('latin-1')] = tag_id
+                p = end + 1
+    missing = [n for n in wanted if n not in ids or ids[n] not in fonts]
+    if missing:
+        raise KeyError(f'Polices non exportées par {path} : {", ".join(sorted(missing))}')
+    return {n: Font(fonts[ids[n]]) for n in exports}
 
 
 def load_font(path, name):

@@ -73,7 +73,9 @@ public static class ScanReadCommand
         using var reader = modelPath is null
             ? BadgeReader.LoadEmbedded()
             : new BadgeReader(File.ReadAllBytes(modelPath), BadgeReaderMetadata.Parse(File.ReadAllText(Path.ChangeExtension(modelPath, ".json"))));
-        Console.WriteLine($"Modèle entraîné le {reader.Metadata.TrainedAt} (police sha256 {reader.Metadata.GameAssets.Font.Sha256[..16]}…)");
+        var badgeFonts = reader.Metadata.GameAssets.BadgeFonts;
+        Console.WriteLine($"Modèle entraîné le {reader.Metadata.TrainedAt} (polices sha256 {reader.Metadata.GameAssets.Font.Sha256[..16]}…, "
+            + $"{(badgeFonts is null ? "police MISC seule" : $"{badgeFonts.Count} polices de badge")}, entrée {reader.Metadata.Input.Width} × {reader.Metadata.Input.Height})");
         if (dumpDir is not null)
         {
             Directory.CreateDirectory(dumpDir);

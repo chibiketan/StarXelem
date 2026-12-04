@@ -15,7 +15,9 @@ def _block(cin, cout):
 
 
 class BadgeReader(nn.Module):
-    """Entrée (N, 1, 32, 96) en luminance 0–1 ; sortie (N, 24, classes) en log-probabilités (classe 0 = blanc).
+    """Entrée (N, 1, 32, 128) en luminance 0–1 ; sortie (N, 32, classes) en log-probabilités (classe 0 = blanc).
+
+    Entièrement convolutif : un pas de sortie pour 4 colonnes d'entrée, quelle que soit la largeur.
 
     La normalisation (centrage, réduction) est faite dans le réseau : l'application n'envoie que L / 255.
     """
@@ -23,10 +25,10 @@ class BadgeReader(nn.Module):
     def __init__(self, classes=len(geometry.ALPHABET) + 1):
         super().__init__()
         self.features = nn.Sequential(
-            *_block(1, 32), nn.MaxPool2d(2),                        # 16 × 48
-            *_block(32, 64), nn.MaxPool2d(2),                       # 8 × 24
-            *_block(64, 128), *_block(128, 128), nn.MaxPool2d((2, 1)),  # 4 × 24
-            *_block(128, 192), nn.MaxPool2d((4, 1)),                # 1 × 24
+            *_block(1, 32), nn.MaxPool2d(2),                        # 16 × 64
+            *_block(32, 64), nn.MaxPool2d(2),                       # 8 × 32
+            *_block(64, 128), *_block(128, 128), nn.MaxPool2d((2, 1)),  # 4 × 32
+            *_block(128, 192), nn.MaxPool2d((4, 1)),                # 1 × 32
         )
         self.sequence = nn.Sequential(
             nn.Conv1d(192, 192, 3, padding=1), nn.ReLU(inplace=True),

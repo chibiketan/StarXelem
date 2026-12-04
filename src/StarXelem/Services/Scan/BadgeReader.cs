@@ -7,8 +7,9 @@ using Microsoft.ML.OnnxRuntime;
 namespace StarXelem.Services.Scan;
 
 /// <summary>
-/// Lit la valeur des badges de signature radar avec le modèle entraîné sur la police du jeu (<c>tools/scan-model</c>,
-/// exécuté par ONNX Runtime) : recadrage autour de l'épingle trouvée par <see cref="BadgeDetector"/>, puis décodage
+/// Lit la valeur des badges de signature radar avec le modèle entraîné sur les polices du jeu, celle du badge changeant
+/// avec le constructeur du vaisseau (<c>tools/scan-model</c>, exécuté par ONNX Runtime) : recadrage autour de l'épingle
+/// trouvée par <see cref="BadgeDetector"/>, puis décodage
 /// CTC (sans découpage en caractères). Tous les candidats sont lus en un seul passage ; la meilleure lecture est la
 /// valeur bien formée de plus forte confiance.
 /// </summary>

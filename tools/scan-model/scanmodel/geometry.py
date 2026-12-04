@@ -10,12 +10,13 @@ import numpy as np
 from PIL import Image
 
 INPUT_HEIGHT = 32
-INPUT_WIDTH = 96
+INPUT_WIDTH = 128
 
-# Zone lue, en hauteurs d'épingle P depuis le centre de l'épingle (x vers la droite, y vers le bas). Couvre une valeur
-# de 7 caractères (« 999,999 ») même quand le détecteur se trompe d'une échelle (±14 %) ou de quelques pixels.
+# Zone lue, en hauteurs d'épingle P depuis le centre de l'épingle (x vers la droite, y vers le bas), redimensionnée
+# à 22,9 px par P dans les deux sens. Couvre une valeur de 7 caractères (« 888,888 ») dans la police la plus large
+# des constructeurs (Orbitron, 1,9 fois plus large que Barlow Condensed), même quand le détecteur se trompe un peu.
 CROP_LEFT = 0.35
-CROP_RIGHT = 4.55
+CROP_RIGHT = 5.95
 CROP_TOP = -0.55
 CROP_BOTTOM = 0.85
 

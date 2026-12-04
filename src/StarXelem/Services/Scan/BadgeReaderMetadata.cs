@@ -57,10 +57,18 @@ public sealed record BadgeReaderMetadata(
     /// <param name="Channel">Canal du jeu (LIVE, PTU…).</param>
     /// <param name="Font">Fichier de polices.</param>
     /// <param name="PinIcon">Icône de l'épingle.</param>
-    public sealed record GameAssetsSpec(string? Channel, AssetSpec Font, AssetSpec PinIcon);
+    /// <param name="BadgeFonts">Polices du badge apprises, selon le constructeur du vaisseau (absent avant le multipolice).</param>
+    public sealed record GameAssetsSpec(string? Channel, AssetSpec Font, AssetSpec PinIcon, IReadOnlyList<BadgeFontSpec>? BadgeFonts);
 
     /// <summary>Un fichier du jeu et son empreinte SHA-256.</summary>
     /// <param name="File">Nom du fichier.</param>
     /// <param name="Sha256">Empreinte SHA-256 en hexadécimal minuscule.</param>
     public sealed record AssetSpec(string File, string Sha256);
+
+    /// <summary>Police du badge (Heading1 de <c>TextFieldWidgetStandard</c>) pour un groupe de constructeurs.</summary>
+    /// <param name="Export">Nom d'export de la police dans <c>fonts_en.swf</c> (ex. <c>$Billboard</c>).</param>
+    /// <param name="ScaleModifier">Facteur d'échelle de la fiche de police.</param>
+    /// <param name="Styles">Styles de HUD qui y mènent (ex. <c>s_misc_hud</c>).</param>
+    /// <param name="Manufacturers">Codes des constructeurs (ex. <c>ARGO</c>).</param>
+    public sealed record BadgeFontSpec(string Export, double? ScaleModifier, IReadOnlyList<string> Styles, IReadOnlyList<string> Manufacturers);
 }

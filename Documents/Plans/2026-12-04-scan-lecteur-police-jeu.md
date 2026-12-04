@@ -80,9 +80,10 @@ Budget visé : capture 30–60 ms, détection 30–50 ms, lecture 5–10 ms par 
 
 | # | Étape | Sortie attendue | État |
 |---|---|---|---|
-| 0 | Identifier la police du badge parmi celles du jeu | police exacte, ou constat d'échec → rediscussion | **fait** : Barlow Condensed SemiBold |
+| 0 | Identifier la police du badge parmi celles du jeu | police exacte, ou constat d'échec → rediscussion | **fait** : Barlow Condensed SemiBold pour MISC ; en fait une police par constructeur (voir 2 bis) |
 | 1 | Détecteur d'épingle en C# | localisation sur 22/22 captures (et variantes réduites), temps mesuré | **fait** : 22/22 au rang 1, ~55 ms |
 | 2 | Chaîne `tools/scan-model/` + lecteur ONNX | lecture évaluée au banc, comparée à l'OCR Windows | **fait** : 64/66 contre 28/66 pour l'OCR Windows, ≈ 70 ms |
+| 2 bis | Lecteur multipolice (11 polices des constructeurs) | même banc réel, lecture de chaque police mesurée | **fait** : 64/66 au banc, 93 à 98 % par police (avant : 0,5 à 95 %) |
 | 3 | Intégration dans l'application | délai réel < 1 s, overlay inchangé | — |
 | 4 | Retrait de l'OCR Windows | si 2–3 font mieux et plus robuste (décision utilisateur) | — |
 
@@ -272,3 +273,117 @@ Le compilé Debug est environ 10 fois plus lent (≈ 600 ms) : ne mesurer les te
   unique). L'exécutable publié passe à ≈ 85 Mo, soit environ +10 Mo.
 - À voir à l'étape 3 : la confiance de la lecture retenue (seuil d'affichage) ; un seuil vers 0,4 aurait écarté
   « 186,900 » mais pas « 4,000 ».
+
+## Étape 2 bis — une police par constructeur (décision du 2026-12-04 : « multipolice »)
+
+### Constat
+
+L'analyse des fichiers du jeu (`Documents/2026-12-04-police-badge-scan-preuves.md`) montre que le texte du badge est
+un champ Heading1 dont la police dépend du **constructeur du vaisseau** : Barlow Condensed SemiBold n'est que celle de
+MISC (les 18 captures au sol, en Prospector) ; les 4 captures dans l'espace (ARGO MOTH) sont en Barlow Condensed
+Regular. Le modèle commité (d9df22f), mesuré sur 600 badges synthétiques par police à la même taille de police :
+
+| Police | Constructeurs | Justes | Fausses mais sûres |
+|---|---|---|---|
+| Barlow Condensed SemiBold | MISC | 95,8 % | 1,8 % |
+| Barlow Condensed Regular | ARGO, Crusader | 94,8 % | 2,7 % |
+| 9 autres polices | Anvil, Drake, Greycat, Aegis, Origin… | 0,5 à 45 % | 7 à 45 % |
+
+Les lectures fausses mais bien formées et sûres (confiance ≥ 0,5) ne seraient filtrées par rien. De plus, Orbitron,
+Aldrich et Electrolize sont 1,6 à 1,9 fois plus larges que Barlow Condensed : à 6 chiffres, la valeur dépassait la
+zone lue (x ≤ 4,55 P).
+
+### Méthode
+
+- **Liste des polices lue dans le DataCore** par `scan-assets` : canevas `TextFieldWidgetStandard` (GUID
+  `ed45b6af-…`, canevas par défaut des champs texte fixé dans l'exécutable), entrée Heading1 (tag
+  `textstyle-heading1`) par défaut et de chaque marque (`brandStyles`) → fiche `BuildingBlocks_FontStyle` (nom
+  d'export, `scaleModifier`, marges). Seuls comptent les constructeurs cités par un vaisseau ou un véhicule
+  (`VehicleComponentParams.manufacturer` des entités `spaceships` et `groundvehicles`) et leur
+  `BuildingBlocksStyle` ; les styles de boutiques sont écartés. Résultat, écrit dans `scan-assets.json`
+  (`badgeFonts`) : **11 polices**, toutes dans `fonts_en.swf` (export → `DefineFont3` par la balise `ExportAssets`).
+- **Taille** : même taille de police pour toutes les marques (40, posée par le widget ; les captures MISC et ARGO ont
+  la même hauteur de chiffres), multipliée par le `scaleModifier` de la fiche. Ces facteurs (0,84 à 1) ramènent les
+  chiffres de toutes les polices à 0,59–0,64 EM : les concepteurs normalisent visiblement la hauteur.
+- **Synthèse** : police tirée à parts égales parmi les 11 ; géométrie mesurée gardée pour les deux Barlow Condensed,
+  marges élargies pour les autres (début du texte 0,55–0,95 P, centre −0,10 à +0,28 P) faute de captures ; une valeur
+  qui sortirait de la zone lue est rejetée (pas d'apprentissage d'une fin devinée).
+- **Zone lue élargie** : x de +0,35 à **+5,95 P** (« 888,888 » en Orbitron), entrée **128 × 32** (même résolution,
+  22,9 px par P), sortie CTC sur 32 pas. Le réseau, entièrement convolutif, ne change pas ; le C# lit la géométrie dans
+  `badge-reader.json` et n'a pas changé non plus.
+- **Évaluation** : 300 badges synthétiques par police (score par police dans `badge-reader.json`), plus le banc réel
+  MISC et ARGO comme avant. `badge-reader.json` garde aussi la liste des polices apprises (`gameAssets.badgeFonts`),
+  à comparer à `scan-assets.json` après une mise à jour du jeu.
+- **Textes du HUD dans les exemples sans badge** (20 % des exemples au lieu de 10 %) : mots, nombres avec unité,
+  décimales à point, deux-points, dans les polices des constructeurs. Un texte avec des chiffres reste entier dans la
+  zone lue (coupé, « 6.84 » deviendrait « 84 », une vraie valeur).
+- **5000 pas** (≈ 7 min) au lieu de 4000 : la lecture réelle plafonne de 4000 à 6000 pas.
+
+### Code
+
+- CLI `scan-assets` : lecture du DataCore (`Data\Game2.dcb`) et liste `badgeFonts` dans `scan-assets.json`.
+- `scanmodel/swf.py` : polices chargées par nom d'export (`load_exported_fonts`) ; `scanmodel/synth.py` : une police
+  tirée par badge, taille selon la fiche, rejet hors cadre, textes du HUD dans les exemples sans badge ;
+  `scanmodel/geometry.py` : zone élargie, entrée 128 × 32 ; `train.py` : évaluation par police et sur les exemples sans
+  badge, options `--negatives` et `--measured-weight` ; `preview.py` : une colonne par police, une ligne d'exemples
+  sans badge.
+- C# : `BadgeReaderMetadata.BadgeFontSpec` (liste des polices apprises) ; rien d'autre, la géométrie est lue dans le
+  JSON.
+
+### Mise au point
+
+| Essai | 2160p | 1440p | 1080p | Synthétique | Lectures sûres sans badge |
+|---|---|---|---|---|---|
+| Modèle d9df22f (une seule police) | 20/22 | 22/22 | 22/22 | 95,6 % (MISC seule) | — |
+| 11 polices, exemples sans badge sans texte, meilleur point (5000–6000 pas) | 21–22/22 | 19–20/22 | 20/22 | 96,8–97,2 % | — |
+| 11 polices, 8000 pas | 19/22 | 18/22 | 19/22 | 97,4 % | — |
+| + textes du HUD dans les exemples sans badge, 6000 pas | 22/22 | 21/22 | 21/22 | 96,6 % | 0,5 % |
+| idem, poids triple pour les deux Barlow Condensed | 22/22 | 21/22 | 20/22 | 96,7 % | 0,1 % |
+| **idem à parts égales, 5000 pas, graine 2026 (modèle exporté)** | **22/22** | **22/22** | **20/22** | 96,1 % | 0,5 % |
+
+- **Faux candidats lus** : sans textes du HUD dans les exemples sans badge, le modèle multipolice lisait les chiffres
+  des éléments du HUD où tombent les faux candidats du détecteur (« 9km » lu « 9 » à 0,99, « 7 » à 0,75) et la
+  meilleure lecture n'était plus celle du badge. Avec une seule police, il les ignorait. Avec les textes du HUD,
+  les faux candidats ne lisent plus rien sur le banc.
+- **Sur-entraînement** : comme avec une seule police, la lecture réelle se dégrade au-delà d'environ 6000 pas.
+- **Poids des polices Barlow** : les tripler n'apporte rien de net (+1 à 2 points en synthétique sur ces deux
+  polices, même banc réel) ; parts égales retenues.
+- Les deux Barlow Condensed restent les polices les plus difficiles en synthétique (89–93 % contre 96–98 %) : chiffres
+  étroits, à 15 px de haut en 4K et moins en 1080p.
+
+### Résultat (2026-12-04, CLI en Release, captures de `private/debug`)
+
+| Variante | Multipolice | Modèle d9df22f (MISC seule) | OCR Windows |
+|---|---|---|---|
+| 2160p | **22/22** | 20/22 | 20/22 |
+| 1440p (réduction) | **22/22** | 22/22 | 8/22 |
+| 1080p (réduction) | 20/22 | 22/22 | 0/22 |
+| Total | **64/66** | 64/66 | 28/66 |
+| Temps | détection 47–59 ms + lecture des 5 candidats ≈ 2,3 ms | ≈ 2 ms de lecture | 0,6 à 1,1 s |
+
+Lecture par police (600 badges synthétiques par police, modèle exporté ; « avant » = modèle d9df22f, mesuré avec la
+synthèse d'alors, sans facteur d'échelle ni zone élargie) :
+
+| Police | Constructeurs | Justes | Fausses mais sûres (avant) |
+|---|---|---|---|
+| Aldrich | Anvil, RSI 2025, Vanduul, Kruger | 96,0 % | 2,8 % (19,5 %) |
+| Barlow Condensed Regular | ARGO, Crusader | 93,0 % | 3,0 % (2,7 %) |
+| Barlow Condensed SemiBold | MISC | 93,5 % | 3,0 % (1,8 %) |
+| Electrolize | C.O., Esperia, Tumbril | 98,0 % | 0,3 % (18,3 %) |
+| Audimat Mono (`$Low-Reg`) | Drake, Gallenson (GLSN) | 96,3 % | 2,0 % (34,0 %) |
+| Orbitron Medium | Greycat | 97,2 % | 1,0 % (6,8 %) |
+| Outfit | Gatac, Aopoa | 98,2 % | 0,8 % (23,5 %) |
+| Blender Pro Bold | Origin, RSI (ancien) | 98,2 % | 1,2 % (45,2 %) |
+| Blender Pro Book | Mirai | 97,3 % | 1,3 % (31,7 %) |
+| Blender Pro Medium | Banu, Mirai 2025 | 97,5 % | 1,7 % (31,5 %) |
+| Titillium Web | Aegis | 96,3 % | 1,8 % (32,3 %) |
+
+- Les deux échecs, en 1080p réduit : `22-40-14-83E` (ARGO) lu « 18,900 » (0,72) au lieu de 16 900, la confusion 6/8
+  déjà connue ; `13-49-51-B32` lu « 546,000 » (0,50) au lieu de 56 000. Le C# donne les mêmes lectures et confiances
+  que l'évaluation Python.
+- Le recul en 1080p (20/22 contre 22/22) et le léger recul de Barlow en synthétique sont le prix des 9 autres
+  polices ; les vraies captures 1080p de la semaine du 2026-12-07 diront s'il se confirme.
+- **Non vérifié sur de vrais badges** : les 9 polices hors Barlow (taille et position déduites des fiches de police).
+  Captures à demander : au moins un vaisseau Drake, un Anvil ou RSI, un Greycat. Elles confirmeront aussi en jeu que
+  la police suit le constructeur.
+- Le modèle garde la même taille (2,7 Mo) ; la zone lue plus large coûte ≈ 0,3 ms de lecture.
