@@ -18,14 +18,16 @@ public static class ScanImageOps
         return image.Resize(info, SKFilterQuality.High) ?? image.Copy();
     }
 
-#pragma warning disable CS0618 // SKBitmapResizeMethod est obsolète mais reste le seul accès à Lanczos3 en SkiaSharp 2.88.
+    /// <summary>
+    /// Redimensionnement bilinéaire avec mipmaps. Reproduit à l'identique l'ancien <c>SKBitmapResizeMethod.Lanczos3</c>
+    /// de SkiaSharp 2.88, qui était en réalité converti en <c>SKFilterQuality.Medium</c> (Lanczos n'existe plus en SkiaSharp 3).
+    /// </summary>
     public static SKBitmap ScaleLanczos(SKBitmap image, double scale)
     {
         if (Math.Abs(scale - 1.0) < 0.001) return image.Copy();
         var info = new SKImageInfo(Math.Max(1, (int)(image.Width * scale)), Math.Max(1, (int)(image.Height * scale)), SKColorType.Bgra8888, SKAlphaType.Opaque);
-        return image.Resize(info, SKBitmapResizeMethod.Lanczos3) ?? image.Copy();
+        return image.Resize(info, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)) ?? image.Copy();
     }
-#pragma warning restore CS0618
 
     public static SKBitmap Crop(SKBitmap source, SKRectI rect)
     {
