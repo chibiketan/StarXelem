@@ -40,6 +40,13 @@ public partial class WindowsSignatureOcrService : ISignatureOcrService
     public bool IsAvailable => _engine != null;
     public string? UnavailableReason { get; }
 
+    // Disponibilité fixée à la construction : l'événement n'est jamais levé.
+    public event EventHandler? AvailabilityChanged
+    {
+        add { }
+        remove { }
+    }
+
     public WindowsSignatureOcrService(IDigitGlyphStore glyphStore, ILogger<WindowsSignatureOcrService> logger)
     {
         _logger = logger;

@@ -6,7 +6,13 @@ namespace StarXelem.Services.Scan;
 public class DesignSignatureOcrService : ISignatureOcrService
 {
     public bool IsAvailable => false;
-    public string? UnavailableReason => "OCR non disponible en mode design.";
+    public string? UnavailableReason => "Scan non disponible en mode design.";
+
+    public event EventHandler? AvailabilityChanged
+    {
+        add { }
+        remove { }
+    }
 
     public Task<IReadOnlyList<SignatureCandidate>> FindSignatureCandidatesAsync(CapturedFrame frame, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<SignatureCandidate>>(Array.Empty<SignatureCandidate>());

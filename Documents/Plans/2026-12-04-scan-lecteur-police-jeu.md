@@ -84,7 +84,7 @@ Budget visé : capture 30–60 ms, détection 30–50 ms, lecture 5–10 ms par 
 | 1 | Détecteur d'épingle en C# | localisation sur 22/22 captures (et variantes réduites), temps mesuré | **fait** : 22/22 au rang 1, ~55 ms |
 | 2 | Chaîne `tools/scan-model/` + lecteur ONNX | lecture évaluée au banc, comparée à l'OCR Windows | **fait** : 64/66 contre 28/66 pour l'OCR Windows, ≈ 70 ms |
 | 2 bis | Lecteur multipolice (11 polices des constructeurs) | même banc réel, lecture de chaque police mesurée | **fait** : 64/66 au banc, 93 à 98 % par police (avant : 0,5 à 95 %) |
-| 3 | Intégration dans l'application | délai réel < 1 s, overlay inchangé | — |
+| 3 | Intégration dans l'application | délai réel < 1 s, overlay inchangé | **fait** : 22/22 par le service de l'application, 47–250 ms en Release ; test en jeu à faire |
 | 4 | Retrait de l'OCR Windows | si 2–3 font mieux et plus robuste (décision utilisateur) | — |
 
 ## Étape 0 — identification de la police
@@ -387,3 +387,50 @@ synthèse d'alors, sans facteur d'échelle ni zone élargie) :
   Captures à demander : au moins un vaisseau Drake, un Anvil ou RSI, un Greycat. Elles confirmeront aussi en jeu que
   la police suit le constructeur.
 - Le modèle garde la même taille (2,7 Mo) ; la zone lue plus large coûte ≈ 0,3 ms de lecture.
+
+## Étape 3 — intégration dans l'application
+
+### Décisions (validées par l'utilisateur le 2026-12-04)
+
+- **Nouvelle chaîne seule** : l'OCR Windows n'est plus appelé ; son code reste jusqu'à l'étape 4.
+- **Aucun seuil de confiance** : toute valeur bien formée est affichée, la confiance ne va qu'au journal. Au banc, les
+  lectures justes descendent à 0,41 (« 64,000 » en 1080p) et les deux fausses sont à 0,50 et 0,72 : un seuil
+  supprimerait surtout des lectures justes.
+- **Avant le chargement du `Data.p4k`** (icône de l'épingle pas encore lue) : message dans l'overlay, au centre de la
+  fenêtre du jeu (« Scan indisponible : Data.p4k en cours de chargement »).
+
+### Code
+
+- `BadgeSignatureReaderService` (`Services/Scan`) implémente `ISignatureOcrService` et remplace
+  `WindowsSignatureOcrService` dans l'injection de dépendances :
+  - le modèle est chargé en arrière-plan à la construction ;
+  - l'icône de l'épingle est lue dans le `Data.p4k` (`ScanConstants.PinIconP4kPath`) dès que `FileLoadState` passe à
+    `Loaded`, puis relue si un autre `Data.p4k` est choisi ; une empreinte SHA-256 différente de celle de
+    `badge-reader.json` est signalée dans le journal ;
+  - une capture fictive est lue une fois au chargement, hors scan (compilation JIT, initialisation d'OnnxRuntime) ;
+  - lecture : luminance → détecteur → lecture des 5 candidats → `BadgeReader.SelectBest` (lecture la plus sûre) ;
+  - la position de l'overlay vient de la zone lue (bord gauche et bas, en hauteurs d'épingle), convertie en
+    coordonnées écran ;
+  - avec `STARXELEM_SCAN_DEBUG_DIR`, les 5 recadrages sont enregistrés (`badge_1.png`…), en plus de la capture.
+- `ISignatureOcrService.AvailabilityChanged` : l'avertissement des Paramètres disparaît quand le scan devient possible.
+- L'orchestrateur affiche `UnavailableReason` dans l'overlay quand la lecture est impossible ; le reste est inchangé
+  (valeur connue en base → minéraux, sinon « signature inconnue » et voisins).
+- Banc `scan-image` : passe par défaut par ce service et le vrai `Data.p4k` (`--p4k`, sinon LIVE) ; `--windows-ocr`
+  pour l'ancien OCR.
+
+### Résultat (2026-12-04, banc `scan-image` sur `private/debug`, captures 4K)
+
+| Mesure | Release | Debug |
+|---|---|---|
+| Lecture juste | 22/22 | 4/4 (`espace`) |
+| Luminance + détection + lecture, par capture | 47 à 250 ms | ≈ 650 ms |
+| Lecteur prêt après l'ouverture du `Data.p4k` | ≈ 170 ms | ≈ 900 ms |
+
+- Délai complet en jeu : à ces temps s'ajoutent la capture GDI et l'affichage de l'overlay (estimés à 30–60 ms et
+  quelques ms, non mesurés : le jeu n'était pas lancé). En Release, on reste nettement sous 1 s. En Debug, environ
+  0,75 s : la marge est faible.
+- Application lancée sur l'onglet Paramètres : aucun avertissement une fois le `Data.p4k` chargé.
+- **Reste à vérifier en jeu** : position de l'overlay sous le badge et délai réel. Le délai de chaque scan est écrit
+  dans le journal, au niveau Information, donc visible en Debug uniquement.
+- Plus de filtre de plausibilité, contrairement à l'OCR Windows (3 000 à 120 000) : un faux candidat qui lirait
+  « 9 » s'afficherait comme « signature inconnue ». Au banc, les faux candidats ne lisent rien.

@@ -82,7 +82,8 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<IShipLoadoutService, ShipLoadoutService>();
             services.AddSingleton<IGrpcDataCache, GrpcDataCache>();
             services.AddSingleton<IScreenCaptureService, GdiScreenCaptureService>();
-            services.AddSingleton<ISignatureOcrService, WindowsSignatureOcrService>();
+            // Détecteur d'épingle + lecteur ONNX ; l'OCR Windows n'est plus appelé (retrait prévu à l'étape 4 du plan).
+            services.AddSingleton<ISignatureOcrService, BadgeSignatureReaderService>();
             services.AddSingleton<IOverlayNotificationService, OverlayNotificationService>();
             services.AddSingleton<IGlobalHotkeyService, Win32GlobalHotkeyService>();
             services.AddSingleton<IJoystickTriggerService, DirectInputJoystickService>();

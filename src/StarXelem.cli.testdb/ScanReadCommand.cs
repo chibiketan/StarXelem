@@ -122,7 +122,7 @@ public static class ScanReadCommand
             watch.Restart();
             var readings = reader.Read(plane, candidates);
             readTimes.Add(watch.Elapsed.TotalMilliseconds);
-            var best = readings.Where(r => r.Value is not null).MaxBy(r => r.Confidence);
+            var best = BadgeReader.SelectBest(readings);
 
             var name = Path.GetFileName(file);
             var line = $"{label} {name}: ";
@@ -152,14 +152,7 @@ public static class ScanReadCommand
 
     private static void SaveCrop(ScanPlane crop, string path)
     {
-        using var bitmap = new SKBitmap(crop.Width, crop.Height, SKColorType.Gray8, SKAlphaType.Opaque);
-        var bytes = new byte[crop.Width * crop.Height];
-        for (var i = 0; i < bytes.Length; i++)
-        {
-            bytes[i] = (byte)Math.Clamp(Math.Floor(crop.Pixels[i] + 0.5), 0, 255);
-        }
-
-        System.Runtime.InteropServices.Marshal.Copy(bytes, 0, bitmap.GetPixels(), bytes.Length);
+        using var bitmap = crop.ToGray8Bitmap();
         using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
         using var stream = File.Create(path);
         data.SaveTo(stream);

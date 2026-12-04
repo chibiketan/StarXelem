@@ -118,6 +118,9 @@ public static class ScanConstants
 
     // --- Détecteur de badge (épingle du HUD), voir Documents/Plans/2026-12-04-scan-lecteur-police-jeu.md ---
 
+    /// <summary>Icône vectorielle de l'épingle dans le Data.p4k : gabarit du détecteur, lue à l'ouverture du fichier.</summary>
+    public const string PinIconP4kPath = @"Data\UI\Textures\Vector\MobiGlas\Icons\PU_mobiapp_icon_current_location.svg";
+
     /// <summary>Hauteur de travail maximale du détecteur : une capture plus haute est d'abord réduite (moyenne de surface).</summary>
     public const int DetectorWorkHeight = 1080;
     /// <summary>Hauteur (px) du gabarit d'épingle : l'image est mise à l'échelle pour que l'épingle cherchée ait cette taille. 12 px : 22/22 ; 9 px : 21/22.</summary>

@@ -163,6 +163,23 @@ public sealed class ScanPlane
     }
 
     /// <summary>
+    /// Image en niveaux de gris 8 bits (valeurs arrondies et bornées à 0–255), pour enregistrer un plan sur disque.
+    /// </summary>
+    /// <returns>Un nouveau bitmap <see cref="SKColorType.Gray8"/>, à libérer par l'appelant.</returns>
+    public SKBitmap ToGray8Bitmap()
+    {
+        var bitmap = new SKBitmap(Width, Height, SKColorType.Gray8, SKAlphaType.Opaque);
+        var bytes = new byte[Width * Height];
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            bytes[i] = (byte)Math.Clamp(MathF.Floor(Pixels[i] + 0.5f), 0f, 255f);
+        }
+
+        Marshal.Copy(bytes, 0, bitmap.GetPixels(), bytes.Length);
+        return bitmap;
+    }
+
+    /// <summary>
     /// Moyenne de |L(x+1) − L(x)| (énergie de gradient horizontal) sur un rectangle, bornée à l'image. Les chiffres
     /// en donnent beaucoup, un fond uni ou un dégradé de ciel très peu.
     /// </summary>

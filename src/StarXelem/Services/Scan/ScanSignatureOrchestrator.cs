@@ -136,11 +136,20 @@ public class ScanSignatureOrchestrator : IScanSignatureOrchestrator
                 return;
             }
 
+            var center = new PixelPoint(frame.ScreenX + frame.Bitmap.Width / 2, frame.ScreenY + frame.Bitmap.Height / 2);
+            if (!_ocrService.IsAvailable)
+            {
+                // Ex. Data.p4k pas encore chargé : l'icône de l'épingle, gabarit du détecteur, n'est pas encore lue.
+                var reason = _ocrService.UnavailableReason ?? "Scan indisponible";
+                _logger.LogWarning("Scan impossible : {Reason}", reason);
+                await _overlayService.ShowMessageAsync([reason], center).ConfigureAwait(false);
+                return;
+            }
+
             var candidates = await _ocrService.FindSignatureCandidatesAsync(frame).ConfigureAwait(false);
             if (candidates.Count == 0)
             {
                 _logger.LogInformation("Scan : aucune signature détectée à l'écran ({Elapsed}ms).", sw.ElapsedMilliseconds);
-                var center = new PixelPoint(frame.ScreenX + frame.Bitmap.Width / 2, frame.ScreenY + frame.Bitmap.Height / 2);
                 await _overlayService.ShowMessageAsync(["Aucune signature lisible"], center).ConfigureAwait(false);
                 return;
             }

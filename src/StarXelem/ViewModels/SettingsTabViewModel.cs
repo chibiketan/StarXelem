@@ -96,6 +96,14 @@ public partial class SettingsTabViewModel : PageViewModelBase
         PauseTriggerAction = _scanOrchestrator.PauseTriggers;
         ResumeTriggerAction = _scanOrchestrator.ResumeTriggers;
         _scanOrchestrator.TriggerStatusChanged += (_, _) => Dispatcher.UIThread.Post(UpdateTriggerStatus);
+        // La lecture devient possible une fois le Data.p4k chargé (icône de l'épingle) : l'avertissement suit.
+        _ocrService.AvailabilityChanged += (_, _) => Dispatcher.UIThread.Post(UpdateOcrAvailability);
+    }
+
+    private void UpdateOcrAvailability()
+    {
+        OnPropertyChanged(nameof(IsOcrAvailable));
+        OnPropertyChanged(nameof(OcrUnavailableReason));
     }
 
     private void UpdateTriggerStatus()

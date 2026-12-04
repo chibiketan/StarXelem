@@ -133,7 +133,18 @@ public sealed partial class BadgeReader : IDisposable
     /// <returns>La meilleure lecture, ou <c>null</c> si aucun candidat ne donne de valeur.</returns>
     public BadgeReading? ReadBest(ScanPlane luminance, IReadOnlyList<BadgeCandidate> candidates)
     {
-        return Read(luminance, candidates).Where(r => r.Value is not null).MaxBy(r => r.Confidence);
+        return SelectBest(Read(luminance, candidates));
+    }
+
+    /// <summary>
+    /// Meilleure lecture parmi celles des candidats : valeur bien formée de plus forte confiance, sans seuil (au banc,
+    /// la confiance ne sépare pas les lectures justes des fausses).
+    /// </summary>
+    /// <param name="readings">Lectures des candidats.</param>
+    /// <returns>La meilleure lecture, ou <c>null</c> si aucune ne donne de valeur.</returns>
+    public static BadgeReading? SelectBest(IEnumerable<BadgeReading> readings)
+    {
+        return readings.Where(r => r.Value is not null).MaxBy(r => r.Confidence);
     }
 
     /// <inheritdoc />

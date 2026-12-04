@@ -8,6 +8,7 @@ using StarBreaker.DataCore;
 using StarBreaker.DataCoreGenerated;
 using StarBreaker.P4k;
 
+using StarXelem.Constants;
 using StarXelem.Services;
 
 namespace StarXelem.Cli.TestDb;
@@ -24,7 +25,7 @@ public static class ScanAssetsCommand
     /// <summary>Chemins (dans le p4k) des ressources extraites. Les polices localisées (chinois, coréen, japonais) sont ailleurs.</summary>
     private static readonly string[] AssetPaths =
     [
-        @"Data\UI\Textures\Vector\MobiGlas\Icons\PU_mobiapp_icon_current_location.svg",
+        ScanConstants.PinIconP4kPath,
         @"Data\UI\fonts\Shared\fonts_en.swf",
     ];
 

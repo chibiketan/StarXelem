@@ -129,7 +129,7 @@
                                 <TextBlock Text="Joystick non connecté — le déclencheur sera actif dès son branchement." TextWrapping="Wrap" />
                             </comp:NotchedBorder>
 
-                            <!-- OCR Windows indisponible (pack de langue manquant…) -->
+                            <!-- Lecture du badge indisponible (Data.p4k pas encore chargé…) -->
                             <comp:NotchedBorder Classes="sx-badge warning" HorizontalAlignment="Left" IsVisible="{Binding !IsOcrAvailable}">
                                 <TextBlock Text="{Binding OcrUnavailableReason}" TextWrapping="Wrap" />
                             </comp:NotchedBorder>
