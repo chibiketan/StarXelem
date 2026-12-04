@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Microsoft.Data.Sqlite;
 using StarXelem.Cli.TestDb;
 using StarXelem.Data;
@@ -25,6 +25,21 @@ if (args.Length > 0 && args[0] == "scan-template")
         b.AddConsole();
     });
     return await ScanTemplateCommand.RunAsync(args[1..], scanLoggerFactory);
+}
+
+if (args.Length > 0 && args[0] == "scan-detect")
+{
+    return ScanDetectCommand.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "scan-assets")
+{
+    var assetsLoggerFactory = LoggerFactory.Create(b =>
+    {
+        b.SetMinimumLevel(LogLevel.Warning);
+        b.AddConsole();
+    });
+    return await ScanAssetsCommand.RunAsync(args[1..], assetsLoggerFactory);
 }
 
 await RunAsync();
