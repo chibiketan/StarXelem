@@ -33,6 +33,15 @@ Le temps vient surtout de l'escalade des zones de localisation et des 24 passes 
 - **Reporté** : compléter la table des signatures (beaucoup de valeurs réelles hors « N × base ») et le décodage
   contraint par les valeurs possibles qui en dépend.
 
+Décisions prises après l'étape 1 (2026-12-04) :
+
+- **Meilleure lecture** : le lecteur lit tous les candidats renvoyés par le détecteur (5 au plus) et garde la lecture la
+  plus sûre, au lieu de se fier au seul premier candidat.
+- **Taille du HUD** (plage d'échelles 0,75–1,4 % de la hauteur d'écran) : à revoir avec les vraies captures 1080p et
+  1440p.
+- **Icône de l'épingle lue dans le `Data.p4k` à l'ouverture de l'application** (pas de copie embarquée) : elle suit
+  automatiquement les mises à jour du jeu.
+
 ## Architecture visée
 
 ```
@@ -153,7 +162,10 @@ Remarques pour l'entraînement :
 - `Services/Scan/BadgeDetector.cs` et `BadgeCandidate.cs` : le détecteur ; réglages `Detector*` dans `ScanConstants`.
 - CLI : `scan-assets <dossier>` extrait du `Data.p4k` l'icône et `fonts_en.swf` avec leurs SHA-256
   (`scan-assets.json`) ; `scan-detect <dossiers> [--truth <fichier>] [--height 2160,1440,1080]` est le banc.
-  Fichier de vérité terrain : `nom_du_fichier x y largeur hauteur` (boîte du texte en pixels 4K) par ligne.
+  Fichier de vérité terrain `private/debug/badges.txt` (lu automatiquement, comme `expected.txt`) :
+  `nom_du_fichier x y largeur hauteur` par ligne (boîte du texte en pixels de la capture). Il note la localisation
+  seule et permet de savoir si une mauvaise valeur vient du détecteur ou du lecteur ; facultatif pour les nouvelles
+  captures (celles sans ligne sont détectées sans être notées).
 - Empreinte de l'icône (LIVE 4.10) : `0945c926dc7bae06`.
 
 ### Résultat (2026-12-04, CLI en Release)

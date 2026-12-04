@@ -14,13 +14,16 @@ namespace StarXelem.Cli.TestDb;
 /// </summary>
 /// <remarks>
 /// Fichier de vérité terrain : une ligne par capture, <c>nom_du_fichier x y largeur hauteur</c> (boîte du texte de la
-/// signature, en pixels de la capture d'origine) ; lignes vides et commençant par <c>#</c> ignorées. Une variante
+/// signature, en pixels de la capture d'origine) ; lignes vides et commençant par <c>#</c> ignorées. Sans
+/// <c>--truth</c>, un fichier <c>badges.txt</c> placé dans le dossier donné est lu (comme <c>expected.txt</c> pour
+/// <c>scan-image</c>) ; les captures sans ligne sont détectées sans être notées. Une variante
 /// réduite (<c>--height</c>) approxime une autre résolution : le jeu dessine sans doute le texte autrement quand il
 /// tourne réellement dans cette résolution.
 /// </remarks>
 public static class ScanDetectCommand
 {
     private const string DefaultSvg = @"private\scan-assets\PU_mobiapp_icon_current_location.svg";
+    private const string TruthFileName = "badges.txt";
 
     /// <summary>
     /// Exécute la commande.
@@ -63,6 +66,16 @@ public static class ScanDetectCommand
             Console.Error.WriteLine("Usage : scan-detect <image|dossier>… [--svg <icône>] [--truth <fichier>] [--height 2160,1440,1080]");
             Console.Error.WriteLine($"Icône de l'épingle : {svgPath} (à extraire avec scan-assets).");
             return 2;
+        }
+
+        if (truthPath is null && paths.Count == 1 && File.Exists(Path.Combine(paths[0], TruthFileName)))
+        {
+            truthPath = Path.Combine(paths[0], TruthFileName);
+        }
+
+        if (truthPath is not null)
+        {
+            Console.WriteLine($"Vérité terrain : {truthPath}");
         }
 
         var truth = truthPath is null ? new Dictionary<string, (int X, int Y, int W, int H)>() : LoadTruth(truthPath);
