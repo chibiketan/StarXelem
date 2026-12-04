@@ -430,7 +430,14 @@ synthèse d'alors, sans facteur d'échelle ni zone élargie) :
   quelques ms, non mesurés : le jeu n'était pas lancé). En Release, on reste nettement sous 1 s. En Debug, environ
   0,75 s : la marge est faible.
 - Application lancée sur l'onglet Paramètres : aucun avertissement une fois le `Data.p4k` chargé.
-- **Reste à vérifier en jeu** : position de l'overlay sous le badge et délai réel. Le délai de chaque scan est écrit
-  dans le journal, au niveau Information, donc visible en Debug uniquement.
+- Premier essai de l'utilisateur (capture d'un Aegis Idris dans une visionneuse, sur l'écran principal) : « 10,755 »
+  bien lu, mais popup décalée vers la gauche. Le défaut existait déjà avec l'OCR Windows : `ClampToScreen` lisait la
+  taille de la fenêtre juste après `Show()`, quand elle a encore sa taille par défaut (≈ 1905 × 992). Toute popup
+  demandée au-delà de x = 1935 ou y = 1096 (écran 4K à 150 %) revenait donc vers le centre. Avec l'OCR, le badge
+  était presque toujours au centre, ce qui masquait le défaut. Correction : la fenêtre est mesurée et placée avant
+  `Show()`, avec une taille convertie selon l'échelle de l'écran. Vérifié par un programme d'essai sur les deux
+  écrans : position exacte, ou collée au bord quand elle déborderait.
+- **Reste à vérifier en jeu** : délai réel, et position de la popup avec la correction. Le délai de chaque scan est
+  écrit dans le journal au niveau Information, donc visible en Debug seulement.
 - Plus de filtre de plausibilité, contrairement à l'OCR Windows (3 000 à 120 000) : un faux candidat qui lirait
   « 9 » s'afficherait comme « signature inconnue ». Au banc, les faux candidats ne lisent rien.
