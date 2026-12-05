@@ -1,8 +1,11 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using StarXelem.Constants;
+using StarXelem.Data;
 using StarXelem.Models;
+using StarXelem.Services.Mining;
 using StarXelem.ViewModels.Overlay;
 using StarXelem.Views.Overlay;
 
@@ -21,20 +24,44 @@ public class OverlayNotificationService : IOverlayNotificationService
 
     public Task ShowAsync(SignatureMatch match)
     {
-        var signatureText = match.Candidate.Value.ToString("N0");
-        // Pour les minerais minés à la main (FPS) ou au véhicule terrestre, la signature est générique par
-        // catégorie et ne permet pas de distinguer le minéral exact : on l'indique pour éviter toute confiance excessive.
-        var lines = match.Rows.Select(r => r.MiningType == nameof(StarXelem.Services.Mining.MiningKind.ShipOrSurface)
-            ? $"{r.ClusterSize}× {r.MineralName}"
-            : $"{r.ClusterSize}× {r.MineralName} ?");
-        var position = new PixelPoint(match.Candidate.ScreenBounds.X, match.Candidate.ScreenBounds.Bottom + 4);
-        return ShowInternalAsync(new SignatureOverlayViewModel(signatureText, lines), position);
+        var items = match.Rows.Select(r => new SignatureOverlayItem($"{r.ClusterSize}×", r.MineralName)).ToList();
+        // Minage à la main (FPS) ou au véhicule terrestre : la signature est générique par catégorie et ne distingue
+        // pas le minéral exact. La légende le dit en toutes lettres, pour éviter toute confiance excessive.
+        var categories = match.Rows
+            .Select(r => CategoryLabel(r.MiningType))
+            .OfType<string>()
+            .Distinct()
+            .ToList();
+        var footer = categories.Count == 0 ? null : $"{string.Join(", ", categories)} : même signature pour tous";
+        var viewModel = SignatureOverlayViewModel.ForMatch(FormatSignature(match.Candidate.Value), items, footer);
+        return ShowInternalAsync(viewModel, Below(match.Candidate));
     }
 
-    public Task ShowMessageAsync(IReadOnlyList<string> lines, PixelPoint at)
+    public Task ShowUnknownAsync(SignatureCandidate candidate, IReadOnlyList<MineralSignatureEntity> neighbours)
     {
-        return ShowInternalAsync(new SignatureOverlayViewModel(string.Empty, lines), at);
+        var items = neighbours
+            .Select(n => new SignatureOverlayItem($"{n.ClusterSize}×", n.MineralName, FormatSignature(n.Signature)))
+            .ToList();
+        return ShowInternalAsync(SignatureOverlayViewModel.ForUnknown(FormatSignature(candidate.Value), items), Below(candidate));
     }
+
+    public Task ShowMessageAsync(string message, PixelPoint at)
+    {
+        return ShowInternalAsync(SignatureOverlayViewModel.ForMessage(message), at);
+    }
+
+    // Même format que le badge du HUD (« 21,350 ») quelle que soit la langue de Windows : la valeur se compare d'un coup
+    // d'œil à celle du jeu.
+    private static string FormatSignature(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    private static PixelPoint Below(SignatureCandidate candidate) => new(candidate.ScreenBounds.X, candidate.ScreenBounds.Bottom + 4);
+
+    private static string? CategoryLabel(string miningType) => miningType switch
+    {
+        nameof(MiningKind.Fps) => "À la main",
+        nameof(MiningKind.GroundVehicle) => "Véhicule terrestre",
+        _ => null,
+    };
 
     private async Task ShowInternalAsync(SignatureOverlayViewModel viewModel, PixelPoint position)
     {

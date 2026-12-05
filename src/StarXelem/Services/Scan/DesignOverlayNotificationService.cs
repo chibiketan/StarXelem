@@ -1,4 +1,5 @@
 using Avalonia;
+using StarXelem.Data;
 using StarXelem.Models;
 
 namespace StarXelem.Services.Scan;
@@ -7,5 +8,6 @@ namespace StarXelem.Services.Scan;
 public class DesignOverlayNotificationService : IOverlayNotificationService
 {
     public Task ShowAsync(SignatureMatch match) => Task.CompletedTask;
-    public Task ShowMessageAsync(IReadOnlyList<string> lines, PixelPoint at) => Task.CompletedTask;
+    public Task ShowUnknownAsync(SignatureCandidate candidate, IReadOnlyList<MineralSignatureEntity> neighbours) => Task.CompletedTask;
+    public Task ShowMessageAsync(string message, PixelPoint at) => Task.CompletedTask;
 }

@@ -3,6 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:StarXelem.ViewModels.Overlay"
+        xmlns:comp="using:StarXelem.Components"
         mc:Ignorable="d"
         x:Class="StarXelem.Views.Overlay.SignatureOverlayWindow"
         x:DataType="vm:SignatureOverlayViewModel"
@@ -14,22 +15,99 @@
         ShowActivated="False"
         CanResize="False"
         Focusable="False"
-        SizeToContent="WidthAndHeight"
-        Opacity="0.75">
-    <Border Background="#1E2328"
-            BorderBrush="#E0B44C"
-            BorderThickness="1"
-            CornerRadius="6"
-            Padding="10,6">
-        <ItemsControl ItemsSource="{Binding Lines}">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                    <TextBlock Text="{Binding}"
-                               Foreground="#F2D77A"
-                               FontSize="18"
-                               FontWeight="SemiBold" />
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-    </Border>
+        SizeToContent="WidthAndHeight">
+
+    <!-- Bandeau (proposition B, Documents/2026-12-04-maquettes-popup-scan.html) : onglet plein portant la valeur lue, puis
+         les minéraux. Seul le corps est translucide (Sx.OverlaySurfaceBrush) ; le texte reste opaque. -->
+    <Window.Styles>
+        <Style Selector="comp|NotchedBorder.tab">
+            <Setter Property="Background" Value="{DynamicResource Sx.AccentBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.tab.unknown">
+            <Setter Property="Background" Value="{DynamicResource Sx.WarningBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.tab.message">
+            <Setter Property="Background" Value="{DynamicResource Sx.NeutralBrush}" />
+        </Style>
+        <Style Selector="TextBlock.count">
+            <Setter Property="FontFamily" Value="{DynamicResource Sx.FontMono}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.AccentBrush}" />
+        </Style>
+        <Style Selector="TextBlock.name">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+        </Style>
+        <!-- Voisins d'une signature inconnue : en Secondaire, ce ne sont que des pistes. -->
+        <Style Selector="ItemsControl.neighbours TextBlock.count, ItemsControl.neighbours TextBlock.name">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+        </Style>
+    </Window.Styles>
+
+    <ThemeVariantScope RequestedThemeVariant="Dark">
+        <StackPanel Orientation="Horizontal" TextElement.FontFamily="{DynamicResource Sx.FontSans}">
+            <comp:NotchedBorder Classes="tab"
+                                Classes.unknown="{Binding IsUnknown}"
+                                Classes.message="{Binding IsMessage}"
+                                CutSize="9"
+                                Padding="12,8">
+                <TextBlock Text="{Binding Signature}"
+                           FontFamily="{DynamicResource Sx.FontMono}"
+                           FontSize="16"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource Sx.OnAccentBrush}"
+                           VerticalAlignment="Center" />
+            </comp:NotchedBorder>
+
+            <comp:NotchedBorder CutSize="9"
+                                Margin="-1,0,0,0"
+                                Padding="14,8,12,8"
+                                MaxWidth="360"
+                                Background="{DynamicResource Sx.OverlaySurfaceBrush}"
+                                BorderBrush="{DynamicResource Sx.LineBrush}"
+                                StrokeThickness="1">
+                <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Header}"
+                               IsVisible="{Binding Header, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontSize="12"
+                               Foreground="{DynamicResource Sx.WarningBrush}" />
+                    <ItemsControl ItemsSource="{Binding Items}"
+                                  Classes.neighbours="{Binding IsUnknown}"
+                                  IsVisible="{Binding !IsMessage}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SignatureOverlayItem">
+                                <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,1,14,1">
+                                    <TextBlock Classes="count" Text="{Binding Count}" VerticalAlignment="Center" />
+                                    <TextBlock Classes="name" Text="{Binding Name}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Detail}"
+                                               IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               FontFamily="{DynamicResource Sx.FontMono}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Sx.MutedBrush}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Footer}"
+                               IsVisible="{Binding Footer, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Sx.MutedBrush}" />
+                    <TextBlock Text="{Binding Message}"
+                               IsVisible="{Binding IsMessage}"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Sx.SecondaryBrush}" />
+                </StackPanel>
+            </comp:NotchedBorder>
+        </StackPanel>
+    </ThemeVariantScope>
 </Window>
