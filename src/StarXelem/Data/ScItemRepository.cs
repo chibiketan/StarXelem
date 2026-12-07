@@ -35,4 +35,23 @@ public class ScItemRepository : IScItemRepository
 
         return map;
     }
+
+    public async Task<IReadOnlyDictionary<uint, string>> GetResourceNamesByCrcAsync()
+    {
+        if (!File.Exists(_factory.DbPath)) return new Dictionary<uint, string>();
+
+        await using var db = await _factory.CreateDbContextAsync();
+        var resources = await db.Resources.AsNoTracking()
+            .Where(r => r.Crc32 != null)
+            .Select(r => new { Crc32 = r.Crc32!.Value, r.Name })
+            .ToListAsync();
+
+        var map = new Dictionary<uint, string>(resources.Count);
+        foreach (var resource in resources)
+        {
+            map.TryAdd(resource.Crc32, resource.Name);
+        }
+
+        return map;
+    }
 }

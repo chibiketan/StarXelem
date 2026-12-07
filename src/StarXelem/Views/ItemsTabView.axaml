@@ -540,14 +540,49 @@
                                 <TextBlock Classes="sx-caption" VerticalAlignment="Top" Text="Sous-type" />
                                 <TextBlock Grid.Column="1" FontSize="13" Text="{Binding ItemSubType}" />
                             </Grid>
-                            <Grid Classes="detail-row" ColumnDefinitions="Auto,*">
-                                <TextBlock Classes="sx-caption" VerticalAlignment="Top" Text="Qualité du contenu" />
-                                <TextBlock Grid.Column="1" FontFamily="{DynamicResource Sx.FontMono}" FontSize="13" Text="{Binding ContentQuality, TargetNullValue='—'}" />
-                            </Grid>
-                            <Grid Classes="detail-row" ColumnDefinitions="Auto,*">
-                                <TextBlock Classes="sx-caption" VerticalAlignment="Top" Text="Quantité du contenu" />
-                                <TextBlock Grid.Column="1" FontFamily="{DynamicResource Sx.FontMono}" FontSize="13" Text="{Binding ContentQuantity, Converter={StaticResource MicroScuConverter}}" />
-                            </Grid>
+                            <!-- Contenu d'un conteneur de ressources (sac de minage, caisse, minéral, réservoir) ou soute minière d'un vaisseau :
+                                 une ligne par ressource et par qualité, taux de remplissage quand la capacité est connue -->
+                            <StackPanel Margin="0,8,0,16"
+                                        DataContext="{Binding ResourceContent}"
+                                        IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <Grid x:DataType="models:ResourceContentDisplay" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+                                    <TextBlock Classes="sx-caption" VerticalAlignment="Center" Text="{Binding Caption}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="{DynamicResource Sx.FontMono}" FontSize="13" Foreground="{DynamicResource Sx.TextBrush}"
+                                                   Text="{Binding TotalMicroScu, Converter={StaticResource MicroScuConverter}}" />
+                                        <TextBlock FontFamily="{DynamicResource Sx.FontMono}" FontSize="13" Foreground="{DynamicResource Sx.MutedBrush}"
+                                                   IsVisible="{Binding HasCapacity}" Text="/" />
+                                        <TextBlock FontFamily="{DynamicResource Sx.FontMono}" FontSize="13" Foreground="{DynamicResource Sx.MutedBrush}"
+                                                   IsVisible="{Binding HasCapacity}"
+                                                   Text="{Binding CapacityMicroScu, Converter={StaticResource MicroScuConverter}}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid x:DataType="models:ResourceContentDisplay" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,0,0,12"
+                                      IsVisible="{Binding HasCapacity}"
+                                      ToolTip.Tip="Taux de remplissage">
+                                    <ProgressBar Classes="sx-quality" Maximum="1" VerticalAlignment="Center" Value="{Binding FillRatio}" />
+                                    <TextBlock Grid.Column="1" FontFamily="{DynamicResource Sx.FontMono}" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Sx.AccentBrush}" Text="{Binding FillLabel}" />
+                                </Grid>
+                                <TextBlock x:DataType="models:ResourceContentDisplay" FontSize="13" Foreground="{DynamicResource Sx.MutedBrush}"
+                                           IsVisible="{Binding IsEmpty}" Text="Vide" />
+                                <ItemsControl x:DataType="models:ResourceContentDisplay" ItemsSource="{Binding Lines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="models:ResourceContentLine">
+                                            <!-- Sans la classe detail-row : sa règle sur le 2e TextBlock imposerait la couleur du texte à la qualité. -->
+                                            <Grid Margin="0,0,0,10" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                                <TextBlock FontSize="13" Foreground="{DynamicResource Sx.SecondaryBrush}" TextWrapping="Wrap" Text="{Binding Name}" />
+                                                <TextBlock Grid.Column="1" FontFamily="{DynamicResource Sx.FontMono}" FontSize="11"
+                                                           Foreground="{DynamicResource Sx.MutedBrush}" VerticalAlignment="Center"
+                                                           Text="{Binding Quality, StringFormat='qualité {0}'}" />
+                                                <TextBlock Grid.Column="2" FontFamily="{DynamicResource Sx.FontMono}" FontSize="13"
+                                                           Foreground="{DynamicResource Sx.TextBrush}"
+                                                           Text="{Binding MicroScu, Converter={StaticResource MicroScuConverter}}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
 
                             <!-- Données de craft : valeurs améliorées puis matériaux utilisés, avec leur qualité -->
                             <StackPanel Margin="0,8,0,16" IsVisible="{Binding IsCrafted}">

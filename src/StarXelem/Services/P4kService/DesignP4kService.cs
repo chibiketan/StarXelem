@@ -181,6 +181,11 @@ public class DesignP4kService : IP4kService
         return Task.FromResult(new List<DataCoreTypedRecord>());
     }
 
+    public Task<List<DataCoreTypedRecord>> GetAllResourceTypes()
+    {
+        return Task.FromResult(new List<DataCoreTypedRecord>());
+    }
+
     public Task<object?> GetRecordById(CigGuid recordId)
     {
         return Task.FromResult<object?>(null);

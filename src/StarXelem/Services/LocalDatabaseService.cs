@@ -246,6 +246,7 @@ public class LocalDatabaseService : ILocalDatabaseService
         progress?.Report(new RebuildProgress(4, TotalPhases, "Chargement des objets (SCItems)…"));
         phase.Restart();
         await PopulateScItemsAsync(db, cancellationToken).ConfigureAwait(false);
+        await PopulateResourcesAsync(db, cancellationToken).ConfigureAwait(false);
         phase.Stop();
         _logger.LogInformation("[Phase 4/{Total}] SCItems completed in {Elapsed}ms.", phase.ElapsedMilliseconds, TotalPhases);
         ReleaseP4kCacheAndCollect("Après phase 4 (SCItems)");
@@ -3133,6 +3134,52 @@ public class LocalDatabaseService : ILocalDatabaseService
         return resource?.selfId.ToString();
     }
 
+    /// <summary>Convertit une quantité de cargo DataCore (SCU, cSCU ou µSCU) en µSCU, ou renvoie null si elle est absente.</summary>
+    private static long? ToMicroScu(SBaseCargoUnit? quantity) => quantity switch
+    {
+        SStandardCargoUnit standard => (long)Math.Round(standard.standardCargoUnits * 1_000_000d),
+        SCentiCargoUnit centi => centi.centiSCU * 10_000L,
+        SMicroCargoUnit micro => micro.microSCU,
+        _ => null
+    };
+
+    /// <summary>
+    /// Enregistre les <c>ResourceType</c> avec le CRC32C de leur GUID : c'est la clé des ressources dans les snapshots d'entité
+    /// (« rsrccntr.map », « miningCargoData »), qui nomme le contenu des conteneurs dans l'écran Objets.
+    /// Voir Documents/2026-12-07-snapshots-donnees-encodees.md, § 3.
+    /// </summary>
+    private async Task PopulateResourcesAsync(StarXelemDbContext db, CancellationToken cancellationToken)
+    {
+        var records = await _p4kService.GetAllResourceTypes().ConfigureAwait(false);
+        var resources = new List<ResourceEntity>(records.Count);
+        foreach (var record in records)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (record.Data is not ResourceType resourceType)
+            {
+                continue;
+            }
+
+            var nameKey = string.IsNullOrWhiteSpace(resourceType.displayName) ? null : resourceType.displayName;
+            var localized = await _p4kService.GetLocaleValue(nameKey).ConfigureAwait(false);
+            resources.Add(new ResourceEntity
+            {
+                SelfId = record.RecordId.ToString(),
+                Crc32 = Crc32c.FromSpan(MemoryMarshal.Cast<CigGuid, byte>([record.RecordId])),
+                // Une clé absente des locales est renvoyée telle quelle (« @… ») : le nom technique la remplace.
+                Name = string.IsNullOrWhiteSpace(localized) || localized.StartsWith('@')
+                    ? StripRecordPrefix(record.RecordName) ?? record.RecordName
+                    : localized.Trim(),
+                NameKey = nameKey
+            });
+        }
+
+        db.Resources.AddRange(resources);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        db.ChangeTracker.Clear();
+        _logger.LogInformation("{Count} ressources enregistrées", resources.Count);
+    }
+
     private ScItemEntity BuildScItemEntity(
         DataCoreTypedRecord record,
         EntityClassDefinition entityClass,
@@ -3188,6 +3235,7 @@ public class LocalDatabaseService : ILocalDatabaseService
             LocaleDescKey = itemDef.Localization.Description,
             DisplayLocaleKey = purchasableParams?.displayName,
             ContainedResourceRef = GetContainedResourceRef(components.OfType<ResourceContainer>().FirstOrDefault()),
+            ContainerCapacityMicroScu = ToMicroScu(components.OfType<ResourceContainer>().FirstOrDefault()?.capacity),
             ManufacturerId = manufacturerId,
             Mass = physicsParams?.PhysType?.Mass,
             Health = healthParams?.Health,

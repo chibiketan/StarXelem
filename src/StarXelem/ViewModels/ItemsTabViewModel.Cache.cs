@@ -101,11 +101,13 @@ public partial class ItemsTabViewModel : ICachedDataPage
     private async Task<List<ItemViewModel>> BuildRowsAsync(IList<EntityItemQueryResult> itemList, IReadOnlyDictionary<ulong, ResolvedLocation>? knownLocations)
     {
         var result = new List<ItemViewModel>(itemList.Count);
+        // Noms des ressources contenues (sacs de minage, caisses, réservoirs), lus une fois pour toutes les lignes.
+        var resourceNames = await _scItemRepository.GetResourceNamesByCrcAsync();
         foreach (var item in itemList)
         {
             var scItem = await _scItemRepository.GetByCrc32Async(item.EntityNodeProperties!.ClassGuidCrc);
             var knownLocation = knownLocations != null && knownLocations.TryGetValue(item.EntityNodeProperties.Geid, out var location) ? location : null;
-            result.Add(new ItemViewModel(_localeEntryRepository, _locationService, _clientService, this, item, scItem, knownLocation));
+            result.Add(new ItemViewModel(_localeEntryRepository, _locationService, _clientService, this, item, scItem, knownLocation, resourceNames));
         }
 
         return result;

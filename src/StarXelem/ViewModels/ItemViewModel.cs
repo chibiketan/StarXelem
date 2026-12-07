@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -30,6 +29,7 @@ public partial class ItemViewModel : ViewModelBase
     [ObservableProperty] private ItemLocationDisplay? _locationDisplay;
     private ushort? _contentQuality;
     private ulong? _contentQuantity;
+    private ResourceContentDisplay? _resourceContent;
     private bool _isCrafted;
     private readonly Lazy<Task<CraftedItemInfo?>> _crafted;
     private readonly Lazy<Task<string?>> _equipmentClass;
@@ -79,10 +79,20 @@ public partial class ItemViewModel : ViewModelBase
 
     public uint? StackSize => _entityNodeProperties.EntityNodeProperties?.StackSize;
 
+    /// <summary>
+    /// Qualité du contenu quand toutes ses entrées ont la même (caisse, minéral) ; null pour un contenu vide ou mêlant plusieurs qualités
+    /// (sac de minage), dont le détail donne chaque qualité.
+    /// </summary>
     public ushort? ContentQuality => _contentQuality;
 
-    /// <summary>Quantité réellement contenue, en µSCU (variable « rsrccntr.map »), ou null si l'objet n'est pas un conteneur de ressource.</summary>
+    /// <summary>
+    /// Quantité totale contenue, en µSCU : conteneur de ressources (« rsrccntr.map ») ou soute minière d'un vaisseau (« miningCargoData ») ;
+    /// null si l'objet n'est ni l'un ni l'autre.
+    /// </summary>
     public ulong? ContentQuantity => _contentQuantity;
+
+    /// <summary>Contenu détaillé (ressource, qualité, quantité) et taux de remplissage, ou null si l'objet ne contient pas de ressources.</summary>
+    public ResourceContentDisplay? ResourceContent => _resourceContent;
 
     /// <summary>Vrai si l'objet porte la variable « Crafting.PersistentItemData ».</summary>
     public bool IsCrafted => _isCrafted;
@@ -134,8 +144,10 @@ public partial class ItemViewModel : ViewModelBase
     /// <param name="knownLocation">
     /// Emplacement déjà résolu (relu du cache) : il est repris tel quel, sans interroger le serveur, injoignable quand le jeu est fermé.
     /// </param>
+    /// <param name="resourceNames">Nom des ressources par clé (CRC32C du GUID du <c>ResourceType</c>), pour nommer le contenu des conteneurs.</param>
     public ItemViewModel(ILocaleEntryRepository localeRepository, ILocationService locationService, IGrpcClientService grpcClientService, ItemsTabViewModel parent,
-        EntityItemQueryResult entityItemResult, ScItemEntity? scItem = null, ResolvedLocation? knownLocation = null)
+        EntityItemQueryResult entityItemResult, ScItemEntity? scItem = null, ResolvedLocation? knownLocation = null,
+        IReadOnlyDictionary<uint, string>? resourceNames = null)
     {
         _localeRepository = localeRepository;
         _locationService = locationService;
@@ -152,7 +164,7 @@ public partial class ItemViewModel : ViewModelBase
                 return t.Result;
             }));
         _owner = new Lazy<Task<string>>(() => _playerNames.GetOrAdd(OwnerId, GetOwner));
-        ExtractQuality();
+        ReadSnapshotVariables(resourceNames);
         _crafted = new Lazy<Task<CraftedItemInfo?>>(() => _isCrafted
             ? _parent.ReadCraftedInfoAsync(entityItemResult)
             : Task.FromResult<CraftedItemInfo?>(null));
@@ -233,67 +245,84 @@ public partial class ItemViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Parcours les données de snapshot pour trouver les valeurs de qualité.
-    /// Pour l'instant ne fonctionne que pour les coneteneurs simple (hand mining, déjà raffiné)
+    /// Parcourt les variables du snapshot : contenu d'un conteneur de ressources (toutes ses entrées), soute minière d'un vaisseau,
+    /// présence des données de craft. Formats : Documents/2026-12-07-snapshots-donnees-encodees.md, § 3.
     /// </summary>
-    private void ExtractQuality()
+    private void ReadSnapshotVariables(IReadOnlyDictionary<uint, string>? resourceNames)
     {
         if (_entityNodeProperties.EntitySnapshot is null)
         {
-            // Pas de snapshot, pas de qualité
+            // Pas de snapshot, pas de contenu
             return;
         }
 
+        IReadOnlyList<ResourceContentEntry>? containerEntries = null;
+        MiningCargoContent? miningCargo = null;
         foreach (var snapshotVariable in _entityNodeProperties.EntitySnapshot.Variables)
         {
-            var varName = (SnapshotVariableNameCrc)Enum.ToObject(typeof(SnapshotVariableNameCrc), snapshotVariable.NameCrc);
-
-            switch (varName)
+            switch ((SnapshotVariableNameCrc)snapshotVariable.NameCrc)
             {
                 case SnapshotVariableNameCrc.ConteneurRessources:
-                    // Un "conteneur" (commodity) qui contient une ressource avec de la qualité
-                    if (snapshotVariable.Snapshot.Length >= 7)
+                    // Sac de minage, caisse, minéral ou réservoir : une entrée par ressource et par qualité.
+                    containerEntries = ResourceContainerSnapshot.ReadContainerMap(snapshotVariable.Snapshot.Span);
+                    if (containerEntries == null)
                     {
-                        _contentQuality = BinaryPrimitives.ReadUInt16LittleEndian(snapshotVariable.Snapshot.Span[(1 + 4)..]);
-                    }
-                    else
-                    {
-                        Debug.WriteLine($"La donnée est trop petite pour la qualité, id {_entityNodeProperties.EntityNodeProperties?.Geid}");
-                    }
-
-                    // Entrée : clé u32, qualité u16, puis quantité i64 en µSCU (64 cSCU dans une caisse de 1 SCU de minerai).
-                    if (snapshotVariable.Snapshot.Length >= 1 + 6 + 8)
-                    {
-                        var quantity = BinaryPrimitives.ReadInt64LittleEndian(snapshotVariable.Snapshot.Span[(1 + 6)..]);
-                        _contentQuantity = quantity >= 0 ? (ulong)quantity : null;
-                    }
-                    else
-                    {
-                        Debug.WriteLine($"La donnée est trop petite pour la quantité, id {_entityNodeProperties.EntityNodeProperties?.Geid}");
+                        Debug.WriteLine($"Contenu de conteneur tronqué, id {_entityNodeProperties.EntityNodeProperties?.Geid}");
                     }
                     break;
                 case SnapshotVariableNameCrc.SouteMinage:
-                    // Contenu des sacs de minage, extraire ?
+                    // Portée par l'entité du vaisseau minier : contenu cumulé et capacité de ses sacs.
+                    miningCargo = ResourceContainerSnapshot.ReadMiningCargo(snapshotVariable.Snapshot.Span);
+                    if (miningCargo == null)
+                    {
+                        Debug.WriteLine($"Soute minière tronquée, id {_entityNodeProperties.EntityNodeProperties?.Geid}");
+                    }
                     break;
                 case SnapshotVariableNameCrc.DonneesCraft:
                     // Le décodage (valeurs améliorées, matériaux) passe par DataCore : il n'est fait qu'à l'affichage du détail.
                     _isCrafted = true;
-                    break;
-                case SnapshotVariableNameCrc.QualiteCraft:
                     break;
                 default:
                     // Pas de valeur reconnue, rien à faire
                     break;
             }
         }
+
+        if (containerEntries != null)
+        {
+            SetResourceContent("Contenu", containerEntries, containerEntries.Sum(entry => entry.MicroScu), _scItem?.ContainerCapacityMicroScu, resourceNames);
+        }
+        else if (miningCargo != null)
+        {
+            SetResourceContent("Soute minière", miningCargo.Entries, miningCargo.TotalMicroScu, miningCargo.CapacityMicroScu, resourceNames);
+        }
     }
+
+    private void SetResourceContent(string caption, IReadOnlyList<ResourceContentEntry> entries, long totalMicroScu, long? capacityMicroScu,
+        IReadOnlyDictionary<uint, string>? resourceNames)
+    {
+        var lines = entries
+            .Select(entry => new ResourceContentLine(ResourceName(entry.ResourceKey, resourceNames), entry.Quality, entry.MicroScu))
+            .OrderBy(line => line.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenByDescending(line => line.Quality)
+            .ToList();
+
+        _resourceContent = new ResourceContentDisplay(caption, lines, totalMicroScu, capacityMicroScu);
+        _contentQuantity = totalMicroScu >= 0 ? (ulong)totalMicroScu : null;
+        // Une seule qualité pour tout le contenu (caisse, minéral) ; un sac mêlant plusieurs qualités n'en a pas qui le résume.
+        _contentQuality = entries.Select(entry => entry.Quality).Distinct().Count() == 1 ? entries[0].Quality : null;
+    }
+
+    private static string ResourceName(uint resourceKey, IReadOnlyDictionary<uint, string>? resourceNames) =>
+        resourceNames != null && resourceNames.TryGetValue(resourceKey, out var name) ? name : $"Ressource inconnue ({resourceKey:x8})";
 
     enum SnapshotVariableNameCrc: uint
     {
-        ConteneurRessources = 4_185_637_390, // "rsrccntr.map"
-        SouteMinage         = 3_143_846_246, // "miningcargodata"
+        ConteneurRessources = ResourceContainerSnapshot.ContainerMapNameCrc, // "rsrccntr.map"
+        SouteMinage         = ResourceContainerSnapshot.MiningCargoNameCrc,  // "miningcargodata"
         DonneesCraft        = 2_174_272_695, // "crafting.persistentitemdata"
-        QualiteCraft        = 3_382_973_477  // u16 LE, affiché = brut / 8.851
+        // « SEntityTemperatureSerialization::temperature » (u16 ÷ 65535 × maximum du composant), et non une qualité de craft : non lue.
+        Temperature         = 3_382_973_477
     }
     
     private static ConcurrentDictionary<ulong, Task<string?>> _playerNames = new();

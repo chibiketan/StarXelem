@@ -89,6 +89,9 @@ public interface IP4kService : INotifyPropertyChanged
     Task<List<DataCoreTypedRecord>> GetAllFactionReputations();
     Task<List<DataCoreTypedRecord>> GetAllCraftingBlueprintRecord();
     Task<List<DataCoreTypedRecord>> GetAllStarMapObjects();
+
+    /// <summary>Tous les enregistrements <c>ResourceType</c> (minerais, gaz, carburants…), avec leurs propriétés directes chargées.</summary>
+    Task<List<DataCoreTypedRecord>> GetAllResourceTypes();
     Task<List<DataCoreTypedRecord>> EnsureRecordsDepthAsync(IEnumerable<DataCoreTypedRecord> records, int depth);
 
     /// <summary>
