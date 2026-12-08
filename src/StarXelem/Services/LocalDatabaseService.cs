@@ -79,7 +79,7 @@ public interface ILocalDatabaseService
     Task<Dictionary<string, List<MissionEntity>>> GetAllMissionCategoriesWithMissionsAsync();
 }
 
-public class LocalDatabaseService : ILocalDatabaseService
+public partial class LocalDatabaseService : ILocalDatabaseService
 {
     // Version de la base enregistrée après une reconstruction complète ; absente, elle impose une reconstruction.
     private const string DatabaseVersionSettingName = "DatabaseVersion";
@@ -197,7 +197,7 @@ public class LocalDatabaseService : ILocalDatabaseService
         try
         {
             var total = Stopwatch.StartNew();
-            const int TotalPhases = 11;
+            const int TotalPhases = 12;
             _logger.LogInformation("Rebuilding local database at {Path}", _factory.DbPath);
             _entityClassToGuid.Clear();
             _contractorCache.Clear();
@@ -323,6 +323,14 @@ public class LocalDatabaseService : ILocalDatabaseService
         await PopulateMineralSignaturesAsync(db, cancellationToken).ConfigureAwait(false);
         phase.Stop();
         _logger.LogInformation("[Phase 11/{Total}] Mineral signatures completed in {Elapsed}ms.", phase.ElapsedMilliseconds, TotalPhases);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Phase 12: Minage (éléments, rochers, têtes, modules, ports des vaisseaux, presets et lieux des conteneurs d'objets)
+        progress?.Report(new RebuildProgress(12, TotalPhases, "Chargement des données de minage…"));
+        phase.Restart();
+        await PopulateMiningAsync(db, cancellationToken).ConfigureAwait(false);
+        phase.Stop();
+        _logger.LogInformation("[Phase 12/{Total}] Mining completed in {Elapsed}ms.", TotalPhases, phase.ElapsedMilliseconds);
         cancellationToken.ThrowIfCancellationRequested();
 
         // Libère les caches lourds du P4kService (records EntityClassDefinition chargés en profondeur 1 et 3

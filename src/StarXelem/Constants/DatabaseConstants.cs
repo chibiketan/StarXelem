@@ -11,5 +11,6 @@ public static class DatabaseConstants
     // 8 : qualité minimale des coûts « ressource » (seuls les coûts « objet » la lisaient).
     // 9 : table MineralSignatures (scan de signature radar).
     // 10 : table Resources remplie (clé CRC32C du GUID, nom du contenu des conteneurs) et ScItems.ContainerCapacityMicroScu.
-    public const int DatabaseVersion = 10;
+    // 11 : tables du minage (éléments, compositions, rochers, têtes, modules, ports des vaisseaux, presets et lieux).
+    public const int DatabaseVersion = 11;
 }

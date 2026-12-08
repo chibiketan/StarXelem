@@ -41,6 +41,20 @@ public class StarXelemDbContext : DbContext
     public DbSet<MissionTokenEntity> MissionTokens => Set<MissionTokenEntity>();
     public DbSet<MineralSignatureEntity> MineralSignatures => Set<MineralSignatureEntity>();
 
+    // Minage
+    public DbSet<MiningGlobalParamsEntity> MiningGlobalParams => Set<MiningGlobalParamsEntity>();
+    public DbSet<MiningElementEntity> MiningElements => Set<MiningElementEntity>();
+    public DbSet<MiningCompositionEntity> MiningCompositions => Set<MiningCompositionEntity>();
+    public DbSet<MiningCompositionPartEntity> MiningCompositionParts => Set<MiningCompositionPartEntity>();
+    public DbSet<MiningRockEntity> MiningRocks => Set<MiningRockEntity>();
+    public DbSet<MiningLaserEntity> MiningLasers => Set<MiningLaserEntity>();
+    public DbSet<MiningModifierEntity> MiningModifiers => Set<MiningModifierEntity>();
+    public DbSet<MiningStatModifierEntity> MiningStatModifiers => Set<MiningStatModifierEntity>();
+    public DbSet<MiningShipPortEntity> MiningShipPorts => Set<MiningShipPortEntity>();
+    public DbSet<MiningPresetEntity> MiningPresets => Set<MiningPresetEntity>();
+    public DbSet<MiningPresetRockEntity> MiningPresetRocks => Set<MiningPresetRockEntity>();
+    public DbSet<MiningLocationEntity> MiningLocations => Set<MiningLocationEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -264,6 +278,24 @@ public class StarXelemDbContext : DbContext
 
         modelBuilder.Entity<ShipLoadoutEntryEntity>()
             .HasIndex(sle => sle.ShipGuid);
+
+        // Minage
+        modelBuilder.Entity<MiningCompositionPartEntity>()
+            .HasOne(p => p.Composition)
+            .WithMany(c => c.Parts)
+            .HasForeignKey(p => p.CompositionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<MiningCompositionPartEntity>().HasIndex(p => new { p.CompositionId, p.Order });
+        modelBuilder.Entity<MiningStatModifierEntity>().HasIndex(m => m.OwnerRecordId);
+        modelBuilder.Entity<MiningShipPortEntity>().HasIndex(p => p.ShipGuid);
+        modelBuilder.Entity<MiningPresetRockEntity>()
+            .HasOne(r => r.Preset)
+            .WithMany(p => p.Rocks)
+            .HasForeignKey(r => r.PresetId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<MiningPresetRockEntity>().HasIndex(r => r.RockId);
+        modelBuilder.Entity<MiningLocationEntity>().HasIndex(l => l.PresetId);
+        modelBuilder.Entity<MiningLocationEntity>().HasIndex(l => l.StarMapObjectId);
 
         // Location
         modelBuilder.Entity<LocationEntity>()

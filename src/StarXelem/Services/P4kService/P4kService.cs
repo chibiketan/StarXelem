@@ -22,6 +22,8 @@ public class P4kService : IP4kService, INotifyPropertyChanged
     private const string dataCorePath = "Data\\Game2.dcb";
     private readonly ILogger<P4kService> _logger;
     private P4kDirectoryNode? _p4KFile;
+    // Archive brute : sa liste d'entrées garde le chemin des .socpak, que la vue P4kDirectoryNode aplatit
+    private P4kFile? _rawP4kFile;
     private P4kFileModel? _selectedP4KFile;
     public const string DataP4k = "Data.p4k";
     public const string BuildManifest = "build_manifest.id";
@@ -80,6 +82,8 @@ public class P4kService : IP4kService, INotifyPropertyChanged
 
     public P4kDirectoryNode P4KFileSystem => _p4KFile ?? throw new InvalidOperationException("P4k file not open");
 
+    public P4kFile RawP4kFile => _rawP4kFile ?? throw new InvalidOperationException("P4k file not open");
+
     public P4kFileModel? SelectedP4KFile
     {
         get => _selectedP4KFile;
@@ -121,7 +125,8 @@ public class P4kService : IP4kService, INotifyPropertyChanged
         {
             await Task.Run(() =>
             {
-                _p4KFile = P4kDirectoryNode.FromP4k(P4kFile.FromFile(path, p4kProgress), null, fileSystemProgress);
+                _rawP4kFile = P4kFile.FromFile(path, p4kProgress);
+                _p4KFile = P4kDirectoryNode.FromP4k(_rawP4kFile, null, fileSystemProgress);
                 // Chargement des donnees
                 var entry = P4KFileSystem.OpenRead(dataCorePath);
                 var dcb = new DataCoreDatabase(entry);
@@ -763,6 +768,23 @@ public class P4kService : IP4kService, INotifyPropertyChanged
         return result;
     }
 
+    public async Task<List<DataCoreTypedRecord>> GetAllRecordsOfTypeAsync<T>(int depth) where T : class
+    {
+        await LoadDatabaseIfNeeded().ConfigureAwait(false);
+
+        var records = _EntityClassDict.Values
+            .Where(r => r.Record.Data is T)
+            .ToList();
+
+        await Task.WhenAll(records.AsParallel().Select(async r =>
+        {
+            if (r.depth < depth)
+                await UpdateCacheRecordWithDepth(r, depth);
+        })).ConfigureAwait(false);
+
+        return records.Select(r => r.Record).ToList();
+    }
+
     public async Task<List<DataCoreTypedRecord>> GetAllStarMapObjects()
     {
         await LoadDatabaseIfNeeded().ConfigureAwait(false);
@@ -845,6 +867,7 @@ public class P4kService : IP4kService, INotifyPropertyChanged
         
         // reset file
         _p4KFile = null;
+        _rawP4kFile = null;
         _lastErrorMessage = null;
         UpdateState(P4kFileLoadState.NotLoaded);
     }

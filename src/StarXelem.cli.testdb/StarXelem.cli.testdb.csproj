@@ -42,6 +42,9 @@
         <Reference Include="StarBreaker.Extraction">
             <HintPath>..\..\libs\StarBreaker.Extraction.dll</HintPath>
         </Reference>
+        <Reference Include="StarBreaker.CryXmlB">
+            <HintPath>..\..\libs\StarBreaker.CryXmlB.dll</HintPath>
+        </Reference>
         <Reference Include="StarBreaker.P4k">
             <HintPath>..\..\libs\StarBreaker.P4k.dll</HintPath>
         </Reference>
@@ -57,5 +60,6 @@
         <Content Include="..\..\libs\StarBreaker.Extraction.dll" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\libs\StarBreaker.Grpc.dll" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\libs\StarBreaker.P4k.dll" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\libs\StarBreaker.CryXmlB.dll" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>

@@ -12,6 +12,11 @@ namespace StarXelem.Services;
 public interface IP4kService : INotifyPropertyChanged
 {
     P4kDirectoryNode P4KFileSystem { get; }
+
+    /// <summary>
+    /// Archive p4k brute. Sa liste d'entrées garde le chemin complet des <c>.socpak</c> (p4k imbriqués), que <see cref="P4KFileSystem"/> aplatit.
+    /// </summary>
+    P4kFile RawP4kFile { get; }
     
     P4kFileModel? SelectedP4KFile { get; set; }
     
@@ -92,6 +97,12 @@ public interface IP4kService : INotifyPropertyChanged
 
     /// <summary>Tous les enregistrements <c>ResourceType</c> (minerais, gaz, carburants…), avec leurs propriétés directes chargées.</summary>
     Task<List<DataCoreTypedRecord>> GetAllResourceTypes();
+
+    /// <summary>
+    /// Retourne tous les enregistrements dont les données sont du type <typeparamref name="T"/> (MineableElement, HarvestableProviderPreset…),
+    /// chargés au moins à la profondeur <paramref name="depth"/>.
+    /// </summary>
+    Task<List<DataCoreTypedRecord>> GetAllRecordsOfTypeAsync<T>(int depth) where T : class;
     Task<List<DataCoreTypedRecord>> EnsureRecordsDepthAsync(IEnumerable<DataCoreTypedRecord> records, int depth);
 
     /// <summary>

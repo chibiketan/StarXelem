@@ -103,6 +103,20 @@ async Task RunAsync()
         p4kService.SelectedP4KFile = locations[0];
     }
 
+    // Lecture directe des entrées du P4K, sans construire le système de fichiers
+    if (args.Any(a => a.StartsWith("--probe-socpaklist=", StringComparison.Ordinal)))
+    {
+        SocpakProbe.ListSocpaks(p4kPath, args);
+        return;
+    }
+
+    // Lecture directe du P4K et du DataCore brut : fonctionne aussi sur une version dont StarBreaker ne connaît pas encore les types
+    if (args.Any(a => a.StartsWith("--probe-harvest=", StringComparison.Ordinal)))
+    {
+        HarvestableLocationProbe.Run(p4kPath, args);
+        return;
+    }
+
     // Le P4K n'est pas ouvert : la sonde n'en utilise que le chemin, pour localiser loginData.json.
     if (args.Contains("--probe-grpc"))
     {
@@ -119,6 +133,18 @@ async Task RunAsync()
     if (resolveGuids is not null)
     {
         await GuidProbe.RunAsync(p4kService, resolveGuids["--resolve-guids=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries), depth: 2);
+        return;
+    }
+
+    if (args.Contains("--probe-socxml"))
+    {
+        SocpakProbe.DumpXml(p4kService, args);
+        return;
+    }
+
+    if (args.Any(a => a.StartsWith("--probe-socpak", StringComparison.Ordinal)))
+    {
+        SocpakProbe.Run(p4kService, args);
         return;
     }
 
