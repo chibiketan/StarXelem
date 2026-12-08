@@ -466,14 +466,15 @@ public sealed class ShipLoadoutService : IShipLoadoutService
     private static FlatLoadout Flatten(IEnumerable<LoadoutNode> roots)
     {
         var flat = new FlatLoadout();
-        Visit(roots, string.Empty, null, []);
+        Visit(roots, string.Empty, string.Empty, null, []);
         return flat;
 
-        void Visit(IEnumerable<LoadoutNode> nodes, string parentKey, LoadoutNode? hardpoint, IReadOnlyList<LoadoutNode> mounts)
+        void Visit(IEnumerable<LoadoutNode> nodes, string parentKey, string parentPath, LoadoutNode? hardpoint, IReadOnlyList<LoadoutNode> mounts)
         {
             foreach (var node in nodes)
             {
                 var key = $"{parentKey}/{node.PortCrc:x8}";
+                var path = parentPath.Length == 0 ? node.PortName : $"{parentPath}/{node.PortName}";
                 var top = hardpoint ?? node;
                 var type = node.Description?.Type;
 
@@ -491,7 +492,7 @@ public sealed class ShipLoadoutService : IShipLoadoutService
                     // Modules d'une tête de minage : affichés avec elle, et changer de module est un écart.
                     var modules = Descendants(node).Where(child => child.Description?.Type is { } t && ModuleTypes.Contains(t)).ToList();
                     var signature = string.Join(",", modules.Select(module => module.ClassCrc).Order().Prepend(node.ClassCrc));
-                    flat.Weapons[key] = new FlatEntry(node, top, mounts, [], signature, modules);
+                    flat.Weapons[key] = new FlatEntry(node, top, mounts, [], signature, modules, path);
                 }
                 else if (type is { } launcherType && LauncherTypes.Contains(launcherType))
                 {
@@ -506,7 +507,7 @@ public sealed class ShipLoadoutService : IShipLoadoutService
                 else
                 {
                     var childMounts = type is { } mountType && MountTypes.Contains(mountType) ? [.. mounts, node] : mounts;
-                    Visit(node.Children, key, top, childMounts);
+                    Visit(node.Children, key, path, top, childMounts);
                 }
             }
         }
@@ -564,6 +565,11 @@ public sealed class ShipLoadoutService : IShipLoadoutService
                 ? new OwnedShipPaintModel(paint.DisplayName, shown.Paint.PortName, origin?.Paint?.Description?.DisplayName)
                 : null,
             ComponentSections = sections,
+            MiningHeads = shown.Weapons.Values
+                .Where(entry => entry.Node.Description?.Type == EItemType.WeaponMining && entry.PortPath != null)
+                .Select(entry => new OwnedMiningHead(entry.PortPath!, entry.Node.ClassCrc, entry.Node.Description!.DisplayName,
+                    (entry.Modules ?? []).Select(module => module.ClassCrc).ToList(), entry.Node.Crafted))
+                .ToList(),
             Weapons = weapons
                 .OrderBy(row => row.IsMissile)
                 .ThenBy(row => row.HardpointName, StringComparer.CurrentCultureIgnoreCase)
@@ -671,7 +677,7 @@ public sealed class ShipLoadoutService : IShipLoadoutService
     /// de ses missiles) : deux entrées de même chemin et de signatures différentes forment un écart.
     /// </summary>
     private sealed record FlatEntry(LoadoutNode Node, LoadoutNode Hardpoint, IReadOnlyList<LoadoutNode> Mounts, IReadOnlyList<LoadoutNode> Missiles,
-        string Signature, IReadOnlyList<LoadoutNode>? Modules = null);
+        string Signature, IReadOnlyList<LoadoutNode>? Modules = null, string? PortPath = null);
 
     /// <summary>Composants et armes indexés par chemin de port.</summary>
     private sealed class FlatLoadout

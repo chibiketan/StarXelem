@@ -31,6 +31,7 @@ public partial class ShipTabViewModel : PageViewModelBase
     private readonly IAllianceOrbitalService _allianceOrbitalService;
     private readonly IShipLoadoutService _shipLoadoutService;
     private readonly IGrpcDataCache _dataCache;
+    private readonly IOwnedShipService _ownedShipService;
     private readonly ILogger<ShipTabViewModel> _logger;
     public override string Name => "Mon hangar";
     protected override string NavIconData => "M3 11l9-8 9 8v10H3zM9 21v-7h6v7";
@@ -54,7 +55,7 @@ public partial class ShipTabViewModel : PageViewModelBase
     public bool IsLoadoutOpen => LoadoutDetail != null;
 
     public ShipTabViewModel(IGrpcClientService clientService, IP4kService p4kService, ILocalDatabaseService localDatabaseService, ILocationService locationService, IAllianceOrbitalService allianceOrbitalService,
-        IShipLoadoutService shipLoadoutService, IGrpcDataCache dataCache, ILogger<ShipTabViewModel> logger)
+        IShipLoadoutService shipLoadoutService, IGrpcDataCache dataCache, IOwnedShipService ownedShipService, ILogger<ShipTabViewModel> logger)
     {
         _logger = logger;
         _shipLoadoutService = shipLoadoutService;
@@ -64,6 +65,7 @@ public partial class ShipTabViewModel : PageViewModelBase
         _locationService = locationService;
         _allianceOrbitalService = allianceOrbitalService;
         _dataCache = dataCache;
+        _ownedShipService = ownedShipService;
         InitializeDisplay();
         InitializeCache();
 
@@ -145,6 +147,7 @@ public partial class ShipTabViewModel : PageViewModelBase
         _displayedAccountKey = _clientService.CurrentPlayerGeid?.ToString(CultureInfo.InvariantCulture);
         Freshness.Update(fetchedAt, isFromCache: false);
         Spaceships = Task.FromResult(spaceships);
+        _ownedShipService.Publish(new OwnedFleet(spaceships.ToList(), fetchedAt, IsFromCache: false));
         IsLoading = false;
         await Dispatcher.UIThread.InvokeAsync(() => SendFleetToOrbitalAllianceCommand.NotifyCanExecuteChanged());
     }

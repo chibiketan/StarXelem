@@ -153,6 +153,16 @@ public record OwnedShipPaintModel(string Name, string PortName, string? OriginNa
     public string Tooltip => OriginName != null && OriginName != Name ? $"{PortName}\nD'origine : {OriginName}" : PortName;
 }
 
+/// <summary>
+/// Tête de minage montée sur un vaisseau possédé, pour l'écran Minage.
+/// </summary>
+/// <param name="PortPath">Ports depuis le vaisseau jusqu'à la tête, séparés par « / » (même forme que <c>MiningShipPorts</c> : support puis port de tête).</param>
+/// <param name="ClassCrc">CRC32C du GUID de la classe de la tête.</param>
+/// <param name="DisplayName">Nom de la tête.</param>
+/// <param name="ModuleClassCrcs">CRC32C des classes des modules montés sur la tête.</param>
+/// <param name="Crafted">Données de craft de la tête, ou null.</param>
+public record OwnedMiningHead(string PortPath, uint ClassCrc, string DisplayName, IReadOnlyList<uint> ModuleClassCrcs, CraftedItemInfo? Crafted);
+
 /// <summary>Loadout d'un vaisseau possédé, prêt à afficher.</summary>
 public class OwnedShipLoadoutModel
 {
@@ -165,6 +175,9 @@ public class OwnedShipLoadoutModel
     public ItemOwnership? ShipOwnership { get; set; }
     public required IReadOnlyList<OwnedShipComponentSection> ComponentSections { get; init; }
     public required IReadOnlyList<OwnedShipWeaponRow> Weapons { get; init; }
+
+    /// <summary>Têtes de minage montées, avec leurs modules (vide pour un vaisseau qui n'en porte pas).</summary>
+    public IReadOnlyList<OwnedMiningHead> MiningHeads { get; init; } = [];
 
     /// <summary>
     /// Date de récupération du loadout sauvegardé quand il a été relu du cache faute de réponse du jeu, ou <c>null</c> s'il vient du jeu.

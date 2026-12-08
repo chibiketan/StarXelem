@@ -16,12 +16,15 @@ public sealed class OwnedMaterialInventory
     /// <param name="loadedAt">Heure du relevé.</param>
     /// <param name="itemCount">Nombre total d'objets chargés, matériaux ou non.</param>
     /// <param name="areLocationsResolved">Vrai une fois tous les emplacements résolus.</param>
-    public OwnedMaterialInventory(IReadOnlyList<OwnedMaterialLot> lots, DateTime loadedAt, int itemCount, bool areLocationsResolved)
+    /// <param name="isFromCache">Vrai si les objets ont été relus du cache plutôt que chargés depuis le jeu.</param>
+    public OwnedMaterialInventory(IReadOnlyList<OwnedMaterialLot> lots, DateTime loadedAt, int itemCount, bool areLocationsResolved,
+        bool isFromCache = false)
     {
         Lots = lots;
         LoadedAt = loadedAt;
         ItemCount = itemCount;
         AreLocationsResolved = areLocationsResolved;
+        IsFromCache = isFromCache;
         _byResource = lots.Where(lot => lot.ResourceRef != null).ToLookup(lot => lot.ResourceRef!, StringComparer.OrdinalIgnoreCase);
         _byClass = lots.Where(lot => lot.ClassRecordId != null).ToLookup(lot => lot.ClassRecordId!, StringComparer.OrdinalIgnoreCase);
     }
@@ -37,6 +40,9 @@ public sealed class OwnedMaterialInventory
 
     /// <summary>Vrai une fois tous les emplacements résolus.</summary>
     public bool AreLocationsResolved { get; }
+
+    /// <summary>Vrai si les objets ont été relus du cache plutôt que chargés depuis le jeu.</summary>
+    public bool IsFromCache { get; }
 
     /// <summary>
     /// Lots contenant une ressource, d'après la ressource déclarée par leur classe. Les ressources raffinées sont rangées

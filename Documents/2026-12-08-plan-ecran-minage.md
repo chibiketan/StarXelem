@@ -68,6 +68,12 @@ Vérification : une commande CLI `--mining-check` refait les cas des captures : 
 
 Services partagés à créer, sur le modèle d'`IOwnedMaterialService` : vaisseaux possédés, publiés par Mon hangar (chargement et relecture du cache), et équipements de minage possédés, publiés par Objets.
 
+Décisions de l'étape 3 (2026-12-08) :
+- équipements possédés : on réutilise la publication de l'écran Objets (`IOwnedMaterialService`), qui contient tous les objets ; chaque lot porte une lecture du craft à la demande ;
+- loadouts : calculés pour tous les vaisseaux de minage possédés dès l'arrivée des vaisseaux, en arrière-plan (nécessaire au meilleur loadout).
+
+Réalisé : `IOwnedShipService` (publié par Mon hangar), `Services/Mining/MiningLoadoutProvider` et la commande CLI `--mining-player-check`, qui rejoue le cache du joueur. La liste Objets contient aussi les objets montés sur les vaisseaux : ceux du loadout réel d'un vaisseau chargé sont écartés des équipements libres.
+
 Décision (2026-12-08) : sans données du joueur (caches vides), l'écran ne propose que les données du p4k. Il détecte l'arrivée des données (chargement depuis un autre écran ou la session) et se met à jour. Il affiche aussi leur état, « à jour » ou « du cache », de la même façon que les autres écrans.
 
 ## Étape 4 : l'écran

@@ -64,6 +64,7 @@ public partial class ShipTabViewModel : ICachedDataPage
             _displayedAccountKey = cached.AccountKey;
             Freshness.Update(cached.FetchedAt, isFromCache: true);
             Spaceships = Task.FromResult<IList<SpaceshipModel>>(ships);
+            _ownedShipService.Publish(new OwnedFleet(ships.ToList(), cached.FetchedAt, IsFromCache: true));
             SendFleetToOrbitalAllianceCommand.NotifyCanExecuteChanged();
             _logger.LogInformation("{Count} vaisseaux relus du cache (récupérés le {FetchedAt})", ships.Count, cached.FetchedAt);
         }
@@ -144,6 +145,7 @@ public partial class ShipTabViewModel : ICachedDataPage
         LoadoutDetail = null;
         Freshness.Clear();
         Spaceships = null;
+        _ownedShipService.Clear();
         SendFleetToOrbitalAllianceCommand.NotifyCanExecuteChanged();
     }
 }
