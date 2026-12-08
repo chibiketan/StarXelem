@@ -67,6 +67,13 @@ async Task RunAsync()
     var mineralSignatureExtractor = new MineralSignatureExtractor(p4kService, loggerFactory.CreateLogger<MineralSignatureExtractor>());
     var dbService = new LocalDatabaseService(p4kService, dbLogger, new RegistrySettingsService(settingsLogger), factory, mineralSignatureExtractor, autoRebuild: false);
 
+    // Lit la base existante sans ouvrir le p4k : ne reconstruit rien
+    if (args.Contains("--mining-check"))
+    {
+        Environment.ExitCode = await MiningCheck.RunAsync(factory);
+        return;
+    }
+
     var probeFps = args.Contains("--probe-fps");
     var positionalArgs = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToArray();
 

@@ -100,6 +100,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IScItemRepository, ScItemRepository>();
         services.AddSingleton<IFpsWeaponRepository, FpsWeaponRepository>();
         services.AddSingleton<ILocaleEntryRepository, LocaleEntryRepository>();
+        services.AddSingleton<IMiningRepository, MiningRepository>();
         // Matériaux possédés : chargés par l'écran Objets, comparés aux coûts par l'écran Blueprints
         services.AddSingleton<IOwnedMaterialService, OwnedMaterialService>();
         services.AddSingleton<IMineralSignatureExtractor, MineralSignatureExtractor>();

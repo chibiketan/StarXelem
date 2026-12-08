@@ -215,6 +215,7 @@ public partial class LocalDatabaseService
                 IsActive = attachable.activationMethod == ActivationMethod.ActivateOnDemand,
                 Charges = attachable.charges,
             };
+            var statCountBefore = statModifiers.Count;
             foreach (var m in attachable.modifiers ?? [])
             {
                 switch (m)
@@ -243,6 +244,11 @@ public partial class LocalDatabaseService
                         modifier.Duration = MaxLifetime(modifier.Duration, filter.modifierLifetime);
                         break;
                 }
+            }
+            if (statModifiers.Count == statCountBefore)
+            {
+                // Sans aucun modificateur de minage (modèles, consommables, objets de test) : sans effet sur le calcul
+                continue;
             }
             if (!modifier.IsActive)
             {
