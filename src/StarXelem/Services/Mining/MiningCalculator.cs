@@ -177,6 +177,38 @@ public static class MiningCalculator
         return value * factor + add;
     }
 
+    /// <summary>
+    /// Pourcentages d'une composition de référence, palier par palier. La résistance croît avec la part d'un élément de résistance positive et
+    /// décroît avec celle d'un élément de résistance négative : les bornes des plages donnent donc exactement les compositions extrêmes.
+    /// Le total est ramené à 100 % au plus en réduisant les derniers paliers, sans descendre sous leur minimum.
+    /// </summary>
+    public static IReadOnlyList<float> ReferencePercentages(MiningRock rock, MiningReferenceComposition kind)
+    {
+        var values = rock.Parts.Select(part =>
+        {
+            var middle = (part.MinPercentage + part.MaxPercentage) / 2f;
+            var resistance = part.Element.Resistance;
+            return kind switch
+            {
+                MiningReferenceComposition.MostResistant when resistance > 0 => part.MaxPercentage,
+                MiningReferenceComposition.MostResistant when resistance < 0 => part.MinPercentage,
+                MiningReferenceComposition.LeastResistant when resistance > 0 => part.MinPercentage,
+                MiningReferenceComposition.LeastResistant when resistance < 0 => part.MaxPercentage,
+                _ => middle,
+            };
+        }).ToArray();
+
+        // La somme des maximums vaut 100 % dans les données ; on garde la borne par sécurité (arrondis du p4k compris).
+        var excess = values.Sum() - 100f;
+        for (var i = values.Length - 1; i >= 0 && excess > 0.001f; i--)
+        {
+            var reduction = Math.Min(excess, values[i] - rock.Parts[i].MinPercentage);
+            values[i] -= reduction;
+            excess -= reduction;
+        }
+        return values;
+    }
+
     private static bool IsStackingActive(MiningModifier module) =>
         module.TechnicalName.EndsWith("_" + StackingActiveModule, StringComparison.OrdinalIgnoreCase);
 

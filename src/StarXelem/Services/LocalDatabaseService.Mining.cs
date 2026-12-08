@@ -330,6 +330,7 @@ public partial class LocalDatabaseService
             {
                 System = p.System,
                 StarMapObjectId = NormalizeGuid(p.StarMapRecordId),
+                StarMapChain = string.Join('/', p.StarMapChain.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(NormalizeGuid).OfType<string>()),
                 ContainerPath = p.ContainerPath,
                 EntityName = p.EntityName,
                 PresetId = presetId,

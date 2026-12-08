@@ -327,6 +327,12 @@ public class MiningLocationEntity
     /// <summary>Lieu nommé le plus proche (<c>Locations.CigGuid</c>), ou null.</summary>
     public string? StarMapObjectId { get; set; }
 
+    /// <summary>
+    /// Lieux nommés (<c>Locations.CigGuid</c>) portés par la chaîne des conteneurs, de l'étoile au plus proche, séparés par « / ». Donne la planète,
+    /// la lune ou le point de Lagrange d'un lieu dont la carte stellaire ne connaît que l'étoile (bases de minage, astéroïdes privés).
+    /// </summary>
+    public string StarMapChain { get; set; } = string.Empty;
+
     /// <summary>Chaîne des conteneurs depuis la racine du système.</summary>
     public string ContainerPath { get; set; } = string.Empty;
 

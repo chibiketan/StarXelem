@@ -1,4 +1,6 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using StarBreaker.Common;
 using StarXelem.Services.Mining;
 
 namespace StarXelem.Data;
@@ -64,7 +66,86 @@ public class MiningRepository : IMiningRepository
                 p.DefaultModuleIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)))
             .ToList();
 
-        return new MiningCatalog(rocks, lasers, modifiers.Where(m => !m.IsGadget).ToList(), modifiers.Where(m => m.IsGadget).ToList(), ports);
+        // Presets de minage en vaisseau, et zones où ils sont placés
+        var presetRocks = await db.MiningPresetRocks.AsNoTracking()
+            .Where(p => p.GroupName == ShipMineablesGroup)
+            .Select(p => new MiningPresetRock(p.PresetId, p.RockId, p.ShareInGroup, p.GlobalShare))
+            .ToListAsync(cancellationToken);
+        var areas = await LoadAreasAsync(db, presetRocks.Select(p => p.PresetId).ToHashSet(), cancellationToken);
+
+        // Nom des vaisseaux visibles qui portent une tête (la liste « Tous les vaisseaux de minage »)
+        var shipGuids = ports.Select(p => NormalizeGuid(p.ShipGuid)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var shipNames = (await db.Ships.AsNoTracking().Where(s => s.IsVisible).Select(s => new { s.EntityClassGuid, s.LocalizedName })
+                .ToListAsync(cancellationToken))
+            .Where(s => shipGuids.Contains(NormalizeGuid(s.EntityClassGuid)))
+            .GroupBy(s => NormalizeGuid(s.EntityClassGuid), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().LocalizedName, StringComparer.OrdinalIgnoreCase);
+
+        return new MiningCatalog(rocks, lasers, modifiers.Where(m => !m.IsGadget).ToList(), modifiers.Where(m => m.IsGadget).ToList(), ports,
+            presetRocks, areas, shipNames);
+    }
+
+    /// <summary>Groupe des rochers à miner en vaisseau dans un preset.</summary>
+    private const string ShipMineablesGroup = "SpaceShip_Mineables";
+
+    /// <summary>
+    /// Regroupe les fournisseurs de chaque preset par zone. La carte stellaire donne souvent l'étoile comme parent d'un lieu de minage (bases de minage,
+    /// astéroïdes privés) : la zone est donc lue dans la chaîne des lieux portés par les conteneurs d'objets.
+    /// </summary>
+    private static async Task<List<MiningArea>> LoadAreasAsync(StarXelemDbContext db, HashSet<string> presetIds, CancellationToken cancellationToken)
+    {
+        var places = (await db.Locations.AsNoTracking().Select(l => new { l.CigGuid, l.NameLocalized, l.Type }).ToListAsync(cancellationToken))
+            .GroupBy(l => NormalizeGuid(l.CigGuid), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => (Name: g.First().NameLocalized, g.First().Type), StringComparer.OrdinalIgnoreCase);
+        var presetNames = await db.MiningPresets.AsNoTracking()
+            .Where(p => presetIds.Contains(p.RecordId))
+            .ToDictionaryAsync(p => p.RecordId, p => p.Name, cancellationToken);
+        var locations = await db.MiningLocations.AsNoTracking()
+            .Where(l => presetIds.Contains(l.PresetId))
+            .Select(l => new { l.PresetId, l.System, l.StarMapChain })
+            .ToListAsync(cancellationToken);
+
+        return locations
+            .Select(l =>
+            {
+                var chain = l.StarMapChain.Split('/', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(id => places.TryGetValue(id, out var place)
+                        ? (Id: (string?)id, Name: (string?)place.Name, Type: (string?)place.Type)
+                        : (Id: id, Name: null, Type: null))
+                    .Where(p => p.Name != null)
+                    .ToList();
+                var star = chain.FirstOrDefault(p => p.Type == "Star");
+                var area = chain.LastOrDefault(p => p.Type is "Planet" or "Moon");
+                if (area.Name == null)
+                {
+                    area = chain.FirstOrDefault(p => p.Type != "Star" && p.Type != "SolarSystem");
+                }
+                if (area.Name == null)
+                {
+                    area = star;
+                }
+                var systemName = star.Name ?? CultureInfo.InvariantCulture.TextInfo.ToTitleCase(l.System);
+                return (l.PresetId, l.System, SystemName: systemName, AreaId: area.Id, AreaName: area.Name ?? systemName, Kind: area.Type ?? string.Empty);
+            })
+            .GroupBy(l => (l.PresetId, l.System, l.AreaId))
+            .Select(g =>
+            {
+                var first = g.First();
+                return new MiningArea(first.PresetId, presetNames.GetValueOrDefault(first.PresetId) ?? first.PresetId, first.System, first.SystemName, first.AreaId, first.AreaName, first.Kind, g.Count());
+            })
+            .ToList();
+    }
+
+    private static string NormalizeGuid(string value)
+    {
+        try
+        {
+            return new CigGuid(value.Trim()).ToString();
+        }
+        catch (Exception)
+        {
+            return value.Trim();
+        }
     }
 
     private static MiningStatModifier? ToModifier(MiningStatModifierEntity entity) =>

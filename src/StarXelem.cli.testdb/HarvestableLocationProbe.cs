@@ -60,8 +60,9 @@ internal static class HarvestableLocationProbe
         var (providers, stats) = HarvestableProviderScanner.Scan(p4k, systems, maxDepth);
         foreach (var p in providers)
         {
+            var starMapChain = string.Join(" › ", p.StarMapChain.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(NameOf));
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"{p.ContainerPath} | lieu={NameOf(p.StarMapRecordId)} | {p.EntityName} | preset={NameOf(p.PresetId)} | pos={p.X:0},{p.Y:0},{p.Z:0}"));
+                $"{p.ContainerPath} | lieu={NameOf(p.StarMapRecordId)} | chaîne={starMapChain} | {p.EntityName} | preset={NameOf(p.PresetId)} | pos={p.X:0},{p.Y:0},{p.Z:0}"));
         }
         Console.WriteLine($"{providers.Count} fournisseurs ; {stats.SocpakOpened} socpak ouverts sur {stats.SocpakIndexed} "
                           + $"({stats.OpenedBytes / 1024 / 1024} Mo) en {sw.Elapsed.TotalSeconds:0.0} s");

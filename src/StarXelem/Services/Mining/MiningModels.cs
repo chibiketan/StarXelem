@@ -121,15 +121,48 @@ public sealed record MiningShipPort(
     }
 }
 
+/// <summary>Rocher d'un preset de minage en vaisseau et sa part.</summary>
+/// <param name="ShareInGroup">Part parmi les rochers à miner en vaisseau du preset, entre 0 et 1.</param>
+/// <param name="GlobalShare">Part parmi tout ce que le preset fait apparaître (tout le scannable), entre 0 et 1.</param>
+public sealed record MiningPresetRock(string PresetId, string RockId, float ShareInGroup, float GlobalShare);
+
+/// <summary>
+/// Zone où un preset est placé : la planète ou la lune la plus proche dans la chaîne des conteneurs, sinon le premier lieu sous l'étoile
+/// (point de Lagrange, station), sinon l'étoile.
+/// </summary>
+/// <param name="PresetName">Nom technique du preset (HPP_Nyx_KeegerBelt) : distingue deux presets placés dans la même zone.</param>
+/// <param name="AreaId">GUID du lieu de la carte stellaire, ou null s'il n'est pas connu.</param>
+/// <param name="SystemName">Nom de l'étoile du système (Stanton, Pyro…).</param>
+/// <param name="Kind">Type du lieu dans la carte stellaire (Planet, Moon, Star…).</param>
+/// <param name="LocationCount">Nombre de fournisseurs du preset dans cette zone.</param>
+public sealed record MiningArea(string PresetId, string PresetName, string System, string SystemName, string? AreaId, string Name, string Kind, int LocationCount);
+
 /// <summary>Données du minage lues dans la base.</summary>
+/// <param name="ShipNames">Nom des vaisseaux visibles qui portent un port de tête, par GUID de classe normalisé.</param>
 public sealed record MiningCatalog(
     IReadOnlyList<MiningRock> Rocks,
     IReadOnlyList<MiningLaser> Lasers,
     IReadOnlyList<MiningModifier> Modules,
     IReadOnlyList<MiningModifier> Gadgets,
-    IReadOnlyList<MiningShipPort> ShipPorts)
+    IReadOnlyList<MiningShipPort> ShipPorts,
+    IReadOnlyList<MiningPresetRock> PresetRocks,
+    IReadOnlyList<MiningArea> Areas,
+    IReadOnlyDictionary<string, string> ShipNames)
 {
-    public static MiningCatalog Empty { get; } = new([], [], [], [], []);
+    public static MiningCatalog Empty { get; } = new([], [], [], [], [], [], [], new Dictionary<string, string>());
+}
+
+/// <summary>Composition de référence d'un rocher, dans les plages du p4k.</summary>
+public enum MiningReferenceComposition
+{
+    /// <summary>Milieu de chaque plage.</summary>
+    Average,
+
+    /// <summary>Éléments de résistance positive au maximum, de résistance négative au minimum.</summary>
+    MostResistant,
+
+    /// <summary>Éléments de résistance positive au minimum, de résistance négative au maximum.</summary>
+    LeastResistant,
 }
 
 /// <summary>Tête active sur le rocher, avec ses modules.</summary>

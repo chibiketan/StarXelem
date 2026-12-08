@@ -201,6 +201,28 @@
     <Style Selector="comp|NotchedBorder.sx-badge.danger Ellipse">
         <Setter Property="Fill" Value="{DynamicResource Sx.DangerBrush}" />
     </Style>
+    <!-- Badge plein : rocher impossible à briser (écran Minage) -->
+    <Style Selector="comp|NotchedBorder.sx-badge.impossible">
+        <Setter Property="Background" Value="{DynamicResource Sx.DangerBrush}" />
+    </Style>
+    <Style Selector="comp|NotchedBorder.sx-badge.impossible TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Sx.OnAccentBrush}" />
+    </Style>
+    <Style Selector="comp|NotchedBorder.sx-badge.impossible Ellipse">
+        <Setter Property="Fill" Value="{DynamicResource Sx.OnAccentBrush}" />
+    </Style>
+    <!-- Échelle de difficulté à cinq paliers (écran Minage) : segments dessinés par comp:DifficultyScale, libellés en dessous -->
+    <Style Selector="comp|DifficultyScale">
+        <Setter Property="Margin" Value="0,14,0,0" />
+    </Style>
+    <Style Selector="TextBlock.sx-scale-label">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{DynamicResource Sx.MutedBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.sx-scale-label.impossible">
+        <Setter Property="Foreground" Value="{DynamicResource Sx.DangerBrush}" />
+    </Style>
     <!-- Marqueur d'objet crafté (écran Objets, loadout) : or de la charte, valeurs améliorées en infobulle -->
     <Style Selector="comp|NotchedBorder.sx-badge.craft">
         <Setter Property="Background" Value="{DynamicResource Sx.AccentSoftBrush}" />

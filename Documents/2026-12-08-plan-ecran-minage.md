@@ -86,6 +86,19 @@ Décision (2026-12-08) : sans données du joueur (caches vides), l'écran ne pro
 
 Charte : nouveau badge Impossible plein et échelle à cinq paliers dans `SxTheme.axaml`, à documenter dans `CLAUDE_design_convention.md` et `tokens.json`.
 
+Décisions de l'étape 4 (2026-12-08) :
+- rochers listés : les 49 placés par les presets de minage en vaisseau, plus les 3 variantes RCD (52) ; les 148 archétypes anciens (« Asteroid (C-Type) »…, sans rareté ni lieu) sont écartés ;
+- « Où le trouver » : une ligne par planète, lune ou point de Lagrange et par rocher, lus dans la chaîne des conteneurs (la carte stellaire ne donne que l'étoile comme parent d'une base de minage). `MiningLocations` garde la chaîne des lieux stellaires : `DatabaseVersion` passe à 12. Les presets placés dans la même zone (Nyx : Keeger Belt et Glaciem Ring) sont fusionnés sur une ligne, leurs parts affichées en plage min – max, sur deux lignes dans chaque colonne (borne haute, puis borne basse en plus petit) pour laisser sa largeur au nom du lieu ; les presets sont rappelés dans l'infobulle ;
+- onglet « Rochers brisables » : tous les rochers, Impossible compris, triés par difficulté ; le compteur de l'onglet ne compte que les brisables (à la masse saisie, composition moyenne) ;
+- contrôles absents de la charte (liste déroulante, interrupteur, onglets, champ de %, étiquette de qualité, liste de choix groupée) : codés avec les valeurs de la maquette, dans la vue, et inscrits dans la charte seulement après validation sur une capture. Le badge Impossible plein et l'échelle, déjà validés, vont dans `SxTheme.axaml` ;
+- onglet « Meilleur loadout » masqué jusqu'à l'étape 5 ;
+- bloc Rocher : rocher, composition, masse et gadget mémorisés d'un lancement à l'autre ; au premier lancement, premier rocher, composition moyenne, masse vide, sans gadget ;
+- règle des modules actifs appliquée tête par tête (calcul actuel) ;
+- MPUV absent des listes : aucun loadout d'origine de LIVE ne porte de tête ;
+- pièces de test écartées des listes « Autres » par leur nom technique : têtes dont le nom contient « TEST », « Test_ » ou « Template », la tête « MPUV_Arm » et le module « VehicleMod_ROCds » ; une pièce possédée ou montée reste toujours proposée.
+
+Compositions de référence, tirées des données (tous les paliers ont un exposant de 1 et une probabilité de 1, et la somme des maximums vaut 100 %) : moyenne = milieu de chaque plage ; plus résistante = paliers de résistance positive au maximum et négative au minimum ; moins résistante = l'inverse. La résistance croît avec la part d'un élément de résistance positive et décroît avec celle d'un élément de résistance négative, donc ces bornes sont exactes.
+
 Vérification : capture avec `--screen minage` (skill `starxelem-take-screenshot`).
 
 ## Étape 5 : meilleur loadout

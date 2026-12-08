@@ -45,6 +45,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<FleetSyncPopupContentViewModel>();
         services.AddTransient<ItemsSyncPopupContentViewModel>();
         services.AddTransient<ReputationTabViewModel>();
+        services.AddTransient<MiningTabViewModel>();
 
         if (isDesignMode)
         {

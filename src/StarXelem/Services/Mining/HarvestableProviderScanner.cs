@@ -12,6 +12,8 @@ namespace StarXelem.Services.Mining;
 /// </summary>
 /// <param name="System">Système (stanton, pyro, nyx…).</param>
 /// <param name="StarMapRecordId">GUID du <c>StarMapObject</c> le plus proche dans la hiérarchie des conteneurs (le lieu nommé), ou null.</param>
+/// <param name="StarMapChain">GUID des <c>StarMapObject</c> portés par la chaîne des conteneurs, de l'étoile au plus proche, séparés par « / ».
+/// La carte stellaire ne remonte pas toujours jusqu'à la planète (une base de minage a l'étoile pour parent) : cette chaîne, si.</param>
 /// <param name="ContainerPath">Chaîne des noms d'entité des conteneurs, de la racine du système au conteneur du fournisseur.</param>
 /// <param name="EntityName">Nom de l'entité du fournisseur.</param>
 /// <param name="PresetId">GUID du <c>HarvestableProviderPreset</c> (hpp_*).</param>
@@ -19,6 +21,7 @@ namespace StarXelem.Services.Mining;
 public sealed record HarvestableProviderLocation(
     string System,
     string? StarMapRecordId,
+    string StarMapChain,
     string ContainerPath,
     string EntityName,
     string PresetId,
@@ -159,7 +162,7 @@ public static class HarvestableProviderScanner
             return c;
         }
 
-        void Visit(string system, string socpak, Transform t, string chain, string? starMap, int depth)
+        void Visit(string system, string socpak, Transform t, string chain, string starMapChain, int depth)
         {
             var c = Load(socpak);
             if (c is null)
@@ -170,23 +173,26 @@ public static class HarvestableProviderScanner
             foreach (var p in c.Providers)
             {
                 var abs = t.Pos + p.LocalPos.Rotate(t.Rot);
-                result.Add(new HarvestableProviderLocation(system, starMap, chain, p.EntityName, p.Preset, abs.X, abs.Y, abs.Z));
+                var starMap = starMapChain.Length == 0 ? null : starMapChain[(starMapChain.LastIndexOf('/') + 1)..];
+                result.Add(new HarvestableProviderLocation(system, starMap, starMapChain, chain, p.EntityName, p.Preset, abs.X, abs.Y, abs.Z));
             }
 
             if (depth < maxDepth)
             {
-                VisitChildren(system, c.Children, t, chain, starMap, depth);
+                VisitChildren(system, c.Children, t, chain, starMapChain, depth);
             }
         }
 
-        void VisitChildren(string system, IEnumerable<XElement> children, Transform t, string chain, string? starMap, int depth)
+        void VisitChildren(string system, IEnumerable<XElement> children, Transform t, string chain, string starMapChain, int depth)
         {
             foreach (var child in children)
             {
                 var local = ParsePos(child.Attribute("pos")?.Value);
                 var rot = ParseRot(child.Attribute("rot")?.Value);
                 var ct = new Transform(t.Pos + local.Rotate(t.Rot), Quaternion.Normalize(t.Rot * rot));
-                var childStarMap = child.Attribute("starMapRecord")?.Value is { Length: > 0 } sm ? sm : starMap;
+                var childStarMap = child.Attribute("starMapRecord")?.Value is { Length: > 0 } sm && !starMapChain.EndsWith(sm, StringComparison.OrdinalIgnoreCase)
+                    ? starMapChain.Length == 0 ? sm : starMapChain + "/" + sm
+                    : starMapChain;
                 var childChain = chain + "/" + (child.Attribute("entityName")?.Value ?? "?");
                 var name = child.Attribute("name")?.Value;
                 if (child.Attribute("external")?.Value == "1" && !string.IsNullOrEmpty(name))
@@ -204,7 +210,7 @@ public static class HarvestableProviderScanner
         foreach (var system in systems ?? DefaultSystems)
         {
             var root = $"data/objectcontainers/pu/system/{system}/{system}system.socpak";
-            Visit(system, root, new Transform(default, Quaternion.Identity), system, null, 0);
+            Visit(system, root, new Transform(default, Quaternion.Identity), system, string.Empty, 0);
         }
 
         return (result, new ScanStats(entries.Count, opened, openedBytes));
