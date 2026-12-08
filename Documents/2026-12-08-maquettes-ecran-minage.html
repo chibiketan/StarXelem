@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>StarXelem — écran Minage, maquette A v3</title>
+<style>
+  :root {
+    --bg: #0B0D12; --surface: #12151C; --relief: #1A1E27; --line: #2A2F3A;
+    --text: #F2F4F8; --secondary: #A4ACBA; --muted: #8A93A5;
+    --accent: #E8B04A; --accent-soft: #E8B04A24; --accent-strong: #E8B04A55; --on-accent: #0B0D12;
+    --success: #4FD1A5; --warning: #F08A4B; --danger: #F2666A; --info: #6CB6FF; --neutral: #A4ACBA;
+    --sans: "IBM Plex Sans", Inter, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #06070A; color: var(--text); font: 13px/1.45 var(--sans); padding: 32px; }
+  .doc { max-width: 1464px; }
+  .doc h1 { font-size: 30px; font-weight: 600; margin: 0 0 4px; }
+  .doc .sub { color: var(--secondary); margin: 0 0 8px; max-width: 1120px; }
+  .doc h2 { font-size: 20px; font-weight: 600; margin: 44px 0 6px; }
+  .doc .note { color: var(--muted); font-size: 12px; margin: 0 0 14px; max-width: 1120px; }
+  .warn { color: var(--warning); }
+  .chg { color: #C9A2FF; }
+
+  .n { clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c))); }
+  .c7 { --c: 7px; } .c9 { --c: 9px; } .c11 { --c: 11px; } .c12 { --c: 12px; } .c14 { --c: 14px; } .c18 { --c: 18px; }
+
+  .app { display: flex; gap: 12px; padding: 12px; background: var(--bg); width: 1464px; }
+  .nav { --c: 18px; width: 64px; background: var(--surface); padding: 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
+  .logo { width: 34px; height: 34px; margin-bottom: 10px; display: grid; place-items: center; color: var(--accent); font: 600 15px var(--mono); border: 1.5px solid var(--accent); }
+  .navb { --c: 9px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--secondary); }
+  .navb.on { background: var(--accent-soft); color: var(--accent); }
+  .navb svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .main { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .row { display: flex; gap: 12px; align-items: stretch; }
+  .block { --c: 18px; background: var(--surface); padding: 20px 20px 22px; position: relative; }
+  .bt { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .title { font-size: 20px; font-weight: 600; }
+  .t16 { font-size: 16px; font-weight: 600; margin: 20px 0 10px; }
+  .cap { font-size: 12px; color: var(--secondary); }
+  .muted { color: var(--muted); }
+  .count { font: 11px var(--mono); color: var(--muted); }
+  .mono { font-family: var(--mono); }
+  .sep { height: 1px; background: var(--line); margin: 14px -20px; }
+  .acc { color: var(--accent); }
+
+  .lbl { font-size: 12px; color: var(--secondary); margin: 12px 0 5px; display: block; }
+  .fw { --c: 11px; background: var(--line); padding: 1px; }
+  .f { --c: 10px; background: var(--bg); height: 42px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 8px; white-space: nowrap; overflow: hidden; }
+  .fw.sm { --c: 9px; } .fw.sm .f { --c: 8px; height: 32px; padding: 0 10px; font-size: 12px; }
+  .fw.focus { background: var(--accent); }
+  .chev { color: var(--secondary); font-size: 11px; }
+  .unit { color: var(--muted); font-size: 12px; }
+
+  .btn { --c: 11px; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; background: var(--relief); color: var(--text); font-weight: 500; white-space: nowrap; }
+  .btn.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .btn.small { --c: 9px; height: 34px; padding: 0 12px; font-size: 12px; }
+  .btn.full { width: 100%; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { height: 34px; border-radius: 17px; border: 1px solid var(--line); padding: 0 13px; display: inline-flex; align-items: center; gap: 6px; color: var(--secondary); font-size: 12px; white-space: nowrap; }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent-strong); color: var(--accent); }
+  .chip .count { color: inherit; opacity: .8; }
+
+  .badge { --c: 7px; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--neutral); background: #A4ACBA24; }
+  .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .b-success { color: var(--success); background: #4FD1A524; } .b-warning { color: var(--warning); background: #F08A4B24; }
+  .b-danger { color: var(--danger); background: #F2666A24; } .b-info { color: var(--info); background: #6CB6FF24; }
+  .b-craft { color: var(--accent); background: var(--accent-soft); }
+  .b-impossible { color: var(--on-accent); background: var(--danger); }
+  .b-impossible::before { background: var(--on-accent); }
+
+  .card { --c: 14px; background: var(--relief); padding: 14px 16px; position: relative; }
+  .card.hl { background: var(--accent-soft); }
+  .val { font: 500 22px var(--mono); }
+  .val small { font-size: 13px; color: var(--secondary); margin-left: 4px; }
+  .vl { font-size: 13px; color: var(--secondary); margin-top: 2px; }
+  .vp { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  .grid { display: grid; gap: 10px; }
+
+  .eq { --c: 14px; background: var(--relief); padding: 12px 14px; margin-bottom: 8px; position: relative; }
+  .eq.off { background: transparent; border: 1px dashed var(--line); clip-path: none; padding: 9px 14px; }
+  .eq.off .eqn { color: var(--muted); font-weight: 400; }
+  .eqh { display: flex; align-items: center; gap: 10px; }
+  .eqn { font-size: 14px; font-weight: 500; }
+  .eqs { font-size: 12px; color: var(--muted); }
+  .pos { font: 11px var(--mono); color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+  .st { font-size: 11px; color: var(--muted); }
+  .st b { display: block; font: 500 13px var(--mono); color: var(--text); }
+  .st b.up { color: var(--success); } .st b.down { color: var(--danger); }
+  .slot { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .slot .fw { flex: 1; min-width: 0; }
+  .slotn { font: 11px var(--mono); color: var(--muted); width: 18px; }
+  .toggle { width: 30px; height: 16px; border-radius: 8px; background: var(--line); position: relative; flex: none; }
+  .toggle::after { content: ""; position: absolute; width: 12px; height: 12px; border-radius: 6px; background: var(--secondary); top: 2px; left: 2px; }
+  .toggle.on { background: var(--accent-strong); } .toggle.on::after { left: 16px; background: var(--accent); }
+
+  table { border-collapse: collapse; width: 100%; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--secondary); padding: 0 10px; height: 40px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 0 10px; height: 36px; border-bottom: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
+  td.r, th.r { text-align: right; }
+  tr.sel td { background: var(--accent-soft); }
+  tr.sel td:first-child { font-weight: 600; }
+  .pct { --c: 8px; display: inline-flex; background: var(--line); padding: 1px; }
+  .pct span { --c: 7px; background: var(--bg); width: 64px; height: 28px; display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; font-family: var(--mono); }
+  .qual { --c: 7px; display: inline-flex; padding: 2px 8px; font: 500 12px var(--mono); background: #A4ACBA24; color: var(--secondary); }
+  .qual.hi { background: var(--accent-soft); color: var(--accent); }
+
+  .scale { display: grid; grid-template-columns: 1fr 2fr 2fr 2fr 1.4fr; gap: 3px; margin-top: 14px; position: relative; }
+  .seg { height: 6px; border-radius: 2px; background: var(--line); }
+  .seg.s0 { background: var(--danger); } .seg.s1 { background: var(--success); } .seg.s2 { background: var(--info); } .seg.s3 { background: var(--warning); } .seg.s4 { background: var(--danger); }
+  .seg.dim { opacity: .35; }
+  .scl { display: grid; grid-template-columns: 1fr 2fr 2fr 2fr 1.4fr; gap: 3px; font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .marker { position: absolute; top: -6px; width: 2px; height: 18px; background: var(--text); }
+  .diff { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+  .loch { display: grid; grid-template-columns: 24px 1fr 58px 50px; gap: 10px; font-size: 11px; color: var(--muted); padding: 10px 0 4px; border-bottom: 1px solid var(--line); }
+  .loc { display: grid; grid-template-columns: 24px 1fr 58px 50px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .pin { --c: 7px; width: 24px; height: 24px; display: grid; place-items: center; background: #6CB6FF24; color: var(--info); flex: none; }
+  .pin.ship { background: var(--accent-soft); color: var(--accent); }
+  .pin svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .locn { font-size: 13px; }
+  .locs { font-size: 12px; color: var(--muted); }
+  .bar { height: 4px; border-radius: 2px; background: var(--line); margin-top: 5px; }
+  .bar i { display: block; height: 4px; border-radius: 2px; background: var(--accent); }
+  .pv { font: 500 13px var(--mono); text-align: right; }
+  .pv.g { color: var(--secondary); font-weight: 400; }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 -20px; padding: 0 20px; align-items: flex-end; }
+  .tab { padding: 4px 14px 12px; color: var(--secondary); font-weight: 500; position: relative; font-size: 15px; }
+  .tab .count { margin-left: 6px; }
+  .tab.on { color: var(--accent); }
+  .tab.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--accent); }
+  .res { --c: 14px; background: var(--relief); padding: 12px 16px; display: grid; grid-template-columns: 30px 1fr 80px 110px 110px 160px; gap: 14px; align-items: center; margin-bottom: 8px; }
+  .res.cur { background: var(--accent-soft); }
+  .resh { display: grid; grid-template-columns: 30px 1fr 80px 110px 110px 160px; gap: 14px; padding: 0 16px 6px; font-size: 12px; color: var(--secondary); }
+  .rank { font: 600 18px var(--mono); color: var(--secondary); }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .sect { font-size: 13px; font-weight: 600; color: var(--secondary); margin: 6px 0 8px; display: flex; align-items: baseline; gap: 8px; }
+
+  .pop { --c: 12px; background: var(--line); padding: 1px; width: 460px; flex: none; }
+  .popi { --c: 11px; background: var(--surface); padding: 8px; }
+  .popg { font-size: 11px; color: var(--muted); padding: 8px 8px 4px; }
+  .opt { --c: 9px; display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 7px 10px; align-items: center; }
+  .opt.sel { background: var(--accent-soft); }
+  .opt.sel .eqn { color: var(--accent); }
+  .opt .eqn { font-size: 13px; }
+  .optl { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .opts { font: 12px var(--mono); color: var(--secondary); text-align: right; }
+
+  .part { --c: 14px; background: var(--relief); padding: 16px 18px; width: 460px; flex: none; position: relative; }
+  .vr { --c: 9px; display: grid; grid-template-columns: 1fr auto 16px; gap: 10px; padding: 7px 10px; align-items: center; margin: 0 -10px 4px; }
+  .vr.link { background: var(--surface); }
+  .vr.link.hov { background: var(--accent-soft); }
+  .vr.link.hov .nm { color: var(--accent); }
+  .vr .nm { color: var(--secondary); }
+  .vr .v { font-family: var(--mono); }
+  .vr .go { color: var(--muted); }
+  .vr.hov .go { color: var(--accent); }
+  .tip { --c: 7px; background: var(--surface); border: 1px solid var(--line); padding: 4px 9px; font-size: 12px; display: inline-block; margin: 2px 0 0 120px; }
+
+  .ann { position: relative; }
+  .num { position: absolute; left: 1px; top: 1px; width: 18px; height: 18px; border-radius: 9px; background: #B377FF; color: #fff; font: 600 11px var(--sans); display: grid; place-items: center; z-index: 2; }
+  .legend { display: grid; grid-template-columns: 22px 1fr; gap: 8px 10px; max-width: 1180px; margin-top: 18px; font-size: 13px; color: var(--secondary); }
+  .legend .num { position: static; width: 20px; height: 20px; border-radius: 10px; }
+  .legend b { color: var(--text); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="doc">
+<h1>Écran Minage — maquette A, version 3</h1>
+<p class="sub">Version qui tient compte de tes deux séries de réponses. Les changements par rapport à la première version sont <span class="chg">en violet</span> dans les légendes.</p>
+<p class="note"><span class="warn">Valeurs illustratives.</span> Viennent du p4k : la composition du rocher Savrilium (astéroïde légendaire) — paliers, plages et échelles de qualité —
+et la résistance du Savrilium (0,95) et de l'or (0,50). Le reste est inventé : statistiques des têtes, modules et gadgets, instabilité des éléments, autres rochers et probabilités des lieux.
+Les calculs sont cohérents entre eux. Les pastilles violettes numérotées annotent la maquette ; elles ne font pas partie de l'écran.</p>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-pick" viewBox="0 0 24 24"><path d="M4 20l9-9M14 4c3 1 5 3 6 6l-3 1-4-4z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></symbol>
+  <symbol id="i-bp" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M9 9v11"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 100-6M22 21c0-3-2-5-5-5"/></symbol>
+  <symbol id="i-ship" viewBox="0 0 24 24"><path d="M12 2l3 7 6 3-6 2-3 8-3-8-6-2 6-3z"/></symbol>
+  <symbol id="i-gun" viewBox="0 0 24 24"><path d="M3 9h15l3-2v6h-8l-2 5H7l1-5H3z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L6 7.3 4 7 3 10l2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+</defs></svg>
+
+<!-- ====================================================================== -->
+<h2>Écran</h2>
+<p class="note">Minage est placé juste avant Paramètres dans le menu. Exemple : un MOLE possédé, têtes 1 et 2 actives, sur un rocher de Savrilium de 24 000 kg avec un gadget Sabir.</p>
+
+<div class="app">
+  <nav class="nav n c18">
+    <div class="logo">X</div>
+    <div class="navb n c9"><svg><use href="#i-box"/></svg></div>
+    <div class="navb n c9"><svg><use href="#i-home"/></svg></div>
+    <div class="navb n c9"><svg><use href="#i-bp"/></svg></div>
+    <div class="navb n c9"><svg><use href="#i-users"/></svg></div>
+    <div class="navb n c9"><svg><use href="#i-ship"/></svg></div>
+    <div class="navb n c9"><svg><use href="#i-gun"/></svg></div>
+    <div class="navb n c9"><svg><use href="#i-flag"/></svg></div>
+    <div class="navb n c9"><svg><use href="#i-dl"/></svg></div>
+    <div class="navb n c9"><svg><use href="#i-star"/></svg></div>
+    <div class="navb n c9 on"><svg><use href="#i-pick"/></svg></div>
+    <div style="flex:1"></div>
+    <div class="navb n c9"><svg><use href="#i-gear"/></svg></div>
+  </nav>
+
+  <div class="main">
+    <div class="row">
+      <!-- ===== Loadout ===== -->
+      <section class="block n c18" style="width:340px; flex:none;">
+        <span class="num">1</span>
+        <div class="bt"><span class="title">Loadout</span><span class="count">2 têtes actives sur 3</span></div>
+        <div class="chips" style="margin-top:12px;">
+          <span class="chip on">Mes vaisseaux <span class="count">3</span></span>
+          <span class="chip">Tous les vaisseaux de minage</span>
+        </div>
+        <span class="lbl">Vaisseau</span>
+        <div class="fw n c11"><div class="f n"><span>MOLE « Taupe »</span><span class="chev">▼</span></div></div>
+        <div style="display:flex; gap:6px; margin-top:8px; align-items:center;">
+          <span class="badge b-success n c7">Loadout réel</span><span class="cap muted">depuis le compte, il y a 4 min</span>
+        </div>
+
+        <div class="card n c14" style="margin-top:14px; padding:10px 14px;">
+          <span class="num">2</span>
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span class="cap" style="padding-left:14px;">Opérateurs nécessaires</span><span class="mono" style="font-size:16px;">2</span>
+          </div>
+          <div class="vp" style="margin-top:2px; padding-left:14px;">Un par tête active, pilote non compté</div>
+        </div>
+
+        <div class="t16" style="margin-top:18px;">Têtes</div>
+        <div class="eq n c14">
+          <span class="num">3</span>
+          <div class="eqh">
+            <span class="toggle on"></span>
+            <div style="flex:1; min-width:0;"><div class="eqn">Helix II</div><div class="eqs"><span class="pos">TÊTE 1 · AVANT</span> · taille 2</div></div>
+            <span class="badge b-craft n c7">Craft</span>
+          </div>
+          <div class="stats">
+            <div class="st">Puissance<b class="up">3 744</b></div>
+            <div class="st">Résistance<b class="up">×0,70</b></div>
+            <div class="st">Instabilité<b class="up">×0,80</b></div>
+          </div>
+          <div class="slot"><span class="slotn">M1</span><div class="fw sm n"><div class="f n"><span>Rieger-C3 · puissance ×1,25</span><span class="chev">▼</span></div></div></div>
+          <div class="slot"><span class="slotn">M2</span><div class="fw sm n"><div class="f n"><span>Focus III · fenêtre +40 %</span><span class="chev">▼</span></div></div></div>
+        </div>
+        <div class="eq n c14">
+          <div class="eqh">
+            <span class="toggle on"></span>
+            <div style="flex:1; min-width:0;"><div class="eqn">Arbor MH2</div><div class="eqs"><span class="pos">TÊTE 2 · BÂBORD</span> · taille 2</div></div>
+          </div>
+          <div class="stats">
+            <div class="st">Puissance<b>2 880</b></div>
+            <div class="st">Résistance<b class="down">×1,25</b></div>
+            <div class="st">Instabilité<b class="up">×0,65</b></div>
+          </div>
+          <div class="slot"><span class="slotn">M1</span><div class="fw sm n"><div class="f n"><span>Rieger-C3 · puissance ×1,25</span><span class="chev">▼</span></div></div></div>
+          <div class="slot"><span class="slotn">M2</span><div class="fw sm n"><div class="f n"><span class="muted">Aucun module</span><span class="chev">▼</span></div></div></div>
+        </div>
+        <div class="eq off">
+          <div class="eqh">
+            <span class="toggle"></span>
+            <div style="flex:1;"><div class="eqn">Helix II</div><div class="eqs"><span class="pos">TÊTE 3 · TRIBORD</span> · inactive, hors calcul</div></div>
+          </div>
+        </div>
+
+        <div class="slot ann" style="justify-content:space-between; margin-top:12px; padding-left:24px;">
+          <span class="num">4</span>
+          <span class="cap">Modules actifs déclenchés</span><span class="toggle"></span>
+        </div>
+        <div class="vp" style="padding-left:24px;">Un seul module actif de chaque type compte à la fois, sauf Surge.</div>
+      </section>
+
+      <!-- ===== Rocher et résultats ===== -->
+      <section class="block n c18" style="flex:1; min-width:0;">
+        <span class="num">5</span>
+        <div class="bt"><span class="title">Rocher</span><span class="count">minage en vaisseau</span></div>
+        <div class="grid" style="grid-template-columns: 1.5fr 0.9fr 1.1fr; margin-top:2px; align-items:end;">
+          <div><span class="lbl">Type de rocher</span>
+            <div class="fw n c11"><div class="f n"><span>Savrilium <span class="muted">· astéroïde légendaire</span></span><span class="chev">▼</span></div></div></div>
+          <div><span class="lbl">Masse</span>
+            <div class="fw focus n c11"><div class="f n"><span class="mono">24 000</span><span class="unit">kg</span></div></div></div>
+          <div><span class="lbl">Gadget posé sur le rocher</span>
+            <div class="fw n c11"><div class="f n"><span>Sabir <span class="muted">· possédé ×2</span></span><span class="chev">▼</span></div></div></div>
+        </div>
+
+        <div class="t16 ann" style="margin-top:20px; padding-left:24px;">
+          <span class="num">6</span>
+          <span>Composition <span class="count" style="margin-left:6px;">au moins 3 éléments</span></span>
+        </div>
+        <table>
+          <thead><tr><th>Élément</th><th>Qualité max</th><th>Plage du p4k</th><th class="r">Part (%)</th><th class="r">Résistance</th><th class="r">Instabilité</th><th class="r">Apport</th></tr></thead>
+          <tbody>
+            <tr><td>Savrilium</td><td><span class="qual hi n">1000</span></td><td class="mono muted">9,7 – 15,7 %</td><td class="r"><span class="pct n"><span class="n">12</span></span></td><td class="r mono">0,95</td><td class="r mono">0,40</td><td class="r mono">+26,6 %</td></tr>
+            <tr><td>Savrilium</td><td><span class="qual n">490</span></td><td class="mono muted">24,3 – 74,3 %</td><td class="r"><span class="pct n"><span class="n">45</span></span></td><td class="r mono">0,95</td><td class="r mono">0,40</td><td class="r mono">+58,8 %</td></tr>
+            <tr><td>Or</td><td><span class="qual n">789</span></td><td class="mono muted">5 – 10 %</td><td class="r"><span class="pct n"><span class="n">7</span></span></td><td class="r mono">0,50</td><td class="r mono">0,15</td><td class="r mono">+10,1 %</td></tr>
+            <tr><td>Matériau inerte</td><td class="muted">—</td><td class="mono muted">reste</td><td class="r mono muted">36</td><td class="r mono muted">—</td><td class="r mono muted">—</td><td class="r mono muted">—</td></tr>
+          </tbody>
+        </table>
+        <div style="display:flex; gap:6px; margin-top:10px;"><span class="btn small n c9">Valeurs moyennes</span><span class="btn small n c9">Plus résistante</span><span class="btn small n c9">Moins résistante</span></div>
+
+        <div class="t16" style="margin-top:22px;">Résultat</div>
+        <div class="grid" style="grid-template-columns: 1fr 1fr 1fr;">
+          <div class="card hl n c14" style="grid-column: 1 / span 3; display:flex; align-items:center; gap:18px;">
+            <span class="num">7</span>
+            <div style="padding-left:14px;"><div class="val acc">28 202<small>kg</small></div><div class="vl">Masse max brisable</div></div>
+            <div class="vp" style="flex:1; margin-top:0;">Pour ce rocher, cette composition, les têtes 1 et 2 et le gadget Sabir.<br>Sans gadget : <span class="mono">15 008 kg</span></div>
+            <span class="btn primary n c11">Calculer la masse max</span>
+          </div>
+          <div class="card n c14">
+            <div class="val">31,9<small>%</small></div>
+            <div class="vl">Résistance</div>
+            <div class="vp">Base 72,9 % · ×0,70 Helix II · ×1,25 Arbor MH2 · ×0,50 Sabir</div>
+          </div>
+          <div class="card n c14">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><div class="val">185,4</div><span class="badge n c7">Estimée</span></div>
+            <div class="vl">Instabilité</div>
+            <div class="vp">Base 310,0 · ×0,80 Helix II · ×0,65 Arbor MH2 · ×1,15 Sabir</div>
+          </div>
+          <div class="card n c14">
+            <div class="val">8 280</div>
+            <div class="vl">Puissance de fracture</div>
+            <div class="vp">Helix II 4 680 (3 600 ×1,04 craft ×1,25) + Arbor MH2 3 600 (2 880 ×1,25)</div>
+          </div>
+        </div>
+        <div class="card n c14" style="margin-top:10px;">
+          <span class="num">8</span>
+          <div class="diff">
+            <div>
+              <div style="display:flex; align-items:center; gap:10px;"><span class="badge b-info n c7">Moyen</span><span class="val">4,8<small>min</small></span></div>
+              <div class="vl">Temps pour remplir la jauge, lasers à 100 %</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="mono" style="font-size:16px;">+840 /s</div>
+              <div class="vp" style="margin-top:2px;">Charge nette : 5 640 − 0,2 × 24 000</div>
+            </div>
+          </div>
+          <div class="scale">
+            <div class="seg s0 dim"></div><div class="seg s1 dim"></div><div class="seg s2"></div><div class="seg s3 dim"></div><div class="seg s4 dim"></div>
+            <span class="marker" style="left:52%"></span>
+          </div>
+          <div class="scl"><span style="color:var(--danger)">Impossible</span><span>Facile &lt; 2 min</span><span>Moyen 2 – 6</span><span>Difficile 6 – 10</span><span>Très difficile ≥ 10</span></div>
+        </div>
+      </section>
+
+      <!-- ===== Où le trouver ===== -->
+      <section class="block n c18" style="width:340px; flex:none;">
+        <span class="num">9</span>
+        <div class="bt"><span class="title">Où le trouver</span></div>
+        <span class="lbl">Ressource</span>
+        <div class="fw n c11"><div class="f n"><span>Savrilium</span><span class="chev">▼</span></div></div>
+        <div class="chips" style="margin:12px 0 0;">
+          <span class="chip on">Tous</span><span class="chip">Stanton <span class="count">3</span></span><span class="chip">Pyro <span class="count">2</span></span><span class="chip">Nyx <span class="count">1</span></span>
+        </div>
+        <div class="slot" style="justify-content:space-between; margin-top:12px;">
+          <span class="cap">Rochers où elle est secondaire</span><span class="toggle"></span>
+        </div>
+        <div class="loch"><span></span><span>Lieu et rocher</span><span style="text-align:right;">Rochers</span><span style="text-align:right;">Global</span></div>
+        <div class="loc"><span class="pin n c7"><svg><use href="#i-pin"/></svg></span><div><div class="locn">Anneau de Glaciem</div><div class="locs">Nyx · astéroïde légendaire</div><div class="bar"><i style="width:100%"></i></div></div><span class="pv">12,0 %</span><span class="pv g">11,2 %</span></div>
+        <div class="loc"><span class="pin n c7"><svg><use href="#i-pin"/></svg></span><div><div class="locn">Amas d'Akiro</div><div class="locs">Pyro · astéroïde légendaire</div><div class="bar"><i style="width:71%"></i></div></div><span class="pv">8,5 %</span><span class="pv g">7,9 %</span></div>
+        <div class="loc"><span class="pin n c7"><svg><use href="#i-pin"/></svg></span><div><div class="locn">Aaron Halo</div><div class="locs">Stanton · astéroïde légendaire</div><div class="bar"><i style="width:52%"></i></div></div><span class="pv">6,2 %</span><span class="pv g">5,8 %</span></div>
+        <div class="loc"><span class="pin n c7"><svg><use href="#i-pin"/></svg></span><div><div class="locn">Pyro I</div><div class="locs">Pyro · surface légendaire</div><div class="bar"><i style="width:33%"></i></div></div><span class="pv">4,0 %</span><span class="pv g">0,30 %</span></div>
+        <div class="loc"><span class="pin n c7"><svg><use href="#i-pin"/></svg></span><div><div class="locn">Lyria</div><div class="locs">Stanton · surface légendaire</div><div class="bar"><i style="width:17%"></i></div></div><span class="pv">2,0 %</span><span class="pv g">0,15 %</span></div>
+        <div class="loc" style="border-bottom:0;"><span class="pin n c7"><svg><use href="#i-pin"/></svg></span><div><div class="locn">Wala</div><div class="locs">Stanton · surface légendaire</div><div class="bar"><i style="width:8%"></i></div></div><span class="pv">1,0 %</span><span class="pv g">0,08 %</span></div>
+        <div class="vp">Rochers : part parmi les rochers à miner en vaisseau du lieu.<br>Global : part parmi tout ce qui est scannable au lieu.</div>
+      </section>
+    </div>
+
+    <!-- ===== Bas : onglets ===== -->
+    <section class="block n c18">
+      <span class="num">10</span>
+      <div class="tabs">
+        <span class="tab on">Rochers brisables<span class="count">26</span></span><span class="tab">Meilleur loadout</span>
+        <span style="flex:1"></span>
+        <span class="cap muted" style="padding-bottom:12px;">Loadout affiché : MOLE, têtes 1 et 2 · gadget Sabir · masse de référence 24 000 kg</span>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:14px; align-items:center;">
+        <span class="cap" style="width:72px;">Rareté</span>
+        <div class="chips"><span class="chip on">Toutes</span><span class="chip">Légendaire <span class="count">6</span></span><span class="chip">Épique <span class="count">6</span></span><span class="chip">Rare <span class="count">10</span></span><span class="chip">Peu commun <span class="count">12</span></span><span class="chip">Commun <span class="count">18</span></span></div>
+        <span style="flex:1"></span>
+        <div class="chips"><span class="chip on">Astéroïde</span><span class="chip on">Surface</span></div>
+      </div>
+      <table style="margin-top:12px;">
+        <thead><tr><th>Rocher ▾</th><th class="r">Résistance de base</th><th class="r">Résistance avec le loadout</th><th class="r">Masse max brisable</th><th>À 24 000 kg, composition moyenne</th><th class="r">Temps</th></tr></thead>
+        <tbody>
+          <tr><td>Quantainium <span class="muted">· astéroïde légendaire</span></td><td class="r mono">70 – 92 %</td><td class="r mono">30,6 – 40,3 %</td><td class="r mono">24 716 – 28 732</td><td><span class="badge b-warning n c7">Difficile</span></td><td class="r mono">7,3 min</td></tr>
+          <tr class="sel"><td>Savrilium <span class="muted">· astéroïde légendaire</span></td><td class="r mono">58,3 – 87,7 %</td><td class="r mono">25,5 – 38,4 %</td><td class="r mono">25 519 – 30 839</td><td><span class="badge b-info n c7">Moyen</span></td><td class="r mono">4,8 min</td></tr>
+          <tr><td>Savrilium <span class="muted">· surface légendaire</span></td><td class="r mono">60 – 88 %</td><td class="r mono">26,3 – 38,5 %</td><td class="r mono">25 461 – 30 512</td><td><span class="badge b-info n c7">Moyen</span></td><td class="r mono">5,0 min</td></tr>
+          <tr><td>Savrilium <span class="muted">· astéroïde légendaire, variante RCD</span></td><td class="r mono">61,0 – 88,7 %</td><td class="r mono">26,7 – 38,8 %</td><td class="r mono">25 337 – 30 346</td><td><span class="badge b-info n c7">Moyen</span></td><td class="r mono">5,7 min</td></tr>
+          <tr><td>Stileron <span class="muted">· astéroïde légendaire</span></td><td class="r mono">88 – 99 %</td><td class="r mono">38,5 – 43,3 %</td><td class="r mono">23 474 – 25 461</td><td><span class="badge b-danger n c7">Très difficile</span></td><td class="r mono">43 min</td></tr>
+          <tr><td>Riccite <span class="muted">· astéroïde épique</span></td><td class="r mono">50 – 80 %</td><td class="r mono">21,9 – 35,0 %</td><td class="r mono">26 910 – 32 334</td><td><span class="badge b-info n c7">Moyen</span></td><td class="r mono">3,5 min</td></tr>
+          <tr><td>Lindinium <span class="muted">· astéroïde épique</span></td><td class="r mono">40 – 70 %</td><td class="r mono">17,5 – 30,6 %</td><td class="r mono">28 732 – 34 155</td><td><span class="badge b-info n c7">Moyen</span></td><td class="r mono">2,7 min</td></tr>
+          <tr><td>Fer <span class="muted">· astéroïde commun</span></td><td class="r mono">0 – 10 %</td><td class="r mono">0 – 4,4 %</td><td class="r mono">39 578 – 41 400</td><td><span class="badge b-success n c7">Facile</span></td><td class="r mono">1,2 min</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</div>
+
+<div class="legend">
+  <span class="num">1</span><div><b>Loadout.</b> « Mes vaisseaux » : un vaisseau possédé, avec son loadout réel, sauvegardé (ASOP) ou d'origine. « Tous les vaisseaux de minage » : un modèle du p4k, à partir de son loadout d'origine. <span class="chg">Sans vaisseau de minage possédé, l'écran s'ouvre directement sur « Tous les vaisseaux de minage ».</span> Les listes de têtes et de modules sont détaillées plus bas.</div>
+  <span class="num">2</span><div><span class="chg">Nouveau.</span> <b>Opérateurs nécessaires</b> : un par tête active. <span class="chg">Le pilote n'est pas compté</span>, il peut quitter le cockpit pour prendre une tourelle.</div>
+  <span class="num">3</span><div><span class="chg">Nouveau.</span> <b>Interrupteur par tête</b> (vaisseaux à plusieurs têtes). Une tête inactive est repliée et sort du calcul. Les valeurs du craft s'appliquent quand la tête est craftée.</div>
+  <span class="num">4</span><div><b>Modules actifs</b> : un interrupteur pour tout le loadout. <span class="chg">Règle du jeu appliquée</span> : un seul module actif par type compte à la fois, sauf Surge.</div>
+  <span class="num">5</span><div><b>Rocher</b> : <span class="chg">un rocher du jeu</span> (minéral, astéroïde ou surface, rareté), qui impose les éléments, les qualités et les plages. La masse est en kg.</div>
+  <span class="num">6</span><div><span class="chg">Composition séparée par qualité</span> : une ligne par palier du p4k, avec sa <span class="chg">qualité maximale</span> (1000 × l'échelle du p4k, cohérent avec ta capture), saisie bornée à sa plage, l'inerte prend le reste. Chaque palier compte à part dans la résistance : deux lignes de Savrilium à 12 % et 45 % ne donnent pas le même résultat qu'une ligne de 57 %. Pas de saisie manuelle de la résistance.</div>
+  <span class="num">7</span><div><span class="chg">Masse max déplacée dans les résultats</span>, à côté du rocher dont elle dépend. Le bouton Calculer la met à jour, et la précision rappelle pour quel rocher, quelle composition et quelles têtes elle vaut.</div>
+  <span class="num">8</span><div><span class="chg">Instabilité marquée « Estimée »</span> (badge neutre, infobulle « Formule pas encore vérifiée en jeu ») tant que le calcul ne retrouve pas la valeur du scan ; elle n'entre pas dans la difficulté. <b>Difficulté</b> : libellé du HUD <span class="chg">traduit</span> (Facile, Moyen, Difficile, Très difficile, Impossible ; Easy, Medium, Hard, Challenging dans le jeu), temps de remplissage, échelle des paliers. <span class="chg">Couleurs, badge Impossible plein et échelle validés.</span></div>
+  <span class="num">9</span><div><b>Lieux</b> de la ressource choisie (au départ, le minerai principal du rocher). <span class="chg">Deux pourcentages</span> : parmi les rochers du lieu, et parmi tout ce qui est scannable. <span class="chg">Interrupteur « secondaire »</span> désactivé par défaut. Un clic sur une ligne charge ce rocher.</div>
+  <span class="num">10</span><div><span class="chg">Bloc du bas à deux onglets.</span> « Rochers brisables » applique le loadout affiché <span class="chg">et le gadget choisi</span>. <span class="chg">Les variantes du p4k (ex. RCD) sont affichées.</span> « Meilleur loadout » est dessiné ci-dessous.</div>
+</div>
+
+<!-- ====================================================================== -->
+<h2>Onglet « Meilleur loadout »</h2>
+<p class="note">Même bloc du bas, second onglet. Le rocher, la composition et la masse viennent du bloc Rocher. Les résultats donnent d'abord tes vaisseaux, puis de nouveaux loadouts.</p>
+
+<div class="app" style="width:1388px;">
+  <div class="main">
+    <section class="block n c18">
+      <div class="tabs">
+        <span class="tab">Rochers brisables<span class="count">26</span></span><span class="tab on">Meilleur loadout</span>
+        <span style="flex:1"></span>
+        <span class="cap muted" style="padding-bottom:12px;">Savrilium · astéroïde légendaire · 24 000 kg · composition saisie (résistance de base 72,9 %)</span>
+      </div>
+      <div class="row" style="margin-top:18px; gap:24px;">
+        <div class="ann" style="width:290px; flex:none; padding-top:22px;">
+          <span class="num">11</span>
+          <span class="lbl" style="margin-top:0;">Vaisseaux</span>
+          <div class="chips"><span class="chip on">Prospector</span><span class="chip on">MOLE</span><span class="chip on">Golem</span><span class="chip">Arrastra</span></div>
+          <span class="lbl" style="margin-top:14px;">Opérateurs au plus</span>
+          <div class="chips"><span class="chip">1</span><span class="chip on">2</span><span class="chip">3</span></div>
+          <span class="lbl" style="margin-top:14px;">Classer par</span>
+          <div class="chips"><span class="chip on">Masse max</span><span class="chip">Temps le plus court</span><span class="chip">Instabilité la plus faible</span></div>
+          <span class="lbl" style="margin-top:14px;">Gadget</span>
+          <div class="chips"><span class="chip on">Celui du rocher (Sabir)</span><span class="chip">Le meilleur</span><span class="chip">Aucun</span></div>
+          <div style="margin-top:18px;"><span class="btn primary full n c11">Chercher</span></div>
+          <div class="vp">1 284 combinaisons testées</div>
+        </div>
+
+        <div style="flex:1; min-width:0; padding-top:22px;" class="ann">
+          <span class="num">12</span>
+          <div class="resh"><span></span><span>Loadout</span><span style="text-align:right;">Opérateurs</span><span style="text-align:right;">Masse max</span><span style="text-align:right;">À 24 000 kg</span><span></span></div>
+
+          <div class="sect">Mes vaisseaux <span class="count">avec mes équipements, montés ou non</span></div>
+          <div class="res n c14">
+            <span class="rank">1</span>
+            <div><div class="eqn">MOLE « Taupe » · Helix II <span class="badge b-craft n c7">Craft</span> + Helix II</div><div class="eqs">Têtes 1 et 2 · Rieger-C3 ×2, Focus III · gadget Sabir</div>
+              <div class="badges"><span class="badge b-info n c7">1 changement : Helix II de la tête 3 déplacée en tête 2</span></div></div>
+            <span class="mono" style="text-align:right;">2</span>
+            <span class="mono" style="text-align:right; font-size:15px;">37 706 kg</span>
+            <span style="text-align:right;"><span class="badge b-success n c7">Facile</span><div class="vp" style="margin-top:3px;">1,5 min</div></span>
+            <span class="btn small n c9">Charger dans l'écran</span>
+          </div>
+          <div class="res cur n c14">
+            <span class="rank acc">2</span>
+            <div><div class="eqn">MOLE « Taupe » · Helix II <span class="badge b-craft n c7">Craft</span> + Arbor MH2</div><div class="eqs">Têtes 1 et 2 · Rieger-C3 ×2, Focus III · gadget Sabir</div>
+              <div class="badges"><span class="badge b-success n c7">Loadout affiché</span></div></div>
+            <span class="mono" style="text-align:right;">2</span>
+            <span class="mono" style="text-align:right; font-size:15px;">28 202 kg</span>
+            <span style="text-align:right;"><span class="badge b-info n c7">Moyen</span><div class="vp" style="margin-top:3px;">4,8 min</div></span>
+            <span class="btn small n c9">Charger dans l'écran</span>
+          </div>
+          <div class="res n c14">
+            <span class="rank">3</span>
+            <div><div class="eqn">Prospector « Pépite » · Helix I <span class="badge b-craft n c7">Craft</span></div><div class="eqs">Rieger-C3, Focus III · gadget Sabir</div>
+              <div class="badges"><span class="badge n c7">Aucun meilleur choix avec tes équipements</span></div></div>
+            <span class="mono" style="text-align:right;">1</span>
+            <span class="mono" style="text-align:right; font-size:15px;">15 254 kg</span>
+            <span style="text-align:right;"><span class="badge b-impossible n c7">Impossible</span></span>
+            <span class="btn small n c9">Charger dans l'écran</span>
+          </div>
+
+          <div class="sect" style="margin-top:18px;">Nouveaux loadouts <span class="count">avec des pièces à acquérir</span></div>
+          <div class="res n c14">
+            <span class="rank">1</span>
+            <div><div class="eqn">MOLE « Taupe » · Helix II <span class="badge b-craft n c7">Craft</span> + Helix II</div><div class="eqs">Têtes 1 et 2 · Rieger-C3 ×4 · gadget Sabir</div>
+              <div class="badges"><span class="badge n c7">Manque 2 Rieger-C3</span></div></div>
+            <span class="mono" style="text-align:right;">2</span>
+            <span class="mono" style="text-align:right; font-size:15px;">47 135 kg</span>
+            <span style="text-align:right;"><span class="badge b-success n c7">Facile</span><div class="vp" style="margin-top:3px;">0,9 min</div></span>
+            <span class="btn small n c9">Charger dans l'écran</span>
+          </div>
+          <div class="res n c14">
+            <span class="rank">2</span>
+            <div><div class="eqn">MOLE · Helix II + Helix II</div><div class="eqs">Têtes 1 et 2 · Rieger-C3 ×4 · gadget Sabir</div>
+              <div class="badges"><span class="badge b-warning n c7">Vaisseau non possédé</span><span class="badge n c7">Manque 3 Rieger-C3</span></div></div>
+            <span class="mono" style="text-align:right;">2</span>
+            <span class="mono" style="text-align:right; font-size:15px;">46 209 kg</span>
+            <span style="text-align:right;"><span class="badge b-success n c7">Facile</span><div class="vp" style="margin-top:3px;">0,9 min</div></span>
+            <span class="btn small n c9">Charger dans l'écran</span>
+          </div>
+          <div class="cap muted" style="margin-top:6px;">5 premiers par section · « Afficher plus »</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="legend">
+  <span class="num">11</span><div><b>Critères</b> : vaisseaux à essayer, <span class="chg">nombre d'opérateurs au plus</span> (une tête active = un opérateur), classement, gadget.</div>
+  <span class="num">12</span><div><span class="chg">Deux sections.</span> « Mes vaisseaux » : tes vaisseaux de minage, avec seulement ce que tu possèdes, et ce qu'il faut changer. « Nouveaux loadouts » : les meilleures combinaisons du p4k, avec ce qu'il manque. « Charger dans l'écran » remplit le bloc Loadout.</div>
+</div>
+
+<!-- ====================================================================== -->
+<h2>Liste de choix d'une tête (ou d'un module)</h2>
+<p class="note">Ouverte depuis la tête 2 du MOLE. Elle ne propose que les têtes montables : la bonne taille, et pas de tête propre à un autre vaisseau (Golem, MPUV…).</p>
+
+<div style="display:flex; gap:40px; align-items:flex-start;">
+  <div class="ann" style="padding-top:22px;">
+    <span class="num">13</span>
+    <div class="pop n c12">
+      <div class="popi n c12">
+        <div class="fw sm n" style="margin-bottom:4px;"><div class="f n"><span class="muted">Rechercher…</span><span class="count">taille 2 · montables sur MOLE</span></div></div>
+        <div class="popg">Montée sur cette tête</div>
+        <div class="opt sel n c9"><div><div class="eqn">Arbor MH2</div><div class="optl">MOLE « Taupe », tête 2</div></div><div class="opts">2 880 · ×1,25</div></div>
+        <div class="popg">Possédées</div>
+        <div class="opt n c9"><div><div class="eqn">Helix II <span class="badge b-craft n c7">Craft</span></div><div class="optl"><span class="pin n c7" style="width:18px;height:18px;"><svg style="width:11px;height:11px;"><use href="#i-home"/></svg></span>Hangar de Lorville</div></div><div class="opts">3 744 · ×0,70</div></div>
+        <div class="opt n c9"><div><div class="eqn">Helix II</div><div class="optl"><span class="pin ship n c7" style="width:18px;height:18px;"><svg style="width:11px;height:11px;"><use href="#i-ship"/></svg></span>MOLE « Taupe », tête 3</div></div><div class="opts">3 600 · ×0,70</div></div>
+        <div class="opt n c9"><div><div class="eqn">Klein-S2</div><div class="optl"><span class="pin n c7" style="width:18px;height:18px;"><svg style="width:11px;height:11px;"><use href="#i-pin"/></svg></span>Entrepôt d'Area18</div></div><div class="opts">3 360 · ×0,55</div></div>
+        <div class="popg">Autres têtes du jeu</div>
+        <div class="opt n c9"><div><div class="eqn">Hofstede-S2</div></div><div class="opts">3 120 · ×0,70</div></div>
+        <div class="opt n c9"><div><div class="eqn">Impact II</div></div><div class="opts">3 900 · ×1,10</div></div>
+        <div class="opt n c9"><div><div class="eqn">Lancet MH2</div></div><div class="opts">2 640 · ×1,00</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="legend" style="margin-top:22px; max-width:520px;">
+    <span class="num">13</span><div><span class="chg">Tous les équipements montables du p4k</span>, et ceux que tu possèdes, montés ou non, avec leur emplacement. Trois groupes : monté ici, possédés, autres. Chaque ligne rappelle la puissance et le modificateur de résistance. Les modules ont la même liste, filtrée sur les modules.</div>
+  </div>
+</div>
+
+<!-- ====================================================================== -->
+<h2>Accès depuis l'écran Blueprints</h2>
+<p class="note">Dans le détail d'un blueprint, chaque ressource minable en vaisseau devient une ligne cliquable, comme les blueprints possibles d'une mission. Le clic ouvre Minage avec cette ressource dans « Où le trouver » et, dans le bloc Rocher, <span class="chg">le premier rocher dont c'est la ressource principale avec une qualité max de 1000</span>.</p>
+
+<div style="display:flex; gap:40px; align-items:flex-start;">
+  <div class="ann" style="padding-top:22px;">
+    <span class="num">14</span>
+    <div class="part n c14">
+      <div style="font-size:16px; font-weight:600; margin-bottom:8px;">Coque</div>
+      <div class="vr link hov n c9"><span class="nm">Savrilium</span><span class="v">0,40 SCU</span><svg class="go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></div>
+      <div class="vr link n c9"><span class="nm">Or</span><span class="v">0,20 SCU</span><svg class="go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></div>
+      <div class="vr n c9"><span class="nm">Hadanite</span><span class="v">2 unités</span><span></span></div>
+      <div class="vr n c9"><span class="nm">Polymère</span><span class="v">0,10 SCU</span><span></span></div>
+      <div class="tip n c7">Voir où miner le Savrilium</div>
+    </div>
+  </div>
+  <div class="legend" style="margin-top:22px; max-width:520px;">
+    <span class="num">14</span><div><span class="chg">Nouveau.</span> Les ressources minables en vaisseau deviennent des lignes cliquables, avec un chevron, un survol en or et une infobulle. Les autres restent du texte simple : la Hadanite, minée à pied, et le Polymère, qui ne se mine pas. Même chose dans la carte « Matériaux possédés ».</div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
