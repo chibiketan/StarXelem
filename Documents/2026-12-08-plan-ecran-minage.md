@@ -105,6 +105,30 @@ Vérification : capture avec `--screen minage` (skill `starxelem-take-screenshot
 
 Onglet « Meilleur loadout » : recherche hors du thread d'interface et annulable, en deux sections (mes vaisseaux avec mes équipements, puis nouveaux loadouts du p4k). Filtres : vaisseaux, opérateurs au plus, critère, gadget.
 
+Décisions de l'étape 5 (2026-12-08) :
+- critères : « Masse max », « Extraction la plus rapide » (puissance d'extraction des têtes actives, modules compris) et « Instabilité la plus faible ». « Temps le plus court » de la maquette est remplacé : il donnait toujours le même ordre que la masse max, les deux ne dépendant que de P(1 − R) ;
+- extraction et instabilité : seuls les loadouts qui brisent le rocher à la masse saisie sont classés ; sans masse saisie, tous ;
+- colonnes : Opérateurs, Masse max, « À m kg », plus une colonne pour la valeur du critère Instabilité ou Extraction quand il est choisi ;
+- « Mes vaisseaux » : une ligne par vaisseau possédé, son meilleur loadout avec ses changements, ou « Aucun meilleur choix avec tes équipements ». Pièces utilisables : celles montées sur ce vaisseau et celles qui ne sont montées nulle part (inventaire, entrepôts), quel que soit leur lieu ; le changement indique où prendre la pièce. Un vaisseau dont le loadout est en lecture ou illisible a une ligne sans recherche ;
+- « Nouveaux loadouts » : combinaisons du p4k avec au moins une pièce à acquérir ou un vaisseau non possédé ; 5 premiers, puis « Afficher plus » montre les 25 premiers d'un coup ;
+- variantes aux ports identiques regroupées par modèle (Prospector, MOLE, Golem, Hyun) : une ligne par loadout au nom du modèle, ou de ta variante si tu en possèdes une ; variantes en infobulle ;
+- modules actifs : la recherche suit l'interrupteur du bloc Loadout ;
+- gadget « Le meilleur » : parmi les gadgets possédés dans « Mes vaisseaux », parmi tous dans « Nouveaux loadouts » (« Manque … » s'il n'est pas possédé) ; « Celui du rocher » s'applique tel quel partout ;
+- égalités : un module sans effet sur le critère n'est pas proposé ; à valeur égale, moins de pièces à changer ou à acquérir, puis moins d'opérateurs, puis l'autre critère (instabilité pour la masse max, masse max pour les deux autres) ;
+- ligne « Loadout affiché » : à part, en tête des résultats ; en mode « Mes vaisseaux », classée dans sa section comme la maquette ;
+- défauts : les modèles possédés (tous s'il n'y en a aucun), 3 opérateurs au plus, masse max, gadget du rocher ; choix mémorisés d'un lancement à l'autre ;
+- après une recherche, un changement du rocher, de la composition, de la masse ou de l'interrupteur des modules actifs garde les résultats, signalés périmés ; l'en-tête rappelle pour quel rocher et quelle masse ils valent.
+
+Décisions du 2026-12-09, après un essai sur les données LIVE (`--mining-search-check` du CLI : moins d'une seconde par recherche) :
+- un loadout qui ne brise ce rocher à aucune masse (masse max nulle) est écarté, même sans masse saisie ; un vaisseau sans autre solution affiche « Aucun loadout ne brise ce rocher » ;
+- sans masse saisie, la colonne Instabilité montre le facteur par rapport au rocher seul (« ×0,42 ») : c'est ce qui sert au classement, vrai à toute masse ;
+- les changements identiques sont regroupés : « 2 Surge Module (Lorville) en tête 1 ».
+
+Décisions du 2026-12-09, après le test de l'utilisateur :
+- validés : « Charger dans l'écran » met aussi le gadget du résultat dans le bloc Rocher ; un changement du gadget du rocher périme les résultats quand la recherche le suit ; masse max nulle écartée pour les trois critères ; bouton sur le fond de la surface ; noms raccourcis dans les titres (« Helix II ») ;
+- les résultats sont aussi signalés périmés quand les données du joueur changent après la recherche (vaisseaux, têtes et modules montés, pièces hors vaisseau et leur nombre) ou après une reconstruction de la base ; l'emplacement des pièces et le nom des vaisseaux, seulement affichés, n'en font pas partie ;
+- « Où le trouver » : plusieurs lignes du même nom (Savrilium : une dizaine de « QV Breaker Station » de Nyx). Un regroupement par zone plutôt que par lieu est envisagé, à trancher après un retour d'utilisateurs : rien ne change pour l'instant.
+
 ## Étape 6 : accès depuis Blueprints
 
 Message `OpenMiningMessage(resourceSelfId)`. Lignes cliquables pour les ressources minables en vaisseau. À l'arrivée : premier rocher dont c'est le minerai principal avec une qualité max de 1000.

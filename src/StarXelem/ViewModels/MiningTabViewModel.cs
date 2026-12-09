@@ -11,7 +11,7 @@ namespace StarXelem.ViewModels;
 
 /// <summary>
 /// Écran Minage (maquette A v3, Documents/2026-12-08-maquettes-ecran-minage.html) : un loadout, un rocher et ses résultats, les lieux de la ressource
-/// et le tableau des rochers brisables. Les données du p4k viennent de la base ; celles du joueur de <see cref="IMiningLoadoutProvider"/>, dont
+/// et le bloc du bas : rochers brisables et meilleur loadout. Les données du p4k viennent de la base ; celles du joueur de <see cref="IMiningLoadoutProvider"/>, dont
 /// chaque publication met l'écran à jour.
 /// </summary>
 public partial class MiningTabViewModel : PageViewModelBase
@@ -80,6 +80,8 @@ public partial class MiningTabViewModel : PageViewModelBase
             BuildResourceOptions();
             BuildGadgetOptions();
             await RestoreRockStateAsync();
+            await RestoreBestSettingsAsync();
+            BuildBestChips();
         }
         catch (Exception ex)
         {
@@ -117,6 +119,8 @@ public partial class MiningTabViewModel : PageViewModelBase
             }
             RefreshGadgetCounts();
             RefreshShipOptions();
+            BuildBestChips();
+            OnBestInputsChanged();
         }
         catch (Exception ex)
         {
@@ -142,6 +146,7 @@ public partial class MiningTabViewModel : PageViewModelBase
         OnPropertyChanged(nameof(OperatorsNeeded));
         RecalculateRock();
         ScheduleBreakable(breakableNow ? TimeSpan.Zero : SelectionDelay);
+        OnBestInputsChanged();
     }
 
     /// <summary>Têtes actives avec leurs modules.</summary>

@@ -75,14 +75,17 @@ public class MiningRepository : IMiningRepository
 
         // Nom des vaisseaux visibles qui portent une tête (la liste « Tous les vaisseaux de minage »)
         var shipGuids = ports.Select(p => NormalizeGuid(p.ShipGuid)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var shipNames = (await db.Ships.AsNoTracking().Where(s => s.IsVisible).Select(s => new { s.EntityClassGuid, s.LocalizedName })
+        var visibleShips = (await db.Ships.AsNoTracking().Where(s => s.IsVisible).Select(s => new { s.EntityClassGuid, s.LocalizedName, s.TechnicalName })
                 .ToListAsync(cancellationToken))
             .Where(s => shipGuids.Contains(NormalizeGuid(s.EntityClassGuid)))
             .GroupBy(s => NormalizeGuid(s.EntityClassGuid), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First().LocalizedName, StringComparer.OrdinalIgnoreCase);
+            .ToList();
+        var shipNames = visibleShips.ToDictionary(g => g.Key, g => g.First().LocalizedName, StringComparer.OrdinalIgnoreCase);
+        // Nom technique : regroupe les variantes d'un même modèle (meilleur loadout)
+        var shipTechnicalNames = visibleShips.ToDictionary(g => g.Key, g => g.First().TechnicalName, StringComparer.OrdinalIgnoreCase);
 
         return new MiningCatalog(rocks, lasers, modifiers.Where(m => !m.IsGadget).ToList(), modifiers.Where(m => m.IsGadget).ToList(), ports,
-            presetRocks, areas, shipNames);
+            presetRocks, areas, shipNames, shipTechnicalNames);
     }
 
     /// <summary>Groupe des rochers à miner en vaisseau dans un preset.</summary>

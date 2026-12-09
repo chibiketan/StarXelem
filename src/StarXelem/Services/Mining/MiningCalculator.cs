@@ -209,7 +209,8 @@ public static class MiningCalculator
         return values;
     }
 
-    private static bool IsStackingActive(MiningModifier module) =>
+    /// <summary>Module actif dont les exemplaires s'additionnent sur une même tête (Surge).</summary>
+    public static bool IsStackingActive(MiningModifier module) =>
         module.TechnicalName.EndsWith("_" + StackingActiveModule, StringComparison.OrdinalIgnoreCase);
 
     private static float PercentageOf(MiningRockSample sample, int index) =>

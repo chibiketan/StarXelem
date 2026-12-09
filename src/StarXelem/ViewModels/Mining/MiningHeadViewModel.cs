@@ -10,20 +10,6 @@ public sealed record MiningChoiceContext(MiningCatalog Catalog, MiningPlayerData
 /// <summary>Tête choisie dans une liste, avec son facteur de craft (1 pour une tête du catalogue).</summary>
 public sealed record MiningLaserChoice(MiningLaser Laser, float CraftFactor);
 
-/// <summary>Pièces du p4k écartées des listes « Autres » (décision du 2026-12-08) : tests, gabarits, tête du bras du MPUV, module du ROC-DS.</summary>
-internal static class MiningCatalogFilter
-{
-    public static bool IsListed(MiningLaser laser) =>
-        !laser.TechnicalName.Contains("test", StringComparison.OrdinalIgnoreCase)
-        && !laser.TechnicalName.Contains("template", StringComparison.OrdinalIgnoreCase)
-        && !laser.TechnicalName.Contains("MPUV_Arm", StringComparison.OrdinalIgnoreCase);
-
-    public static bool IsListed(MiningModifier modifier) =>
-        !modifier.TechnicalName.Contains("VehicleMod_ROCds", StringComparison.OrdinalIgnoreCase)
-        && !modifier.TechnicalName.Contains("test", StringComparison.OrdinalIgnoreCase)
-        && !modifier.TechnicalName.Contains("template", StringComparison.OrdinalIgnoreCase);
-}
-
 /// <summary>
 /// Tête d'un vaisseau dans le bloc Loadout : interrupteur, tête choisie, emplacements de module et statistiques. Une tête inactive sort du calcul.
 /// </summary>
@@ -31,6 +17,7 @@ public sealed partial class MiningHeadViewModel : MiningChooserHost
 {
     private readonly Func<MiningChoiceContext> _context;
     private readonly Action _changed;
+    private bool _applying;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SubTitle))] private bool _isActive = true;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Name), nameof(SizeText), nameof(SubTitle), nameof(IsCrafted), nameof(CraftToolTip))]
@@ -97,7 +84,40 @@ public sealed partial class MiningHeadViewModel : MiningChooserHost
 
     public override string ChooserCaption => $"taille {Port?.Size ?? Laser?.Size ?? 0} · montables sur {_context().ShipName}";
 
-    partial void OnIsActiveChanged(bool value) => _changed();
+    partial void OnIsActiveChanged(bool value)
+    {
+        if (!_applying)
+        {
+            _changed();
+        }
+    }
+
+    /// <summary>
+    /// Charge une tête trouvée par la recherche du meilleur loadout : tête, craft et module de chaque emplacement, ou tête inactive (null), qui garde
+    /// sa tête. Ne prévient pas l'écran : l'appelant recalcule une fois toutes les têtes chargées.
+    /// </summary>
+    public void Apply(MiningSearchHead? head)
+    {
+        _applying = true;
+        try
+        {
+            if (head == null)
+            {
+                IsActive = false;
+                return;
+            }
+            IsActive = true;
+            CraftedPowerFactor = head.CraftFactor;
+            Laser = head.Laser;
+            OnPropertyChanged(nameof(IsCrafted));
+            OnPropertyChanged(nameof(CraftToolTip));
+            RebuildSlots(head.Modules);
+        }
+        finally
+        {
+            _applying = false;
+        }
+    }
 
     /// <summary>Tête active avec ses modules, ou null si la tête est inactive ou inconnue du catalogue.</summary>
     public MiningHeadSetup? ToSetup(bool activeModulesOn) =>
@@ -199,7 +219,7 @@ public sealed partial class MiningHeadViewModel : MiningChooserHost
     }
 
     /// <summary>Recrée les emplacements selon la tête choisie, en gardant les modules dans l'ordre tant qu'il y a de la place.</summary>
-    private void RebuildSlots(IReadOnlyList<MiningModifier> modules)
+    private void RebuildSlots(IReadOnlyList<MiningModifier?> modules)
     {
         Slots.Clear();
         var count = Laser?.ModuleSlots ?? 0;

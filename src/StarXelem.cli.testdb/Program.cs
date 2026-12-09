@@ -95,7 +95,7 @@ async Task RunAsync()
             return;
         }
         // Le cache des données du joueur est rangé par environnement : --mining-player-check reprend le nom du dossier du p4k (LIVE, PTU…).
-        var channel = args.Contains("--mining-player-check") && Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(p4kPath))) is { Length: > 0 } folder
+        var channel = (args.Contains("--mining-player-check") || args.Contains("--mining-search-check")) &&Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(p4kPath))) is { Length: > 0 } folder
             ? folder
             : "Custom";
         p4kService.SelectedP4KFile = new P4kFileModel { ChannelName = channel, Path = p4kPath };
@@ -160,9 +160,9 @@ async Task RunAsync()
     }
 
     // Lit le cache des données du joueur et la base existante : ne reconstruit rien
-    if (args.Contains("--mining-player-check"))
+    if (args.Contains("--mining-player-check") || args.Contains("--mining-search-check"))
     {
-        Environment.ExitCode = await MiningPlayerCheck.RunAsync(p4kService, dbService, factory, loggerFactory);
+        Environment.ExitCode = await MiningPlayerCheck.RunAsync(p4kService, dbService, factory, loggerFactory, args);
         return;
     }
 

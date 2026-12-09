@@ -53,6 +53,87 @@
                 </comp:NotchedBorder>
             </comp:NotchedBorder>
         </DataTemplate>
+
+        <!-- Puce d'un critère du meilleur loadout -->
+        <DataTemplate x:Key="BestChipTemplate" x:DataType="vm:FilterChipViewModel">
+            <Button Classes="sx-chip" Classes.on="{Binding IsSelected}" Command="{Binding ToggleCommand}" Content="{Binding Label}" />
+        </DataTemplate>
+
+        <!-- Ligne de résultat du meilleur loadout (maquette A v3, onglet « Meilleur loadout ») : mêmes colonnes que l'en-tête -->
+        <DataTemplate x:Key="BestRowTemplate" x:DataType="mining:MiningBestLoadoutRowViewModel">
+            <comp:NotchedBorder Classes="mx-res" Classes.cur="{Binding IsCurrent}" CutSize="14" Padding="16,12" Margin="0,0,0,8">
+                <Grid ColumnDefinitions="30,*,Auto,80,120,120,184">
+                    <TextBlock Classes="mx-rank" Classes.acc="{Binding IsCurrent}" VerticalAlignment="Center" Text="{Binding Rank}" />
+                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                        <WrapPanel>
+                            <TextBlock Classes="mx-eqn" Text="{Binding ShipName}" ToolTip.Tip="{Binding ShipToolTip}" />
+                            <TextBlock Classes="mx-eqn" Margin="6,0" Text="·" IsVisible="{Binding HasHeadNames}" />
+                            <ItemsControl ItemsSource="{Binding HeadNames}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="mining:MiningBestHeadName">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock Classes="mx-eqn" Margin="6,0,0,0" Text="+" IsVisible="{Binding !IsFirst}" />
+                                            <TextBlock Classes="mx-eqn" Text="{Binding Name}" />
+                                            <comp:NotchedBorder Classes="sx-badge craft" VerticalAlignment="Center" IsVisible="{Binding IsCrafted}">
+                                                <TextBlock Text="Craft" />
+                                            </comp:NotchedBorder>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </WrapPanel>
+                        <TextBlock Classes="mx-eqs" Margin="0,2,0,0" IsVisible="{Binding HasDetail}" Text="{Binding Detail}" />
+                        <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding Badges}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="mining:MiningBestBadge">
+                                    <comp:NotchedBorder Classes="sx-badge" Classes.info="{Binding IsInfo}" Classes.success="{Binding IsSuccess}"
+                                                        Classes.warning="{Binding IsWarning}" Margin="0,0,6,4">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Ellipse />
+                                            <TextBlock Text="{Binding Text}" />
+                                        </StackPanel>
+                                    </comp:NotchedBorder>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="mx-eqs" IsVisible="{Binding HasChangeLines}" Text="{Binding ChangesText}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="sx-mono r" Width="100" Margin="14,0,0,0" VerticalAlignment="Center"
+                               IsVisible="{Binding HasCriterion}" Text="{Binding CriterionText}" />
+                    <TextBlock Grid.Column="3" Classes="sx-mono r" Margin="14,0,0,0" VerticalAlignment="Center" Text="{Binding OperatorsText}" />
+                    <TextBlock Grid.Column="4" Classes="sx-mono r" FontSize="15" Margin="14,0,0,0" VerticalAlignment="Center" Text="{Binding MaxMassText}" />
+                    <StackPanel Grid.Column="5" Margin="14,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <comp:NotchedBorder Classes="sx-badge" HorizontalAlignment="Right"
+                                            Classes.success="{Binding IsEasy}"
+                                            Classes.info="{Binding IsMedium}"
+                                            Classes.warning="{Binding IsHard}"
+                                            Classes.danger="{Binding IsVeryHard}"
+                                            Classes.impossible="{Binding IsImpossible}"
+                                            IsVisible="{Binding HasDifficulty}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Ellipse />
+                                <TextBlock Text="{Binding DifficultyText}" />
+                            </StackPanel>
+                        </comp:NotchedBorder>
+                        <TextBlock Classes="mx-vp r" Margin="0,3,0,0" IsVisible="{Binding HasMinutes}" Text="{Binding MinutesText}" />
+                        <TextBlock Classes="sx-mono r" Foreground="{DynamicResource Sx.MutedBrush}" IsVisible="{Binding HasNoDifficulty}" Text="—"
+                                   ToolTip.Tip="Saisissez la masse du rocher" />
+                    </StackPanel>
+                    <Button Grid.Column="6" Classes="sx small mx-on-relief" Margin="14,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            IsVisible="{Binding CanLoad}" Command="{Binding LoadCommand}" Content="Charger dans l'écran" />
+                </Grid>
+            </comp:NotchedBorder>
+        </DataTemplate>
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -292,11 +373,77 @@
             <Setter Property="Background" Value="{DynamicResource Sx.ReliefBrush}" />
         </Style>
 
-        <!-- Onglet du bloc du bas -->
+        <!-- Onglets du bloc du bas -->
+        <Style Selector="Button.mx-tab">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
         <Style Selector="TextBlock.mx-tab">
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.mx-tab:pointerover TextBlock.mx-tab">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.mx-tab.on, Button.mx-tab:pointerover TextBlock.mx-tab.on">
             <Setter Property="Foreground" Value="{DynamicResource Sx.AccentBrush}" />
+        </Style>
+
+        <!-- Résultats du meilleur loadout : section, ligne, rang, nom et détail du loadout -->
+        <Style Selector="TextBlock.mx-sect">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="Margin" Value="0,6,0,8" />
+        </Style>
+        <Style Selector="TextBlock.mx-sect-note">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.MutedBrush}" />
+            <Setter Property="Margin" Value="0,6,0,8" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.mx-res">
+            <Setter Property="Background" Value="{DynamicResource Sx.ReliefBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.mx-res.cur">
+            <Setter Property="Background" Value="{DynamicResource Sx.AccentSoftBrush}" />
+        </Style>
+        <!-- Bouton posé sur une ligne en relief : fond de la surface, sinon il s'y confond -->
+        <Style Selector="Button.sx.mx-on-relief">
+            <Setter Property="Background" Value="{DynamicResource Sx.SurfaceBrush}" />
+        </Style>
+        <Style Selector="Button.sx.mx-on-relief:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Sx.LineBrush}" />
+        </Style>
+        <Style Selector="TextBlock.mx-rank">
+            <Setter Property="FontFamily" Value="{DynamicResource Sx.FontMono}" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+        </Style>
+        <Style Selector="TextBlock.mx-rank.acc">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.AccentBrush}" />
+        </Style>
+        <Style Selector="TextBlock.mx-eqn">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.mx-eqs">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.MutedBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="18" />
         </Style>
 
         <!-- Champ de pourcentage d'un palier -->
@@ -763,146 +910,257 @@
                         </comp:NotchedBorder>
                     </Grid>
 
-                    <!-- ===== Bas : onglet « Rochers brisables » (« Meilleur loadout » à l'étape 5) ===== -->
+                    <!-- ===== Bas : onglets « Rochers brisables » et « Meilleur loadout » ===== -->
                     <comp:NotchedBorder CutSize="18" Background="{DynamicResource Sx.SurfaceBrush}" Padding="20,20,20,22">
                         <StackPanel>
                             <Border Classes="mx-line" Margin="-20,0" Padding="20,0">
-                                <Grid ColumnDefinitions="Auto,*,Auto">
-                                    <Panel>
-                                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="14,4,14,12">
-                                            <TextBlock Classes="mx-tab" Text="Rochers brisables" />
-                                            <TextBlock Classes="sx-count" Foreground="{DynamicResource Sx.MutedBrush}" IsVisible="{Binding HasBreakableCount}"
-                                                       Text="{Binding BreakableCount}" ToolTip.Tip="Rochers brisables à la masse saisie, composition moyenne" />
-                                        </StackPanel>
-                                        <Border Height="2" Margin="10,0" VerticalAlignment="Bottom" Background="{DynamicResource Sx.AccentBrush}" />
-                                    </Panel>
-                                    <TextBlock Grid.Column="2" Classes="sx-caption" Foreground="{DynamicResource Sx.MutedBrush}" Margin="0,0,0,12"
-                                               VerticalAlignment="Bottom" Text="{Binding LoadoutSummaryText}" />
+                                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                    <Button Classes="mx-tab" Command="{Binding ShowBreakableTabCommand}">
+                                        <Panel>
+                                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="14,4,14,12">
+                                                <TextBlock Classes="mx-tab" Classes.on="{Binding IsBreakableTab}" Text="Rochers brisables" />
+                                                <TextBlock Classes="sx-count" Foreground="{DynamicResource Sx.MutedBrush}" IsVisible="{Binding HasBreakableCount}"
+                                                           Text="{Binding BreakableCount}" ToolTip.Tip="Rochers brisables à la masse saisie, composition moyenne" />
+                                            </StackPanel>
+                                            <Border Height="2" Margin="10,0" VerticalAlignment="Bottom" Background="{DynamicResource Sx.AccentBrush}"
+                                                    IsVisible="{Binding IsBreakableTab}" />
+                                        </Panel>
+                                    </Button>
+                                    <Button Grid.Column="1" Classes="mx-tab" Command="{Binding ShowBestTabCommand}">
+                                        <Panel>
+                                            <TextBlock Classes="mx-tab" Classes.on="{Binding IsBestTab}" Margin="14,4,14,12" Text="Meilleur loadout" />
+                                            <Border Height="2" Margin="10,0" VerticalAlignment="Bottom" Background="{DynamicResource Sx.AccentBrush}"
+                                                    IsVisible="{Binding IsBestTab}" />
+                                        </Panel>
+                                    </Button>
+                                    <TextBlock Grid.Column="3" Classes="sx-caption" Foreground="{DynamicResource Sx.MutedBrush}" Margin="0,0,0,12"
+                                               VerticalAlignment="Bottom" Text="{Binding LoadoutSummaryText}" IsVisible="{Binding IsBreakableTab}" />
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12" VerticalAlignment="Bottom"
+                                                IsVisible="{Binding IsBestTab}">
+                                        <comp:NotchedBorder Classes="sx-badge warning" IsVisible="{Binding IsBestStale}"
+                                                            ToolTip.Tip="Le rocher, sa composition, la masse, les modules actifs ou le gadget suivi ont changé depuis la recherche : relancez-la.">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Ellipse />
+                                                <TextBlock Text="Résultats périmés" />
+                                            </StackPanel>
+                                        </comp:NotchedBorder>
+                                        <TextBlock Classes="sx-caption" Foreground="{DynamicResource Sx.MutedBrush}" VerticalAlignment="Center" Text="{Binding BestCaption}" />
+                                    </StackPanel>
                                 </Grid>
                             </Border>
-                            <Grid ColumnDefinitions="72,*,Auto" Margin="0,14,0,0">
-                                <TextBlock Classes="sx-caption" Text="Rareté" VerticalAlignment="Top" Margin="0,9,0,0" />
-                                <ItemsControl Grid.Column="1" ItemsSource="{Binding RarityChips}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:FilterChipViewModel">
-                                            <Button Classes="sx-chip" Classes.on="{Binding IsSelected}" Command="{Binding ToggleCommand}">
-                                                <StackPanel Orientation="Horizontal" Spacing="7">
-                                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                                                    <TextBlock Classes="sx-count" Text="{Binding Count}" />
-                                                </StackPanel>
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <ItemsControl Grid.Column="2" ItemsSource="{Binding PlacementChips}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:FilterChipViewModel">
-                                            <Button Classes="sx-chip" Classes.on="{Binding IsSelected}" Command="{Binding ToggleCommand}" Content="{Binding Label}" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+
+                            <!-- Onglet « Rochers brisables » -->
+                            <StackPanel IsVisible="{Binding IsBreakableTab}">
+                                <Grid ColumnDefinitions="72,*,Auto" Margin="0,14,0,0">
+                                    <TextBlock Classes="sx-caption" Text="Rareté" VerticalAlignment="Top" Margin="0,9,0,0" />
+                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding RarityChips}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FilterChipViewModel">
+                                                <Button Classes="sx-chip" Classes.on="{Binding IsSelected}" Command="{Binding ToggleCommand}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="7">
+                                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                                        <TextBlock Classes="sx-count" Text="{Binding Count}" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <ItemsControl Grid.Column="2" ItemsSource="{Binding PlacementChips}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FilterChipViewModel">
+                                                <Button Classes="sx-chip" Classes.on="{Binding IsSelected}" Command="{Binding ToggleCommand}" Content="{Binding Label}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+                                <DataGrid Classes="sx"
+                                          Height="420"
+                                          Margin="0,6,0,0"
+                                          ItemsSource="{Binding BreakableRows}"
+                                          SelectedItem="{Binding SelectedBreakableRow}"
+                                          IsReadOnly="True"
+                                          AutoGenerateColumns="False"
+                                          CanUserSortColumns="False"
+                                          CanUserReorderColumns="False">
+                                    <DataGrid.Columns>
+                                        <DataGridTemplateColumn Width="30*">
+                                            <DataGridTemplateColumn.Header>
+                                                <comp:ColumnHeader DataContext="{Binding BreakableNameColumn}" />
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
+                                                    <TextBlock Margin="12,0,10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                               ToolTip.Tip="Charger ce rocher dans le bloc Rocher">
+                                                        <Run Text="{Binding Name}" Foreground="{DynamicResource Sx.TextBrush}" FontWeight="Medium" />
+                                                        <Run Text="{Binding Detail, StringFormat=' {0}'}" Foreground="{DynamicResource Sx.MutedBrush}" />
+                                                    </TextBlock>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Width="14*">
+                                            <DataGridTemplateColumn.Header>
+                                                <comp:ColumnHeader Classes="right" DataContext="{Binding BreakableBaseResistanceColumn}" />
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
+                                                    <TextBlock Classes="sx-mono r" Margin="10,0" Text="{Binding BaseResistanceText}" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Width="16*">
+                                            <DataGridTemplateColumn.Header>
+                                                <comp:ColumnHeader Classes="right" DataContext="{Binding BreakableResistanceColumn}" />
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
+                                                    <TextBlock Classes="sx-mono r" Margin="10,0" Text="{Binding ResistanceText}" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Width="15*">
+                                            <DataGridTemplateColumn.Header>
+                                                <comp:ColumnHeader Classes="right" DataContext="{Binding BreakableMaxMassColumn}" />
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
+                                                    <TextBlock Classes="sx-mono r" Margin="10,0" Text="{Binding MaxMassText}" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Width="17*">
+                                            <DataGridTemplateColumn.Header>
+                                                <comp:ColumnHeader DataContext="{Binding BreakableDifficultyColumn}" />
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
+                                                    <Panel Margin="12,0,10,0">
+                                                        <comp:NotchedBorder Classes="sx-badge"
+                                                                            Classes.success="{Binding IsEasy}"
+                                                                            Classes.info="{Binding IsMedium}"
+                                                                            Classes.warning="{Binding IsHard}"
+                                                                            Classes.danger="{Binding IsVeryHard}"
+                                                                            Classes.impossible="{Binding IsImpossible}"
+                                                                            IsVisible="{Binding HasDifficulty}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <Ellipse />
+                                                                <TextBlock Text="{Binding DifficultyText}" />
+                                                            </StackPanel>
+                                                        </comp:NotchedBorder>
+                                                        <TextBlock Classes="sx-mono" Foreground="{DynamicResource Sx.MutedBrush}" IsVisible="{Binding !HasDifficulty}"
+                                                                   Text="—" ToolTip.Tip="Saisissez la masse du rocher" />
+                                                    </Panel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Width="8*">
+                                            <DataGridTemplateColumn.Header>
+                                                <comp:ColumnHeader Classes="right" DataContext="{Binding BreakableMinutesColumn}" />
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
+                                                    <TextBlock Classes="sx-mono r" Margin="10,0" Text="{Binding MinutesText}" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+
+                            <!-- Onglet « Meilleur loadout » : critères à gauche, résultats à droite -->
+                            <Grid ColumnDefinitions="290,24,*" Margin="0,18,0,0" IsVisible="{Binding IsBestTab}">
+                                <StackPanel>
+                                    <TextBlock Classes="mx-label" Margin="0,0,0,5" Text="Vaisseaux" />
+                                    <ItemsControl ItemsSource="{Binding BestModelChips}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:MiningModelChipViewModel">
+                                                <Button Classes="sx-chip" Classes.on="{Binding IsSelected}" Command="{Binding ToggleCommand}" Content="{Binding Label}"
+                                                        ToolTip.Tip="{Binding ToolTip}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Classes="mx-label" Margin="0,14,0,5" Text="Opérateurs au plus" />
+                                    <ItemsControl ItemsSource="{Binding BestOperatorChips}" ItemTemplate="{StaticResource BestChipTemplate}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <TextBlock Classes="mx-label" Margin="0,14,0,5" Text="Classer par" />
+                                    <ItemsControl ItemsSource="{Binding BestCriterionChips}" ItemTemplate="{StaticResource BestChipTemplate}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <TextBlock Classes="mx-label" Margin="0,14,0,5" Text="Gadget" />
+                                    <ItemsControl ItemsSource="{Binding BestGadgetChips}" ItemTemplate="{StaticResource BestChipTemplate}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <Button Classes="sx primary" Margin="0,18,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                            Command="{Binding SearchBestCommand}" Content="{Binding BestSearchButtonText}" />
+                                    <TextBlock Classes="mx-vp" Text="{Binding BestCombinationsText}" />
+                                    <TextBlock Classes="mx-vp" Foreground="{DynamicResource Sx.WarningBrush}" IsVisible="{Binding HasBestMessage}"
+                                               Text="{Binding BestMessage}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Classes="mx-vp" Margin="0" IsVisible="{Binding !HasBestResult}"
+                                               Text="Choisissez les vaisseaux et le classement, puis lancez « Chercher ». Le rocher, sa composition et la masse viennent du bloc Rocher." />
+                                    <StackPanel IsVisible="{Binding HasBestResult}">
+                                        <!-- En-tête des colonnes : mêmes largeurs que BestRowTemplate -->
+                                        <Grid ColumnDefinitions="30,*,Auto,80,120,120,184" Margin="16,0,16,6">
+                                            <TextBlock Grid.Column="1" Classes="mx-th" Margin="14,0,0,0" Text="Loadout" />
+                                            <TextBlock Grid.Column="2" Classes="mx-th r" Width="100" Margin="14,0,0,0" Text="{Binding BestCriterionTitle}"
+                                                       IsVisible="{Binding HasBestCriterionColumn}" />
+                                            <TextBlock Grid.Column="3" Classes="mx-th r" Margin="14,0,0,0" Text="Opérateurs" />
+                                            <TextBlock Grid.Column="4" Classes="mx-th r" Margin="14,0,0,0" Text="Masse max" />
+                                            <TextBlock Grid.Column="5" Classes="mx-th r" Margin="14,0,0,0" Text="{Binding BestDifficultyTitle}" />
+                                        </Grid>
+
+                                        <StackPanel IsVisible="{Binding HasBestCurrentApart}">
+                                            <TextBlock Classes="mx-sect" Text="Loadout affiché" />
+                                            <ItemsControl ItemsSource="{Binding BestCurrentRows}" ItemTemplate="{StaticResource BestRowTemplate}" />
+                                        </StackPanel>
+
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Classes="mx-sect" Text="Mes vaisseaux" />
+                                            <TextBlock Classes="mx-sect-note" Text="avec mes équipements, montés ou non" />
+                                        </StackPanel>
+                                        <ItemsControl ItemsSource="{Binding BestOwnedRows}" ItemTemplate="{StaticResource BestRowTemplate}" />
+                                        <TextBlock Classes="mx-vp" Margin="0,0,0,8" IsVisible="{Binding HasBestOwnedEmptyText}" Text="{Binding BestOwnedEmptyText}" />
+
+                                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+                                            <TextBlock Classes="mx-sect" Text="Nouveaux loadouts" />
+                                            <TextBlock Classes="mx-sect-note" Text="avec des pièces à acquérir" />
+                                        </StackPanel>
+                                        <ItemsControl ItemsSource="{Binding BestNewRows}" ItemTemplate="{StaticResource BestRowTemplate}" />
+                                        <TextBlock Classes="mx-vp" IsVisible="{Binding HasBestNewEmptyText}" Text="{Binding BestNewEmptyText}" />
+                                        <Button Classes="sx-link" HorizontalAlignment="Left" Margin="0,2,0,0" IsVisible="{Binding CanShowMoreBest}"
+                                                Command="{Binding ShowMoreBestCommand}" Content="Afficher plus" />
+                                    </StackPanel>
+                                </StackPanel>
                             </Grid>
-                            <DataGrid Classes="sx"
-                                      Height="420"
-                                      Margin="0,6,0,0"
-                                      ItemsSource="{Binding BreakableRows}"
-                                      SelectedItem="{Binding SelectedBreakableRow}"
-                                      IsReadOnly="True"
-                                      AutoGenerateColumns="False"
-                                      CanUserSortColumns="False"
-                                      CanUserReorderColumns="False">
-                                <DataGrid.Columns>
-                                    <DataGridTemplateColumn Width="30*">
-                                        <DataGridTemplateColumn.Header>
-                                            <comp:ColumnHeader DataContext="{Binding BreakableNameColumn}" />
-                                        </DataGridTemplateColumn.Header>
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
-                                                <TextBlock Margin="12,0,10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                                           ToolTip.Tip="Charger ce rocher dans le bloc Rocher">
-                                                    <Run Text="{Binding Name}" Foreground="{DynamicResource Sx.TextBrush}" FontWeight="Medium" />
-                                                    <Run Text="{Binding Detail, StringFormat=' {0}'}" Foreground="{DynamicResource Sx.MutedBrush}" />
-                                                </TextBlock>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Width="14*">
-                                        <DataGridTemplateColumn.Header>
-                                            <comp:ColumnHeader Classes="right" DataContext="{Binding BreakableBaseResistanceColumn}" />
-                                        </DataGridTemplateColumn.Header>
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
-                                                <TextBlock Classes="sx-mono r" Margin="10,0" Text="{Binding BaseResistanceText}" />
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Width="16*">
-                                        <DataGridTemplateColumn.Header>
-                                            <comp:ColumnHeader Classes="right" DataContext="{Binding BreakableResistanceColumn}" />
-                                        </DataGridTemplateColumn.Header>
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
-                                                <TextBlock Classes="sx-mono r" Margin="10,0" Text="{Binding ResistanceText}" />
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Width="15*">
-                                        <DataGridTemplateColumn.Header>
-                                            <comp:ColumnHeader Classes="right" DataContext="{Binding BreakableMaxMassColumn}" />
-                                        </DataGridTemplateColumn.Header>
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
-                                                <TextBlock Classes="sx-mono r" Margin="10,0" Text="{Binding MaxMassText}" />
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Width="17*">
-                                        <DataGridTemplateColumn.Header>
-                                            <comp:ColumnHeader DataContext="{Binding BreakableDifficultyColumn}" />
-                                        </DataGridTemplateColumn.Header>
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
-                                                <Panel Margin="12,0,10,0">
-                                                    <comp:NotchedBorder Classes="sx-badge"
-                                                                        Classes.success="{Binding IsEasy}"
-                                                                        Classes.info="{Binding IsMedium}"
-                                                                        Classes.warning="{Binding IsHard}"
-                                                                        Classes.danger="{Binding IsVeryHard}"
-                                                                        Classes.impossible="{Binding IsImpossible}"
-                                                                        IsVisible="{Binding HasDifficulty}">
-                                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                                            <Ellipse />
-                                                            <TextBlock Text="{Binding DifficultyText}" />
-                                                        </StackPanel>
-                                                    </comp:NotchedBorder>
-                                                    <TextBlock Classes="sx-mono" Foreground="{DynamicResource Sx.MutedBrush}" IsVisible="{Binding !HasDifficulty}"
-                                                               Text="—" ToolTip.Tip="Saisissez la masse du rocher" />
-                                                </Panel>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Width="8*">
-                                        <DataGridTemplateColumn.Header>
-                                            <comp:ColumnHeader Classes="right" DataContext="{Binding BreakableMinutesColumn}" />
-                                        </DataGridTemplateColumn.Header>
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate x:DataType="mining:MiningBreakableRowViewModel">
-                                                <TextBlock Classes="sx-mono r" Margin="10,0" Text="{Binding MinutesText}" />
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
                         </StackPanel>
                     </comp:NotchedBorder>
                 </StackPanel>

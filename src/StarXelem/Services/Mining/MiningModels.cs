@@ -139,6 +139,7 @@ public sealed record MiningArea(string PresetId, string PresetName, string Syste
 
 /// <summary>Données du minage lues dans la base.</summary>
 /// <param name="ShipNames">Nom des vaisseaux visibles qui portent un port de tête, par GUID de classe normalisé.</param>
+/// <param name="ShipTechnicalNames">Nom technique des mêmes vaisseaux (ARGO_MOLE_BTALA…), par GUID de classe normalisé.</param>
 public sealed record MiningCatalog(
     IReadOnlyList<MiningRock> Rocks,
     IReadOnlyList<MiningLaser> Lasers,
@@ -147,9 +148,10 @@ public sealed record MiningCatalog(
     IReadOnlyList<MiningShipPort> ShipPorts,
     IReadOnlyList<MiningPresetRock> PresetRocks,
     IReadOnlyList<MiningArea> Areas,
-    IReadOnlyDictionary<string, string> ShipNames)
+    IReadOnlyDictionary<string, string> ShipNames,
+    IReadOnlyDictionary<string, string> ShipTechnicalNames)
 {
-    public static MiningCatalog Empty { get; } = new([], [], [], [], [], [], [], new Dictionary<string, string>());
+    public static MiningCatalog Empty { get; } = new([], [], [], [], [], [], [], new Dictionary<string, string>(), new Dictionary<string, string>());
 }
 
 /// <summary>Composition de référence d'un rocher, dans les plages du p4k.</summary>

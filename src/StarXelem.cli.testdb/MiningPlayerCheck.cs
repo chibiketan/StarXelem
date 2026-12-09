@@ -13,11 +13,12 @@ namespace StarXelem.Cli.TestDb;
 /// <summary>
 /// <c>--mining-player-check</c> : relit les vaisseaux et les objets du cache (cache.db), les publie comme le font Mon hangar et Objets, puis affiche
 /// ce que <see cref="MiningLoadoutProvider"/> en tire : vaisseaux de minage, têtes montées et équipements possédés. Jeu fermé, les loadouts
-/// sauvegardés viennent du cache ; ne reconstruit pas la base.
+/// sauvegardés viennent du cache ; ne reconstruit pas la base. <c>--mining-search-check</c> y ajoute la recherche du meilleur loadout.
 /// </summary>
 internal static class MiningPlayerCheck
 {
-    public static async Task<int> RunAsync(P4kService p4kService, LocalDatabaseService dbService, DbContextFactory factory, ILoggerFactory loggerFactory)
+    public static async Task<int> RunAsync(P4kService p4kService, LocalDatabaseService dbService, DbContextFactory factory, ILoggerFactory loggerFactory,
+        string[] args)
     {
         // Le cache est rangé par environnement : Program.cs le déduit du dossier du p4k pour cette vérification.
         Console.WriteLine($"Environnement du cache : {p4kService.SelectedP4KFile?.ChannelName}");
@@ -117,6 +118,11 @@ internal static class MiningPlayerCheck
         {
             var crafted = group.Where(item => item.CraftedPowerFactor != 1f).Select(item => $"×{item.CraftedPowerFactor:0.####}").ToList();
             Console.WriteLine($"   {group.Sum(item => item.Count)} × {group.Key}{(crafted.Count > 0 ? " ; craft " + string.Join(", ", crafted) : string.Empty)}");
+        }
+
+        if (args.Contains("--mining-search-check"))
+        {
+            MiningSearchCheck.Run(catalog, data, args);
         }
         return 0;
     }
