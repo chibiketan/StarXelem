@@ -75,11 +75,6 @@ public class DesignGrpcClientService : IGrpcClientService
         return Task.FromResult($"TestPlayer:{playerId}");
     }
 
-    public Task<IList<Node>> QueryInventoryBisById(String id)
-    {
-        return Task.FromResult<IList<Node>>(new List<Node>());
-    }
-
     public Task<IList<InventoryNodeProperties>> QueryInventories()
     {
         return Task.FromResult<IList<InventoryNodeProperties>>(new List<InventoryNodeProperties>());

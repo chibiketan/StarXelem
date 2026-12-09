@@ -910,27 +910,38 @@ public class GrpcClientService : IGrpcClientService
     
     public async Task<IList<InventoryNodeProperties>> QueryInventories()
     {
-        var request = new GetInventoriesRequest
+        var request = new InventoryQueryRequest
         {
-            Body = new GetInventoriesRequestBody
+            Body = new InventoryQueryRequestBody()
             {
-                OwnerId = _playerInfo.Player.Geid.ToString()
+                Query = new InventoryQuery
+                {
+                    Filter = new InventoryFilter
+                    {
+                        PropertyFilter = new Sc.External.Services.Entitygraph.V1.PropertyFilter
+                        {
+                            Property = "ownerId",
+                            Operator = ComparisonOperator.Equal,
+                            Values = { new ScalarValue {UnsignedBigintValue =  _playerInfo.Player.Geid} }
+                        }
+                    }
+                }
             }
         };
         
         var service = new EntityGraphService.EntityGraphServiceClient(_callInvoker);
         await semaphoreSlim.WaitAsync();
-        GetInventoriesResponse response;
+        InventoryQueryResponse response;
         try
         {
-            response = await service.GetInventoriesAsync(request, _authHeaders, deadline: DateTime.UtcNow.AddSeconds(10));
+            response = await service.InventoryQueryAsync(request, _authHeaders, deadline: DateTime.UtcNow.AddSeconds(10));
         }
         finally
         {
             semaphoreSlim.Release();
         }
 
-        return response.Body.Inventories.Select( n => n.Properties.InventoryProperties).ToList();
+        return response.Body.Results.Select( n => n.Properties).ToList();
     }
     
     
@@ -1053,38 +1064,6 @@ public class GrpcClientService : IGrpcClientService
                 _logger.LogError(e, "Error while getting player name");
                 return null;
             }
-        }
-        finally
-        {
-            semaphoreSlim.Release();
-        }
-    }
-    
-    public async Task<IList<Node>> QueryInventoryBisById(String id)
-    {
-        var filter = new Sc.External.Services.Entitygraph.V1.PropertyFilter
-        {
-            Operator = ComparisonOperator.Equal,
-            Property = "id",
-        };
-        filter.Values.Add(new ScalarValue {StringValue = id});
-        
-        var service = new EntityGraphService.EntityGraphServiceClient(_callInvoker);
-
-        GetInventoriesRequest request = new()
-        {
-            Body = new GetInventoriesRequestBody()
-            {
-                OwnerId = _playerInfo.Player.Geid.ToString()
-            }
-        };
-        
-        await semaphoreSlim.WaitAsync();
-        try
-        {
-            var response = await service.GetInventoriesAsync(request, _authHeaders, deadline: DateTime.UtcNow.AddSeconds(10));
-
-            return response.Body.Inventories;
         }
         finally
         {
