@@ -1,4 +1,10 @@
-﻿## [0.3.1]
+﻿## [0.3.2]
+Version SC : 4.10.3
+
+### Corrigé
+- La récupération des inventaires du joueur utilise le nouveau service gRPC (l'ancien est obsolète)
+
+## [0.3.1]
 Version SC : 4.10.3
 
 ### Ajouté
