@@ -7,6 +7,8 @@ Version SC : 4.10.3
 - La valeur lue est rappelée dans la popup pour la comparer à celle du HUD ; une signature inconnue s'affiche avec les signatures connues les plus proches
 - Minage à la main et au véhicule terrestre : la popup indique quand la signature est commune à plusieurs minéraux
 - Section « Scan de signature » dans les paramètres : choix du déclencheur, test du scan et de la popup
+- Contenu des sacs de minage, caisses et réservoirs dans le détail d'un objet : ressource, qualité, quantité et remplissage
+- Soute minière des vaisseaux miniers dans le détail d'un objet
 
 ### Modifié
 - Application allégée d'environ 24 Mo
