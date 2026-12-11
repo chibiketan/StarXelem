@@ -65,6 +65,8 @@ public partial class MiningTabViewModel : PageViewModelBase
             await LoadCatalogAsync();
             _isReady = true;
             await RefreshFromProviderAsync();
+            // Arrivée depuis Blueprints avant le premier affichage
+            TrySelectPendingResource();
         });
     }
 

@@ -13,5 +13,6 @@ public static class DatabaseConstants
     // 10 : table Resources remplie (clé CRC32C du GUID, nom du contenu des conteneurs) et ScItems.ContainerCapacityMicroScu.
     // 11 : tables du minage (éléments, compositions, rochers, têtes, modules, ports des vaisseaux, presets et lieux).
     // 12 : MiningLocations.StarMapChain (planète, lune ou point de Lagrange d'un lieu de minage, pour l'écran Minage).
-    public const int DatabaseVersion = 12;
+    // 13 : MiningElements.RefinedResourceRef (ressource raffinée d'un minerai, pour ouvrir l'écran Minage depuis Blueprints).
+    public const int DatabaseVersion = 13;
 }

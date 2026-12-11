@@ -241,6 +241,14 @@ public partial class MainWindowViewModel : ViewModelBase
             blueprintsPage.ShowBlueprint(message.BlueprintId);
         });
 
+        // Lien vers l'écran Minage depuis une ressource d'un blueprint
+        WeakReferenceMessenger.Default.Register<MainWindowViewModel, OpenMiningMessage>(this, (recipient, message) =>
+        {
+            var miningPage = recipient._pages.OfType<MiningTabViewModel>().First();
+            recipient.CurrentPage = miningPage;
+            miningPage.ShowResource(message.ResourceRef);
+        });
+
         // Chargement des objets demandé depuis l'écran Blueprints, pour confronter les matériaux possédés aux blueprints
         WeakReferenceMessenger.Default.Register<MainWindowViewModel, OpenItemsMessage>(this, (recipient, message) =>
         {

@@ -12,6 +12,8 @@ public sealed record MiningGlobals(
     float WasteDensity);
 
 /// <summary>Élément minable : une ressource et ses caractéristiques au minage.</summary>
+/// <param name="ResourceRef">Minerai brut extrait du rocher.</param>
+/// <param name="RefinedResourceRef">Ressource raffinée du minerai, celle que demandent les blueprints.</param>
 public sealed record MiningElement(
     string Id,
     string Name,
@@ -19,7 +21,8 @@ public sealed record MiningElement(
     string ResourceName,
     float Density,
     float Resistance,
-    float Instability);
+    float Instability,
+    string? RefinedResourceRef = null);
 
 /// <summary>Palier de la composition d'un rocher.</summary>
 public sealed record MiningCompositionPart(

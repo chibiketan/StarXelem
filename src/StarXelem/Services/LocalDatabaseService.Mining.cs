@@ -71,6 +71,7 @@ public partial class LocalDatabaseService
                 RecordId = e.selfId.ToString(),
                 Name = StripRecordPrefix(record.RecordName) ?? record.RecordName,
                 ResourceRef = e.resourceType?.selfId.ToString(),
+                RefinedResourceRef = e.resourceType?.refinedVersion?.selfId.ToString(),
                 ResourceName = resourceName ?? StripRecordPrefix(record.RecordName) ?? string.Empty,
                 Density = GetDensity(e.resourceType),
                 Resistance = e.elementResistance,

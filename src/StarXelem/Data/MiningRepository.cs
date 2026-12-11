@@ -26,7 +26,7 @@ public class MiningRepository : IMiningRepository
             .ToDictionary(g => g.RecordId, g => new MiningGlobals(g.Name, g.PowerCapacityPerMass, g.DecayPerMass, g.ResistanceCurveFactor,
                 g.InstabilityCurveFactor, g.DefaultVolume, g.CScuPerVolume, g.WasteDensity));
         var elements = (await db.MiningElements.AsNoTracking().ToListAsync(cancellationToken))
-            .ToDictionary(e => e.RecordId, e => new MiningElement(e.RecordId, e.Name, e.ResourceRef, e.ResourceName, e.Density, e.Resistance, e.Instability));
+            .ToDictionary(e => e.RecordId, e => new MiningElement(e.RecordId, e.Name, e.ResourceRef, e.ResourceName, e.Density, e.Resistance, e.Instability, e.RefinedResourceRef));
         var compositions = await db.MiningCompositions.AsNoTracking().Include(c => c.Parts).ToDictionaryAsync(c => c.RecordId, cancellationToken);
         var statModifiers = (await db.MiningStatModifiers.AsNoTracking().ToListAsync(cancellationToken))
             .Select(m => (m.OwnerRecordId, Modifier: ToModifier(m)))

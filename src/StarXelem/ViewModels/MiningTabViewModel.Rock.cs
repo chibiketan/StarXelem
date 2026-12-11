@@ -15,9 +15,6 @@ public partial class MiningTabViewModel
     private const string GadgetSetting = "Mining.Gadget";
     private const string CompositionSetting = "Mining.Composition";
 
-    // Groupe des rochers à miner en vaisseau, et rochers listés : ceux des presets de vaisseau et les variantes RCD (décision du 2026-12-08).
-    private const string ShipMiningKind = "Ship";
-
     private bool _restoringRock;
     private bool _rockFromLocation;
     private bool _updatingMassText;
@@ -65,9 +62,7 @@ public partial class MiningTabViewModel
 
     private void BuildRockOptions()
     {
-        var shipRocks = _catalog.PresetRocks.Select(p => p.RockId).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var rocks = _catalog.Rocks
-            .Where(rock => rock.MiningKind == ShipMiningKind && (shipRocks.Contains(rock.Id) || rock.IsRcd))
+        var rocks = MiningCatalogFilter.ShipRocks(_catalog)
             .OrderBy(rock => rock.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(rock => rock.Placement, StringComparer.Ordinal)
             .ThenBy(rock => MiningLabels.RarityRank(rock.Rarity))

@@ -56,8 +56,13 @@ public class MiningElementEntity
 
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>GUID du <c>ResourceType</c> (même référence que <c>BlueprintRecipeCosts.ResourceRef</c>).</summary>
+    /// <summary>GUID du <c>ResourceType</c> extrait : le minerai brut (Ore_Savrilium), pas la ressource demandée par les blueprints.</summary>
     public string? ResourceRef { get; set; }
+
+    /// <summary>
+    /// GUID du <c>ResourceType</c> raffiné (<c>refinedVersion</c> du minerai) : même référence que <c>BlueprintRecipeCosts.ResourceRef</c>.
+    /// </summary>
+    public string? RefinedResourceRef { get; set; }
 
     public string ResourceName { get; set; } = string.Empty;
 

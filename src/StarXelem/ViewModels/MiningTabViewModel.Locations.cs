@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Extensions.Logging;
 using StarXelem.Services.Mining;
 using StarXelem.ViewModels.Mining;
 
@@ -10,6 +11,7 @@ public partial class MiningTabViewModel
 {
     private readonly HashSet<string> _selectedSystems = new(StringComparer.Ordinal);
     private ILookup<string, MiningArea> _areasByPreset = Array.Empty<MiningArea>().ToLookup(area => area.PresetId);
+    private string? _pendingResourceRef;
 
     [ObservableProperty] private MiningResourceOption? _selectedResource;
     [ObservableProperty] private bool _includeSecondary;
@@ -34,6 +36,37 @@ public partial class MiningTabViewModel
         var selectedKey = SelectedResource?.Key;
         Replace(ResourceOptions, resources);
         SelectedResource = ResourceOptions.FirstOrDefault(option => string.Equals(option.Key, selectedKey, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Arrivée depuis Blueprints (ressource raffinée) : comme un choix dans la liste, sur le premier rocher dont le minerai principal donne cette
+    /// ressource, à la qualité max de 1000 (décisions du 2026-12-08 et du 2026-12-09). Attend le chargement du catalogue si besoin.
+    /// </summary>
+    public void ShowResource(string resourceRef)
+    {
+        _pendingResourceRef = resourceRef;
+        TrySelectPendingResource();
+    }
+
+    private void TrySelectPendingResource()
+    {
+        if (_pendingResourceRef is not { } resourceRef || !_isReady || RockOptions.Count == 0)
+        {
+            return;
+        }
+        _pendingResourceRef = null;
+        var candidates = RockOptions
+            .Where(option => option.Rock.MainElement is { } main && MiningIds.Same(main.RefinedResourceRef ?? main.ResourceRef, resourceRef))
+            .ToList();
+        var rock = candidates.FirstOrDefault(option => option.Rock.Parts[0].MaxQuality >= 1000) ?? candidates.FirstOrDefault();
+        if (rock == null)
+        {
+            _logger.LogWarning("Aucun rocher de vaisseau ne donne la ressource {ResourceRef}", resourceRef);
+            return;
+        }
+        SelectedRock = rock;
+        // Rocher déjà choisi : seule la ressource des lieux suit
+        SelectResourceOf(rock.Rock);
     }
 
     /// <summary>Affiche les lieux du minerai principal du rocher.</summary>

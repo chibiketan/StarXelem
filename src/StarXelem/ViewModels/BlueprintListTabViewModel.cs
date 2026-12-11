@@ -14,6 +14,7 @@ using StarBreaker.DataCoreGenerated;
 using StarXelem.Extensions;
 using StarXelem.Models;
 using StarXelem.Services;
+using StarXelem.Services.Mining;
 
 namespace StarXelem.ViewModels;
 
@@ -38,6 +39,7 @@ public partial class BlueprintListTabViewModel : PageViewModelBase, ICachedDataP
     private readonly ILocalDatabaseService _localDatabaseService;
     private readonly IOwnedMaterialService _ownedMaterialService;
     private readonly IObtainedBlueprintService _obtainedBlueprintService;
+    private readonly IMiningLoadoutProvider _miningProvider;
     private CancellationTokenSource? _craftStatusCts;
     private CancellationTokenSource? _filterCts;
     private readonly HashSet<BlueprintFamily> _selectedFamilies = new();
@@ -77,13 +79,15 @@ public partial class BlueprintListTabViewModel : PageViewModelBase, ICachedDataP
         IGrpcClientService clientService,
         ILocalDatabaseService localDatabaseService,
         IOwnedMaterialService ownedMaterialService,
-        IObtainedBlueprintService obtainedBlueprintService)
+        IObtainedBlueprintService obtainedBlueprintService,
+        IMiningLoadoutProvider miningProvider)
     {
         _logger = logger;
         _clientService = clientService;
         _localDatabaseService = localDatabaseService;
         _ownedMaterialService = ownedMaterialService;
         _obtainedBlueprintService = obtainedBlueprintService;
+        _miningProvider = miningProvider;
 
         ObtainedChip = new FilterChipViewModel(ObtainedChipKey, "Obtenus", ToggleChip);
         MissionChip = new FilterChipViewModel(MissionChipKey, "De mission", ToggleChip);
@@ -308,10 +312,11 @@ public partial class BlueprintListTabViewModel : PageViewModelBase, ICachedDataP
             var loaded = new List<BlueprintViewModel>();
 
             await Dispatcher.UIThread.InvokeAsync(() => TreatmentStatus = "Chargement des blueprints…").GetTask().ConfigureAwait(false);
+            var shipMineable = await LoadShipMineableResourcesAsync().ConfigureAwait(false);
 
             await foreach (var row in _localDatabaseService.GetBlueprintsBatchedAsync(BatchSize).ConfigureAwait(false))
             {
-                loaded.Add(await MapRowToViewModelAsync(row, obtainedIds).ConfigureAwait(false));
+                loaded.Add(await MapRowToViewModelAsync(row, obtainedIds, shipMineable).ConfigureAwait(false));
 
                 if (loaded.Count % BatchSize == 0)
                 {
@@ -348,14 +353,39 @@ public partial class BlueprintListTabViewModel : PageViewModelBase, ICachedDataP
         }
     }
 
+    /// <summary>Ressources des blueprints qu'on mine en vaisseau, d'après le catalogue du minage ; aucune si le catalogue est illisible.</summary>
+    private async Task<IReadOnlySet<string>> LoadShipMineableResourcesAsync()
+    {
+        try
+        {
+            return MiningCatalogFilter.ShipMineableResources(await _miningProvider.GetCatalogAsync().ConfigureAwait(false));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lecture des ressources minables en vaisseau impossible");
+            return new HashSet<string>();
+        }
+    }
+
+    /// <summary>Ouvre l'écran Minage sur la ressource d'un matériau (lien du nom).</summary>
+    [RelayCommand]
+    private void OpenMining(BlueprintMaterialModel? material)
+    {
+        if (material is BlueprintResourceModel { IsShipMineable: true, ResourceRef: { } resourceRef })
+        {
+            WeakReferenceMessenger.Default.Send(new OpenMiningMessage(resourceRef));
+        }
+    }
+
     private async Task<BlueprintViewModel> MapRowToViewModelAsync(
         DbBlueprintRow row,
-        IReadOnlySet<string>? obtainedIds)
+        IReadOnlySet<string>? obtainedIds,
+        IReadOnlySet<string> shipMineable)
     {
         var categories = await Task.WhenAll(row.Costs.Select(cost => Task.FromResult(new BlueprintCategoryModel
         {
             Name = cost.CostName,
-            MaterialList = MapMaterials(cost),
+            MaterialList = MapMaterials(cost, shipMineable),
             StatModifierList = MapModifiers(cost.Modifiers)
         })));
 
@@ -384,7 +414,7 @@ public partial class BlueprintListTabViewModel : PageViewModelBase, ICachedDataP
         };
     }
 
-    private static List<BlueprintMaterialModel> MapMaterials(DbBlueprintCostRow cost)
+    private static List<BlueprintMaterialModel> MapMaterials(DbBlueprintCostRow cost, IReadOnlySet<string> shipMineable)
     {
         if (cost.CostType == "Resource" && !string.IsNullOrEmpty(cost.ResourceRef))
         {
@@ -395,7 +425,8 @@ public partial class BlueprintListTabViewModel : PageViewModelBase, ICachedDataP
                     Name = cost.ResourceName ?? cost.ResourceRef,
                     QuantityInScu = (float)(cost.ResourceAmount ?? 0m),
                     ResourceRef = cost.ResourceRef,
-                    MinQuality = cost.MinQuality
+                    MinQuality = cost.MinQuality,
+                    IsShipMineable = shipMineable.Contains(MiningIds.Normalize(cost.ResourceRef))
                 }
             ];
         }
@@ -717,6 +748,14 @@ public abstract class BlueprintMaterialModel
 
     /// <summary>Vrai pour une ressource mesurée en SCU, faux pour un objet compté à l'unité.</summary>
     public abstract bool IsMeasuredInScu { get; }
+
+    /// <summary>Vrai si son minerai est le minerai principal d'un rocher à miner en vaisseau : le nom ouvre alors l'écran Minage.</summary>
+    public bool IsShipMineable { get; set; }
+
+    /// <summary>Infobulle du lien vers l'écran Minage, null sans lien.</summary>
+    public string? MineToolTip => IsShipMineable
+        ? "Où miner " + (Name.Length > 0 && "AEIOUYHaeiouyhÉéÈè".Contains(Name[0]) ? "l'" : "le ") + Name
+        : null;
 }
 
 /// <summary>Ressource brute mesurée en SCU (ex : Fer, Cuivre).</summary>

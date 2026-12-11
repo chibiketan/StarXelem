@@ -133,6 +133,15 @@ Décisions du 2026-12-09, après le test de l'utilisateur :
 
 Message `OpenMiningMessage(resourceSelfId)`. Lignes cliquables pour les ressources minables en vaisseau. À l'arrivée : premier rocher dont c'est le minerai principal avec une qualité max de 1000.
 
+Constat du 2026-12-09 : les blueprints demandent la ressource raffinée (Savrilium), les rochers donnent le minerai (Savrilium (Ore)), deux `ResourceType` différents. Le lien réel est `ResourceType.refinedVersion` du minerai, stocké dans `MiningElements.RefinedResourceRef` (DatabaseVersion 13). Sur LIVE, les 26 minerais des rochers de vaisseau donnent les 26 ressources des blueprints, chacune minerai principal de 1 à 3 rochers, tous à qualité 1000. Les objets des blueprints (Hadanite, Saldynium (Ore)…) se minent à la main ou en véhicule : pas de lien.
+
+Décisions du 2026-12-09 :
+- liens partout où Blueprints nomme une ressource : cartes des composants (sans objets chargés), tableau « Matériaux possédés » et cartes avec le stock par qualité ;
+- le nom devient un lien : or et souligné au survol, infobulle « Où miner le Savrilium » ;
+- à l'arrivée, comme un choix du rocher dans la liste : composition moyenne ; masse, gadget, loadout et onglet du bas gardés ; rocher mémorisé ; « Où le trouver » sur le minerai.
+
+Étape 6 testée et validée par l'utilisateur le 2026-12-11, après le rebase sur master (scan de signature et contenu des conteneurs de ressources).
+
 ## Étape 7 : finitions
 
 - Une seule PR pour l'ensemble (décision du 2026-12-08).
