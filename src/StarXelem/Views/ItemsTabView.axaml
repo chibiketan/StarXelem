@@ -267,6 +267,25 @@
                                         <comp:ColumnHeader DataContext="{Binding TypeColumn}" />
                                     </DataGridTextColumn.Header>
                                 </DataGridTextColumn>
+                                <!-- Taille des équipements de vaisseau (armes, composants…), « — » pour les autres objets -->
+                                <DataGridTemplateColumn Width="8*">
+                                    <DataGridTemplateColumn.Header>
+                                        <comp:ColumnHeader DataContext="{Binding SizeColumn}" />
+                                    </DataGridTemplateColumn.Header>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate x:DataType="models:ItemViewModel">
+                                            <Panel Margin="10,0" VerticalAlignment="Center">
+                                                <TextBlock Classes="sx-mono"
+                                                           Foreground="{DynamicResource Sx.TextBrush}"
+                                                           IsVisible="{Binding EquipmentSizeText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                           Text="{Binding EquipmentSizeText}" />
+                                                <TextBlock Foreground="{DynamicResource Sx.MutedBrush}"
+                                                           IsVisible="{Binding EquipmentSizeText, Converter={x:Static ObjectConverters.IsNull}}"
+                                                           Text="—" />
+                                            </Panel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTemplateColumn Width="30*">
                                     <DataGridTemplateColumn.Header>
                                         <comp:ColumnHeader DataContext="{Binding LocationColumn}" />

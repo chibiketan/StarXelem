@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -24,6 +25,13 @@ public partial class ColumnFilterViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasSelection))]
     [NotifyCanExecuteChangedFor(nameof(ResetCommand))]
     private int _selectedCount;
+
+    /// <summary>Ordre des valeurs proposées, par libellé : alphabétique par défaut, numérique pour des tailles (S2 avant S10).</summary>
+    public IComparer<string> LabelComparer { get; init; } = StringComparer.CurrentCultureIgnoreCase;
+
+    /// <summary>Comparaison des libellés qui range les nombres par valeur (« S2 » avant « S10 »).</summary>
+    public static IComparer<string> NumericLabelComparer { get; } =
+        StringComparer.Create(CultureInfo.CurrentCulture, CompareOptions.IgnoreCase | CompareOptions.NumericOrdering);
 
     /// <summary>Levé quand l'utilisateur modifie les valeurs cochées.</summary>
     public event EventHandler? SelectionChanged;
@@ -176,7 +184,7 @@ public partial class ColumnFilterViewModel : ObservableObject
         var visible = _options.Values
             .Where(option => option.Count > 0 || option.IsSelected)
             .Where(option => search.Length == 0 || option.Label.Contains(search, StringComparison.CurrentCultureIgnoreCase))
-            .OrderBy(option => option.Label, StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(option => option.Label, LabelComparer)
             .ToList();
 
         if (!visible.SequenceEqual(VisibleOptions))

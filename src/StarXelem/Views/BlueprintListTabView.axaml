@@ -210,6 +210,38 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Foreground" Value="{DynamicResource Sx.MutedBrush}" />
         </Style>
+        <Style Selector="TextBlock.stock-name">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+        </Style>
+
+        <!-- Ressource minable en vaisseau : le nom ouvre l'écran Minage (or et souligné au survol). Sans lien, le bouton ne réagit pas. -->
+        <Style Selector="Button.res-link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter Background="{TemplateBinding Background}"
+                                      Padding="{TemplateBinding Padding}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.res-link:pointerover TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.AccentBrush}" />
+            <Setter Property="TextDecorations" Value="Underline" />
+        </Style>
+        <Style Selector="Button.res-link:focus-visible TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.AccentBrush}" />
+        </Style>
     </UserControl.Styles>
 
     <!-- La nouvelle charte n'existe qu'en thème sombre : l'écran reste sombre même si Windows est en thème clair. -->
@@ -507,7 +539,14 @@
                                                     <Grid Classes="bilan-row" ColumnDefinitions="1.1*,1.6*,90,90,90,110,80,120">
                                                         <TextBlock Classes="muted" Text="{Binding CategoryName}" TextTrimming="CharacterEllipsis" />
                                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                            <Button Classes="res-link"
+                                                                    IsHitTestVisible="{Binding Material.IsShipMineable}"
+                                                                    Focusable="{Binding Material.IsShipMineable}"
+                                                                    ToolTip.Tip="{Binding Material.MineToolTip}"
+                                                                    Command="{Binding $parent[UserControl].((vm:BlueprintListTabViewModel)DataContext).OpenMiningCommand}"
+                                                                    CommandParameter="{Binding Material}">
+                                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                            </Button>
                                                             <Border Classes="min-tag" IsVisible="{Binding HasMinQuality}">
                                                                 <TextBlock Text="{Binding MinQualityLabel}" />
                                                             </Border>
@@ -586,7 +625,14 @@
                                                                     <StackPanel Spacing="8">
                                                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                                                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                                                                <TextBlock FontSize="13" Foreground="{DynamicResource Sx.SecondaryBrush}" VerticalAlignment="Center" Text="{Binding Name}" />
+                                                                                <Button Classes="res-link"
+                                                                                        IsHitTestVisible="{Binding Material.IsShipMineable}"
+                                                                                        Focusable="{Binding Material.IsShipMineable}"
+                                                                                        ToolTip.Tip="{Binding Material.MineToolTip}"
+                                                                                        Command="{Binding $parent[UserControl].((vm:BlueprintListTabViewModel)DataContext).OpenMiningCommand}"
+                                                                                        CommandParameter="{Binding Material}">
+                                                                                    <TextBlock Classes="stock-name" Text="{Binding Name}" />
+                                                                                </Button>
                                                                                 <TextBlock Classes="sx-mono" FontSize="12" Foreground="{DynamicResource Sx.MutedBrush}" VerticalAlignment="Center"
                                                                                            Text="{Binding UsableOverRequiredLabel}" />
                                                                             </StackPanel>
@@ -670,7 +716,14 @@
                                                             <!-- Ressource brute en SCU (ex : Fer 0,2 SCU) -->
                                                             <DataTemplate DataType="{x:Type vm:BlueprintResourceModel}">
                                                                 <Grid Classes="value-row" ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                                                    <TextBlock Classes="name" Text="{Binding Name}" />
+                                                                    <Button Classes="res-link"
+                                                                            IsHitTestVisible="{Binding IsShipMineable}"
+                                                                            Focusable="{Binding IsShipMineable}"
+                                                                            ToolTip.Tip="{Binding MineToolTip}"
+                                                                            Command="{Binding $parent[UserControl].((vm:BlueprintListTabViewModel)DataContext).OpenMiningCommand}"
+                                                                            CommandParameter="{Binding}">
+                                                                        <TextBlock Classes="name" Text="{Binding Name}" />
+                                                                    </Button>
                                                                     <TextBlock Grid.Column="1" Classes="value" Text="{Binding QuantityInScu, Converter={StaticResource ScuConverter}}" />
                                                                 </Grid>
                                                             </DataTemplate>

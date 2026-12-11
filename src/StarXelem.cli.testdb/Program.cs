@@ -67,6 +67,13 @@ async Task RunAsync()
     var mineralSignatureExtractor = new MineralSignatureExtractor(p4kService, loggerFactory.CreateLogger<MineralSignatureExtractor>());
     var dbService = new LocalDatabaseService(p4kService, dbLogger, new RegistrySettingsService(settingsLogger), factory, mineralSignatureExtractor, autoRebuild: false);
 
+    // Lit la base existante sans ouvrir le p4k : ne reconstruit rien
+    if (args.Contains("--mining-check"))
+    {
+        Environment.ExitCode = await MiningCheck.RunAsync(factory);
+        return;
+    }
+
     var probeFps = args.Contains("--probe-fps");
     var positionalArgs = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToArray();
 
@@ -87,7 +94,11 @@ async Task RunAsync()
             Environment.ExitCode = 1;
             return;
         }
-        p4kService.SelectedP4KFile = new P4kFileModel { ChannelName = "Custom", Path = p4kPath };
+        // Le cache des données du joueur est rangé par environnement : --mining-player-check reprend le nom du dossier du p4k (LIVE, PTU…).
+        var channel = (args.Contains("--mining-player-check") || args.Contains("--mining-search-check")) &&Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(p4kPath))) is { Length: > 0 } folder
+            ? folder
+            : "Custom";
+        p4kService.SelectedP4KFile = new P4kFileModel { ChannelName = channel, Path = p4kPath };
     }
     else
     {
@@ -101,6 +112,20 @@ async Task RunAsync()
         p4kPath = locations[0].Path;
         p4kLogger.LogInformation("Using P4K: {Path}", p4kPath);
         p4kService.SelectedP4KFile = locations[0];
+    }
+
+    // Lecture directe des entrées du P4K, sans construire le système de fichiers
+    if (args.Any(a => a.StartsWith("--probe-socpaklist=", StringComparison.Ordinal)))
+    {
+        SocpakProbe.ListSocpaks(p4kPath, args);
+        return;
+    }
+
+    // Lecture directe du P4K et du DataCore brut : fonctionne aussi sur une version dont StarBreaker ne connaît pas encore les types
+    if (args.Any(a => a.StartsWith("--probe-harvest=", StringComparison.Ordinal)))
+    {
+        HarvestableLocationProbe.Run(p4kPath, args);
+        return;
     }
 
     // Le P4K n'est pas ouvert : la sonde n'en utilise que le chemin, pour localiser loginData.json.
@@ -119,6 +144,25 @@ async Task RunAsync()
     if (resolveGuids is not null)
     {
         await GuidProbe.RunAsync(p4kService, resolveGuids["--resolve-guids=".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries), depth: 2);
+        return;
+    }
+
+    if (args.Contains("--probe-socxml"))
+    {
+        SocpakProbe.DumpXml(p4kService, args);
+        return;
+    }
+
+    if (args.Any(a => a.StartsWith("--probe-socpak", StringComparison.Ordinal)))
+    {
+        SocpakProbe.Run(p4kService, args);
+        return;
+    }
+
+    // Lit le cache des données du joueur et la base existante : ne reconstruit rien
+    if (args.Contains("--mining-player-check") || args.Contains("--mining-search-check"))
+    {
+        Environment.ExitCode = await MiningPlayerCheck.RunAsync(p4kService, dbService, factory, loggerFactory, args);
         return;
     }
 

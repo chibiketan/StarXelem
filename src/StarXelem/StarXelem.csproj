@@ -76,6 +76,9 @@
       <Reference Include="StarBreaker.Common">
         <HintPath>..\..\libs\StarBreaker.Common.dll</HintPath>
       </Reference>
+      <Reference Include="StarBreaker.CryXmlB">
+        <HintPath>..\..\libs\StarBreaker.CryXmlB.dll</HintPath>
+      </Reference>
       <Reference Include="StarBreaker.DataCore">
         <HintPath>..\..\libs\StarBreaker.DataCore.dll</HintPath>
       </Reference>

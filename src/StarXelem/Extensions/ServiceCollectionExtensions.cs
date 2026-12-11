@@ -5,6 +5,7 @@ using StarXelem.Constants;
 using StarXelem.Data;
 using StarXelem.Services;
 using StarXelem.Services.LocationService;
+using StarXelem.Services.Mining;
 using StarXelem.Services.ShipLoadout;
 using StarXelem.Services.Mining;
 using StarXelem.Services.Scan;
@@ -44,6 +45,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<FleetSyncPopupContentViewModel>();
         services.AddTransient<ItemsSyncPopupContentViewModel>();
         services.AddTransient<ReputationTabViewModel>();
+        services.AddTransient<MiningTabViewModel>();
 
         if (isDesignMode)
         {
@@ -100,10 +102,15 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IScItemRepository, ScItemRepository>();
         services.AddSingleton<IFpsWeaponRepository, FpsWeaponRepository>();
         services.AddSingleton<ILocaleEntryRepository, LocaleEntryRepository>();
+        services.AddSingleton<IMiningRepository, MiningRepository>();
         // Matériaux possédés : chargés par l'écran Objets, comparés aux coûts par l'écran Blueprints
         services.AddSingleton<IOwnedMaterialService, OwnedMaterialService>();
         services.AddSingleton<IMineralSignatureExtractor, MineralSignatureExtractor>();
         services.AddSingleton<IMineralSignatureRepository, MineralSignatureRepository>();
+
+        // Vaisseaux possédés : chargés par l'écran Mon hangar, utilisés par l'écran Minage
+        services.AddSingleton<IOwnedShipService, OwnedShipService>();
+        services.AddSingleton<IMiningLoadoutProvider, MiningLoadoutProvider>();
 
         // Service API externe pour la communication avec Alliance Orbital (profil utilisateur)
         services.AddSingleton<IAllianceOrbitalService, AllianceOrbitalService>();

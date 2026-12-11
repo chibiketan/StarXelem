@@ -10,6 +10,10 @@ namespace StarXelem.Models;
 /// <param name="ResourceScu">Quantité de matière contenue, en SCU (0 pour un objet à l'unité).</param>
 /// <param name="Count">Nombre d'éléments de la pile (gemmes, minerais à l'unité).</param>
 /// <param name="Location">Emplacement résolu, ou null tant que la résolution n'est pas terminée.</param>
+/// <param name="ReadCrafted">
+/// Lecture des données de craft, null si l'objet n'est pas crafté. Le décodage passe par le DataCore : il n'est fait qu'à la demande
+/// (têtes de minage pour l'écran Minage), et son résultat est conservé par l'écran Objets.
+/// </param>
 public sealed record OwnedMaterialLot(
     ulong ItemId,
     string? ClassRecordId,
@@ -17,4 +21,5 @@ public sealed record OwnedMaterialLot(
     ushort? Quality,
     double ResourceScu,
     int Count,
-    ItemLocationDisplay? Location);
+    ItemLocationDisplay? Location,
+    Func<Task<CraftedItemInfo?>>? ReadCrafted = null);

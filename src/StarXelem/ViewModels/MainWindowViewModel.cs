@@ -19,6 +19,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using StarXelem.Models;
 using StarXelem.Services;
+using StarXelem.Services.Mining;
 using StarXelem.ViewModels.Popup;
 using CommunityToolkit.Mvvm.Messaging;
 
@@ -31,6 +32,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IGrpcClientService _grpcClientService;
     private readonly ISettingsService _settingsService;
     private readonly ILocalDatabaseService _localDatabaseService;
+    private readonly IMiningLoadoutProvider _miningLoadoutProvider;
     private const string P4kFolderSettingName = "P4KFolder";
     private const string SelectedP4kSettingName = "SelectedP4KPath";
     private const string NavExpandedSettingName = "NavExpanded";
@@ -135,13 +137,15 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public MainWindowViewModel(ILogger<MainWindowViewModel> logger, IP4kService p4kService, IGrpcClientService grpcClientService, ISettingsService settingsService, PopupViewModel popupViewModel, ILocalDatabaseService localDatabaseService)
+    public MainWindowViewModel(ILogger<MainWindowViewModel> logger, IP4kService p4kService, IGrpcClientService grpcClientService, ISettingsService settingsService, PopupViewModel popupViewModel, ILocalDatabaseService localDatabaseService,
+        IMiningLoadoutProvider miningLoadoutProvider)
     {
         _logger = logger;
         _p4kService = p4kService;
         _grpcClientService = grpcClientService;
         _settingsService = settingsService;
         _localDatabaseService = localDatabaseService;
+        _miningLoadoutProvider = miningLoadoutProvider;
         PopupViewModel = popupViewModel;
         _ = LoadNavExpandedAsync();
         _installedEnvs = p4kService.FindInstalledFiles();
@@ -202,6 +206,7 @@ public partial class MainWindowViewModel : ViewModelBase
             App.Current.Services.GetRequiredService<MissionsTabViewModel>(),
             App.Current.Services.GetRequiredService<ExtractionTabViewModel>(),
             App.Current.Services.GetRequiredService<ReputationTabViewModel>(),
+            App.Current.Services.GetRequiredService<MiningTabViewModel>(),
             App.Current.Services.GetRequiredService<SettingsTabViewModel>()
         ];
         
@@ -234,6 +239,14 @@ public partial class MainWindowViewModel : ViewModelBase
             var blueprintsPage = recipient._pages.OfType<BlueprintListTabViewModel>().First();
             recipient.CurrentPage = blueprintsPage;
             blueprintsPage.ShowBlueprint(message.BlueprintId);
+        });
+
+        // Lien vers l'écran Minage depuis une ressource d'un blueprint
+        WeakReferenceMessenger.Default.Register<MainWindowViewModel, OpenMiningMessage>(this, (recipient, message) =>
+        {
+            var miningPage = recipient._pages.OfType<MiningTabViewModel>().First();
+            recipient.CurrentPage = miningPage;
+            miningPage.ShowResource(message.ResourceRef);
         });
 
         // Chargement des objets demandé depuis l'écran Blueprints, pour confronter les matériaux possédés aux blueprints
@@ -494,6 +507,8 @@ public partial class MainWindowViewModel : ViewModelBase
             });
 
             await _localDatabaseService.EnsureDbAsync(rebuildProgress).ConfigureAwait(false);
+            // La base reconstruite peut porter d'autres données de minage : l'écran Minage relira le catalogue.
+            _miningLoadoutProvider.InvalidateCatalog();
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -920,6 +935,7 @@ public partial class MainWindowViewModel : ViewModelBase
             "missions" => _pages.FirstOrDefault(p => p is MissionsTabViewModel),
             "extractions" => _pages.FirstOrDefault(p => p is ExtractionTabViewModel),
             "reputations" => _pages.FirstOrDefault(p => p is ReputationTabViewModel),
+            "minage" => _pages.FirstOrDefault(p => p is MiningTabViewModel),
             "settings" => _pages.FirstOrDefault(p => p is SettingsTabViewModel),
             _ => null
         };

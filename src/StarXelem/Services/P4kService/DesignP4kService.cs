@@ -12,6 +12,8 @@ public class DesignP4kService : IP4kService
 {
     private P4kFileModel? _selectedP4KFile;
     public P4kDirectoryNode P4KFileSystem { get; }
+
+    public P4kFile RawP4kFile => throw new InvalidOperationException("Pas d'archive en mode conception");
     public event PropertyChangedEventHandler? PropertyChanged;
 
     // Valeurs design-time pour l'aperçu
@@ -182,6 +184,11 @@ public class DesignP4kService : IP4kService
     }
 
     public Task<List<DataCoreTypedRecord>> GetAllResourceTypes()
+    {
+        return Task.FromResult(new List<DataCoreTypedRecord>());
+    }
+
+    public Task<List<DataCoreTypedRecord>> GetAllRecordsOfTypeAsync<T>(int depth) where T : class
     {
         return Task.FromResult(new List<DataCoreTypedRecord>());
     }
