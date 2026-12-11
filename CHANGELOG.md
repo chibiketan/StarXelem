@@ -1,4 +1,17 @@
-﻿## [0.3.2]
+## [0.4.0]
+Version SC : 4.10.3
+
+### Ajouté
+- Scan de signature radar : un raccourci clavier ou un bouton de joystick lit la signature affichée par le HUD et indique en surimpression les minéraux qui y correspondent (ex. « 5× Iron »). Le jeu doit être en mode fenêtré sans bordure
+- Lecture par un modèle entraîné sur les polices du jeu : toutes résolutions, tous constructeurs de vaisseau, en une fraction de seconde
+- La valeur lue est rappelée dans la popup pour la comparer à celle du HUD ; une signature inconnue s'affiche avec les signatures connues les plus proches
+- Minage à la main et au véhicule terrestre : la popup indique quand la signature est commune à plusieurs minéraux
+- Section « Scan de signature » dans les paramètres : choix du déclencheur, test du scan et de la popup
+
+### Modifié
+- Application allégée d'environ 24 Mo
+
+## [0.3.2]
 Version SC : 4.10.3
 
 ### Corrigé
