@@ -28,6 +28,7 @@ L'ancienne charte (accent violet, coins arrondis, bordures de 0,5 px, variantes 
 |---|---|---|
 | Fond (fenêtre, entre les blocs) | `Sx.BackgroundBrush` | `#FF0B0D12` |
 | Surface (blocs, panneaux, menu) | `Sx.SurfaceBrush` | `#FF12151C` |
+| Surface d'overlay (fenêtre par-dessus le jeu, seul fond translucide) | `Sx.OverlaySurfaceBrush` | `#EB12151C` |
 | Relief (survol, cartes dans un bloc, bouton secondaire) | `Sx.ReliefBrush` | `#FF1A1E27` |
 | Ligne (bordures, séparateurs, piste de barre) | `Sx.LineBrush` | `#FF2A2F3A` |
 | Texte | `Sx.TextBrush` | `#FFF2F4F8` |
@@ -133,6 +134,7 @@ Poids utilisés : 400, 500 (`Medium`), 600 (`SemiBold`). Pas de gras 700.
 | Barre de progression | `ProgressBar.sx-quality` | 4 px, rayon 2, piste Ligne, remplissage Accent. |
 | Paire libellé / valeur | `TextBlock` 12 Secondaire au-dessus, valeur 13 (mono si technique) | Pied de détail (réputation, nom technique), séparé par une ligne. Texte copiable : `SelectableTextBlock` avec police et couleur en ligne. |
 | Chargement | `ui:FAProgressRing` sur un voile Surface à 0,75 d'opacité | Libellé `sx-caption` sous l'anneau (« Chargement… », « Filtrage en cours… »). |
+| Bandeau d'overlay (popup du scan) | `Views/Overlay/SignatureOverlayWindow` | Validé le 2026-12-05 (proposition B de `Documents/2026-12-04-maquettes-popup-scan.html`). Onglet plein coupe 9, valeur 16 mono semi-gras en Sur accent : Accent si la signature est connue, Attention si elle est inconnue, Neutre pour un message. Corps coupe 9 en Surface d'overlay avec contour Ligne (le seul panneau à contour, pour se détacher du jeu), largeur 360 au plus. Minéraux 14 medium (nombre mono en Accent), légende 12 : Attention au-dessus pour une signature inconnue (voisins en Secondaire), Discret au-dessous pour une signature commune à une catégorie, dite en toutes lettres plutôt que par un « ? ». La valeur suit le format du HUD (« 21,350 »). Pas d'opacité sur la fenêtre : le texte reste opaque. |
 
 ---
 

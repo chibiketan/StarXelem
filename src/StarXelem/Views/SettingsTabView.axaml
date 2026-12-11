@@ -94,6 +94,67 @@
                         </StackPanel>
                     </comp:NotchedBorder>
 
+                    <!-- Section : scan de signature radar -->
+                    <TextBlock Classes="section-label" Text="Scan de signature" />
+
+                    <comp:NotchedBorder Classes="setting-card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Classes="setting-title" Text="Reconnaissance de signature radar" />
+                                    <TextBlock Classes="setting-desc"
+                                               Text="Capture l'écran du jeu, lit la signature radar affichée et affiche à l'écran à quoi elle correspond (ex. « 5× Iron »)." />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding ScanEnabled}" />
+                            </Grid>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="setting-desc" Text="Déclencheur (cliquez, puis appuyez sur une combinaison clavier ou sur un bouton de votre joystick) :" />
+                                <comp:NotchedBorder Classes="sx-field" CutSize="11" Width="360" HorizontalAlignment="Left">
+                                    <comp:TriggerCaptureBox Classes="sx"
+                                                            Height="44"
+                                                            Padding="14,0"
+                                                            FontSize="14"
+                                                            FontFamily="{DynamicResource Sx.FontMono}"
+                                                            Trigger="{Binding ScanTrigger}"
+                                                            JoystickCaptureProvider="{Binding JoystickCaptureProvider}"
+                                                            PauseTriggerAction="{Binding PauseTriggerAction}"
+                                                            ResumeTriggerAction="{Binding ResumeTriggerAction}" />
+                                </comp:NotchedBorder>
+                                <TextBlock Classes="setting-desc"
+                                           Text="Le déclencheur est actif même si StarXelem n'a pas le focus. Une combinaison clavier n'est pas transmise au jeu ; un bouton de joystick l'est aussi : choisissez un bouton non assigné dans Star Citizen. Le jeu doit être en mode fenêtré sans bordure pour que la capture et l'overlay fonctionnent correctement." />
+                            </StackPanel>
+
+                            <comp:NotchedBorder Classes="sx-badge warning" HorizontalAlignment="Left" IsVisible="{Binding IsTriggerDeviceMissing}">
+                                <TextBlock Text="Joystick non connecté — le déclencheur sera actif dès son branchement." TextWrapping="Wrap" />
+                            </comp:NotchedBorder>
+
+                            <!-- Lecture du badge indisponible (Data.p4k pas encore chargé…) -->
+                            <comp:NotchedBorder Classes="sx-badge warning" HorizontalAlignment="Left" IsVisible="{Binding !IsReaderAvailable}">
+                                <TextBlock Text="{Binding ReaderUnavailableReason}" TextWrapping="Wrap" />
+                            </comp:NotchedBorder>
+
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button Classes="sx primary" Command="{Binding SaveScanHotkeyCommand}">Sauvegarder</Button>
+                                <Button Classes="sx" Command="{Binding TestScanCommand}">Tester maintenant</Button>
+                                <Button Classes="sx" Command="{Binding TestOverlayCommand}">Tester l'overlay</Button>
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding ScanError}"
+                                       IsVisible="{Binding ScanError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                       FontSize="13"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Sx.DangerBrush}" />
+
+                            <comp:NotchedBorder Classes="sx-badge success" HorizontalAlignment="Left" IsVisible="{Binding ScanSaved}">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <Ellipse />
+                                    <TextBlock Text="Raccourci de scan sauvegardé" />
+                                </StackPanel>
+                            </comp:NotchedBorder>
+                        </StackPanel>
+                    </comp:NotchedBorder>
+
                     <!-- Section : dépannage, pour sortir d'un écran vide sans toucher au registre -->
                     <TextBlock Classes="section-label" Text="Débogage" />
 

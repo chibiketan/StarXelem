@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+# Jeux de données générés et journaux d'entraînement (reproductibles depuis les scripts)
+data/
+runs/

@@ -5,6 +5,8 @@
     <Styles.Resources>
         <SolidColorBrush x:Key="Sx.BackgroundBrush" Color="#FF0B0D12" />
         <SolidColorBrush x:Key="Sx.SurfaceBrush" Color="#FF12151C" />
+        <!-- Surface à 92 % pour les fenêtres affichées par-dessus le jeu (popup du scan) : seul fond translucide de la charte. -->
+        <SolidColorBrush x:Key="Sx.OverlaySurfaceBrush" Color="#EB12151C" />
         <SolidColorBrush x:Key="Sx.ReliefBrush" Color="#FF1A1E27" />
         <SolidColorBrush x:Key="Sx.LineBrush" Color="#FF2A2F3A" />
         <SolidColorBrush x:Key="Sx.TextBrush" Color="#FFF2F4F8" />

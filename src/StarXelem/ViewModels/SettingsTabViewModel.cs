@@ -1,8 +1,11 @@
+using Avalonia.Input;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using StarXelem.Services;
+using StarXelem.Services.Scan;
 using StarXelem.ViewModels.Popup;
 using FluentAvalonia.UI.Controls;
 
@@ -16,6 +19,10 @@ public partial class SettingsTabViewModel : PageViewModelBase
     private const string ApiKeySettingName = "ApiKey";
     private readonly ISettingsService _settingsService;
     private readonly IGrpcDataCache _dataCache;
+    private readonly IScanSignatureOrchestrator _scanOrchestrator;
+    private readonly ISignatureReaderService _readerService;
+    private readonly IOverlayNotificationService _overlayService;
+    private readonly IJoystickTriggerService _joystickService;
     private readonly ILogger<SettingsTabViewModel> _logger;
 
     [ObservableProperty]
@@ -36,15 +43,72 @@ public partial class SettingsTabViewModel : PageViewModelBase
     [ObservableProperty]
     private bool _saved = false;
 
+    [ObservableProperty]
+    private bool _scanEnabled = true;
+
+    /// <summary>Déclencheur en cours d'édition (clavier ou joystick). <c>Enabled</c> est porté séparément par <see cref="ScanEnabled"/>.</summary>
+    [ObservableProperty]
+    private ScanTriggerSettings _scanTrigger = ScanTriggerSettings.Default;
+
+    [ObservableProperty]
+    private string? _scanError;
+
+    [ObservableProperty]
+    private bool _scanSaved;
+
+    [ObservableProperty]
+    private bool _isTriggerDeviceMissing;
+
+    public bool IsReaderAvailable => _readerService.IsAvailable;
+    public string? ReaderUnavailableReason => _readerService.UnavailableReason;
+
+    /// <summary>Fourni au contrôle de saisie pour capturer le prochain bouton de joystick pressé.</summary>
+    public Func<CancellationToken, Task<JoystickBinding?>> JoystickCaptureProvider { get; }
+
+    /// <summary>Suspend le déclencheur actif pendant la saisie d'un nouveau déclencheur (cf. TriggerCaptureBox).</summary>
+    public Action PauseTriggerAction { get; }
+
+    /// <summary>Réinstalle le déclencheur suspendu par <see cref="PauseTriggerAction"/>.</summary>
+    public Action ResumeTriggerAction { get; }
+
     public override string Name => "Paramètres";
     protected override string NavIconData => "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z";
     public override IVisualSourceViewModel Icon => new FluentIconVisualViewModel(FluentIcons.Common.Symbol.Settings);
 
-    public SettingsTabViewModel(ISettingsService settingsService, IGrpcDataCache dataCache, ILogger<SettingsTabViewModel> logger)
+    public SettingsTabViewModel(
+        ISettingsService settingsService,
+        IGrpcDataCache dataCache,
+        IScanSignatureOrchestrator scanOrchestrator,
+        ISignatureReaderService readerService,
+        IOverlayNotificationService overlayService,
+        IJoystickTriggerService joystickService,
+        ILogger<SettingsTabViewModel> logger)
     {
         _settingsService = settingsService;
         _dataCache = dataCache;
+        _scanOrchestrator = scanOrchestrator;
+        _readerService = readerService;
+        _overlayService = overlayService;
+        _joystickService = joystickService;
         _logger = logger;
+
+        JoystickCaptureProvider = ct => _joystickService.CaptureNextButtonAsync(ct);
+        PauseTriggerAction = _scanOrchestrator.PauseTriggers;
+        ResumeTriggerAction = _scanOrchestrator.ResumeTriggers;
+        _scanOrchestrator.TriggerStatusChanged += (_, _) => Dispatcher.UIThread.Post(UpdateTriggerStatus);
+        // La lecture devient possible une fois le Data.p4k chargé (icône de l'épingle) : l'avertissement suit.
+        _readerService.AvailabilityChanged += (_, _) => Dispatcher.UIThread.Post(UpdateReaderAvailability);
+    }
+
+    private void UpdateReaderAvailability()
+    {
+        OnPropertyChanged(nameof(IsReaderAvailable));
+        OnPropertyChanged(nameof(ReaderUnavailableReason));
+    }
+
+    private void UpdateTriggerStatus()
+    {
+        IsTriggerDeviceMissing = _scanOrchestrator.TriggerStatus == ScanTriggerStatus.DeviceNotConnected;
     }
 
     protected override async Task OnShowAsync()
@@ -57,6 +121,18 @@ public partial class SettingsTabViewModel : PageViewModelBase
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Impossible de charger la clé API depuis le service de paramètres");
+        }
+
+        try
+        {
+            var scanSettings = await ScanTriggerSettings.LoadAsync(_settingsService).ConfigureAwait(false);
+            ScanEnabled = scanSettings.Enabled;
+            ScanTrigger = scanSettings;
+            await Dispatcher.UIThread.InvokeAsync(UpdateTriggerStatus);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Impossible de charger les paramètres du déclencheur de scan");
         }
     }
 
@@ -124,5 +200,62 @@ public partial class SettingsTabViewModel : PageViewModelBase
         WeakReferenceMessenger.Default.Send(new ShowPopupMessage(
             showCloseButton: true,
             viewModel: new MessagePopupContentViewModel { Title = title, Message = message }));
+    }
+
+    [RelayCommand]
+    private async Task SaveScanHotkeyAsync()
+    {
+        ScanError = null;
+
+        var settings = ScanTrigger with { Enabled = ScanEnabled };
+
+        if (settings.Kind == ScanTriggerKind.Keyboard && settings.Modifiers == KeyModifiers.None)
+        {
+            ScanError = "Choisissez au moins un modificateur (Ctrl, Alt ou Shift).";
+            return;
+        }
+
+        if (settings.Kind == ScanTriggerKind.Joystick && settings.Joystick == null)
+        {
+            ScanError = "Aucun bouton de joystick sélectionné.";
+            return;
+        }
+
+        var (success, error) = await _scanOrchestrator.ApplySettingsAsync(settings).ConfigureAwait(false);
+        await Dispatcher.UIThread.InvokeAsync(UpdateTriggerStatus);
+
+        if (!success)
+        {
+            ScanError = error;
+            return;
+        }
+
+        ScanSaved = true;
+        await Task.Delay(2000).ConfigureAwait(false);
+        ScanSaved = false;
+    }
+
+    [RelayCommand]
+    private async Task TestScanAsync()
+    {
+        await _scanOrchestrator.RunOnceAsync().ConfigureAwait(false);
+    }
+
+    [RelayCommand]
+    private async Task TestOverlayAsync()
+    {
+        var desktop = Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime;
+        var bounds = desktop?.MainWindow?.Screens?.Primary?.WorkingArea ?? new Avalonia.PixelRect(0, 0, 1920, 1080);
+        var center = new Avalonia.PixelRect(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2, 10, 10);
+
+        var fakeCandidate = new Models.SignatureCandidate(21350, "21,350", center, 1.0);
+        var fakeRow = new Data.MineralSignatureEntity
+        {
+            MineralName = "Iron", MineralKey = "iron", Rarity = "Common",
+            MiningType = nameof(Services.Mining.MiningKind.ShipOrSurface),
+            BaseSignature = 4270, ClusterSize = 5, Signature = 21350,
+        };
+
+        await _overlayService.ShowAsync(new Models.SignatureMatch(fakeCandidate, new[] { fakeRow })).ConfigureAwait(false);
     }
 }

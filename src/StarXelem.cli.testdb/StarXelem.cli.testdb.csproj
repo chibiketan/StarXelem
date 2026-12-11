@@ -1,13 +1,20 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <TargetFramework>net10.0</TargetFramework>
+        <!-- SDK Windows requis par l'ancien OCR (Windows.Media.Ocr, dossier WindowsOcr), gardé ici pour comparaison au
+             banc après son retrait de l'application, qui cible net10.0. -->
+        <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
     </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\StarXelem\StarXelem.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Graine de la base de glyphes de l'ancien OCR (reconnaissance par gabarits). -->
+        <EmbeddedResource Include="WindowsOcr\scan-glyphs.json" LogicalName="WindowsOcr.scan-glyphs.json" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,0 +1,205 @@
+{
+  "format": 1,
+  "trainedAt": "2026-12-04T15:58:38+01:00",
+  "input": {
+    "name": "image",
+    "height": 32,
+    "width": 128,
+    "values": "luminance (R + G + B) / 3 divisée par 255"
+  },
+  "output": {
+    "name": "log_probs",
+    "blank": 0,
+    "alphabet": "0123456789,"
+  },
+  "crop": {
+    "left": 0.35,
+    "right": 5.95,
+    "top": -0.55,
+    "bottom": 0.85
+  },
+  "gameAssets": {
+    "channel": "LIVE",
+    "font": {
+      "file": "fonts_en.swf",
+      "sha256": "fc2d896123af5c2aebc68f93ec836145c5a84e0d8cacd2bf62664b9f8ac5d358"
+    },
+    "pinIcon": {
+      "file": "PU_mobiapp_icon_current_location.svg",
+      "sha256": "0945c926dc7bae06fc0b81a0fcf9e54ac520eb0d6c1faa20aa48b64f4f6c871d"
+    },
+    "badgeFonts": [
+      {
+        "export": "$Aldrich",
+        "scaleModifier": 0.86,
+        "styles": [
+          "s_anvl_hud",
+          "s_krig_hud",
+          "s_rsi_hud_2025",
+          "s_vncl_hud"
+        ],
+        "manufacturers": [
+          "ANVL",
+          "KRI",
+          "RSI",
+          "VNC"
+        ]
+      },
+      {
+        "export": "$BarlowCondensed-Regular",
+        "scaleModifier": 0.86,
+        "styles": [
+          "s_argo_hud",
+          "s_crus_hud"
+        ],
+        "manufacturers": [
+          "ARGO",
+          "CRUS"
+        ]
+      },
+      {
+        "export": "$Billboard",
+        "scaleModifier": 0.86,
+        "styles": [
+          "s_misc_hud"
+        ],
+        "manufacturers": [
+          "MIS"
+        ]
+      },
+      {
+        "export": "$Electrolize",
+        "scaleModifier": 0.87,
+        "styles": [
+          "s_cnou_hud",
+          "s_espr_hud",
+          "s_tmbl_hud"
+        ],
+        "manufacturers": [
+          "CNOU",
+          "ESPR",
+          "TMBL"
+        ]
+      },
+      {
+        "export": "$Low-Reg",
+        "scaleModifier": 0.96,
+        "styles": [
+          "s_drak_hud",
+          "s_grey_hud"
+        ],
+        "manufacturers": [
+          "DRAK",
+          "GLSN"
+        ]
+      },
+      {
+        "export": "$OrbitronMed",
+        "scaleModifier": 0.84,
+        "styles": [
+          "s_grin_hud"
+        ],
+        "manufacturers": [
+          "GRIN"
+        ]
+      },
+      {
+        "export": "$OutfitRegular",
+        "scaleModifier": 0.89,
+        "styles": [
+          "s_gama_hud",
+          "s_gama_hud_2026",
+          "s_xnaa_hud"
+        ],
+        "manufacturers": [
+          "GAM",
+          "XNAA"
+        ]
+      },
+      {
+        "export": "$Text1Bold",
+        "scaleModifier": 1,
+        "styles": [
+          "s_orig_hud",
+          "s_rsi_hud"
+        ],
+        "manufacturers": [
+          "ORIG",
+          "RSI"
+        ]
+      },
+      {
+        "export": "$Text1Book",
+        "scaleModifier": 1,
+        "styles": [
+          "s_mirai_hud"
+        ],
+        "manufacturers": [
+          "MIS"
+        ]
+      },
+      {
+        "export": "$Text1Med",
+        "scaleModifier": 1,
+        "styles": [
+          "s_banu_hud",
+          "s_mrai_hud"
+        ],
+        "manufacturers": [
+          "BANU",
+          "MIS"
+        ]
+      },
+      {
+        "export": "$Titillium-Reg",
+        "scaleModifier": 0.87,
+        "styles": [
+          "s_aegs_hud"
+        ],
+        "manufacturers": [
+          "AEG"
+        ]
+      }
+    ]
+  },
+  "training": {
+    "steps": 5000,
+    "batch": 256,
+    "seed": 2026,
+    "ema": 0.999,
+    "negatives": 0.2,
+    "measuredFontWeight": 1.0,
+    "synthAccuracy": 0.9609,
+    "negativesConfidentlyRead": 0.005,
+    "synthAccuracyByFont": {
+      "$Aldrich": 0.9733,
+      "$BarlowCondensed-Regular": 0.8967,
+      "$Billboard": 0.9133,
+      "$Electrolize": 0.98,
+      "$Low-Reg": 0.9667,
+      "$OrbitronMed": 0.9633,
+      "$OutfitRegular": 0.9767,
+      "$Text1Bold": 0.9833,
+      "$Text1Book": 0.9733,
+      "$Text1Med": 0.9833,
+      "$Titillium-Reg": 0.96
+    },
+    "real": {
+      "2160p": {
+        "correct": 22,
+        "truthCandidateCorrect": 22,
+        "total": 22
+      },
+      "1440p": {
+        "correct": 22,
+        "truthCandidateCorrect": 22,
+        "total": 22
+      },
+      "1080p": {
+        "correct": 20,
+        "truthCandidateCorrect": 20,
+        "total": 22
+      }
+    }
+  }
+}

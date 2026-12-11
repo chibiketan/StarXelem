@@ -43,6 +43,10 @@ public partial class App : Application
 
             // Gérer la configuration CLI (--screen, --screenshot, --close)
             _ = mainWindowVm.HandleLaunchConfigAsync();
+
+            // Démarre le raccourci global de scan de signature (fonctionne même si StarXelem n'a pas le focus)
+            _ = Services.GetRequiredService<Services.Scan.IScanSignatureOrchestrator>().StartAsync();
+            desktop.ShutdownRequested += (_, _) => Services.GetRequiredService<Services.Scan.IScanSignatureOrchestrator>().StopTriggers();
         }
 
         if (Design.IsDesignMode)

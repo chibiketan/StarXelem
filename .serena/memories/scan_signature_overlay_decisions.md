@@ -1,5 +1,10 @@
 # Scan de signature radar — décisions techniques (2026-09-07)
 
+> **Mise à jour 2026-12-04** : l'OCR Windows est retiré de l'application. La lecture passe par
+> `BadgeSignatureReaderService` (détecteur d'épingle + lecteur ONNX, interface `ISignatureReaderService`) ; l'application
+> est revenue en `net10.0`, et l'ancien OCR ne vit plus que dans le CLI (`src/StarXelem.cli.testdb/WindowsOcr/`, TFM
+> Windows 10.0.19041) pour comparaison au banc. Voir `Documents/Plans/2026-12-04-scan-lecteur-police-jeu.md`.
+
 Fonctionnalité : raccourci global → capture GDI de la fenêtre Star Citizen → OCR Windows → recherche
 dans la table `MineralSignatures` → overlay borderless "N× Minéral". Plan complet :
 `Documents/Plans/2026-09-07-scan-signature-overlay.md`. Table de référence : `Documents/Datafiles/MineralSignatures.md`.

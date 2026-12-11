@@ -1,11 +1,54 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Microsoft.Data.Sqlite;
 using StarXelem.Cli.TestDb;
 using StarXelem.Data;
 using StarXelem.Models;
 using StarXelem.Services;
+using StarXelem.Services.Mining;
+using StarXelem.Cli.TestDb;
+
+if (args.Length > 0 && args[0] == "scan-image")
+{
+    var scanLoggerFactory = LoggerFactory.Create(b =>
+    {
+        b.SetMinimumLevel(Environment.GetEnvironmentVariable("STARXELEM_SCAN_VERBOSE") == "1" ? LogLevel.Debug : LogLevel.Warning);
+        b.AddConsole();
+    });
+    return await ScanImageCommand.RunAsync(args[1..], scanLoggerFactory);
+}
+
+if (args.Length > 0 && args[0] == "scan-template")
+{
+    var scanLoggerFactory = LoggerFactory.Create(b =>
+    {
+        b.SetMinimumLevel(Environment.GetEnvironmentVariable("STARXELEM_SCAN_VERBOSE") == "1" ? LogLevel.Debug : LogLevel.Warning);
+        b.AddConsole();
+    });
+    return await ScanTemplateCommand.RunAsync(args[1..], scanLoggerFactory);
+}
+
+if (args.Length > 0 && args[0] == "scan-detect")
+{
+    return ScanDetectCommand.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "scan-read")
+{
+    return ScanReadCommand.Run(args[1..]);
+}
+
+if (args.Length > 0 && args[0] == "scan-assets")
+{
+    var assetsLoggerFactory = LoggerFactory.Create(b =>
+    {
+        b.SetMinimumLevel(LogLevel.Warning);
+        b.AddConsole();
+    });
+    return await ScanAssetsCommand.RunAsync(args[1..], assetsLoggerFactory);
+}
 
 await RunAsync();
+return 0;
 
 async Task RunAsync()
 {
@@ -21,7 +64,8 @@ async Task RunAsync()
     var p4kService = new P4kService(p4kLogger);
     var settingsLogger = loggerFactory.CreateLogger<RegistrySettingsService>();
     var factory = new DbContextFactory();
-    var dbService = new LocalDatabaseService(p4kService, dbLogger, new RegistrySettingsService(settingsLogger), factory, autoRebuild: false);
+    var mineralSignatureExtractor = new MineralSignatureExtractor(p4kService, loggerFactory.CreateLogger<MineralSignatureExtractor>());
+    var dbService = new LocalDatabaseService(p4kService, dbLogger, new RegistrySettingsService(settingsLogger), factory, mineralSignatureExtractor, autoRebuild: false);
 
     var probeFps = args.Contains("--probe-fps");
     var positionalArgs = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToArray();
