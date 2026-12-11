@@ -99,8 +99,11 @@ public partial class ItemsTabViewModel : PageViewModelBase
     public ColumnFilterViewModel TypeFilter { get; } = new();
     /// <summary>Filtre par valeurs de la colonne Emplacement.</summary>
     public ColumnFilterViewModel LocationFilter { get; } = new();
+    /// <summary>Filtre par valeurs de la colonne Taille (équipements de vaisseau), rangées S1, S2… S10.</summary>
+    public ColumnFilterViewModel SizeFilter { get; } = new() { LabelComparer = ColumnFilterViewModel.NumericLabelComparer };
     public ColumnHeaderViewModel NameColumn { get; }
     public ColumnHeaderViewModel TypeColumn { get; }
+    public ColumnHeaderViewModel SizeColumn { get; }
     public ColumnHeaderViewModel LocationColumn { get; }
     public ColumnHeaderViewModel QuantityColumn { get; }
     /// <summary>Quantité réellement contenue par un conteneur de ressource (64 cSCU dans une caisse de 1 SCU).</summary>
@@ -193,6 +196,7 @@ public partial class ItemsTabViewModel : PageViewModelBase
         _clientService.OnStatusChanged += (sender, status) => { OnConnectedStatusChanged(status); };
         NameColumn = CreateColumn("Nom", ItemSortColumn.Name);
         TypeColumn = CreateColumn("Type", ItemSortColumn.Type, TypeFilter);
+        SizeColumn = CreateColumn("Taille", ItemSortColumn.Size, SizeFilter);
         LocationColumn = CreateColumn("Emplacement", ItemSortColumn.Location, LocationFilter);
         QuantityColumn = CreateColumn("Qté", ItemSortColumn.Quantity);
         ContentColumn = CreateColumn("Contenu", ItemSortColumn.Content);
@@ -204,6 +208,7 @@ public partial class ItemsTabViewModel : PageViewModelBase
             ScheduleFilters(TypeFilterDelay);
         };
         LocationFilter.SelectionChanged += (_, _) => ScheduleFilters(TypeFilterDelay);
+        SizeFilter.SelectionChanged += (_, _) => ScheduleFilters(TypeFilterDelay);
 
         // Initialize options for multi-select type
         _searchTypeList = new ObservableCollection<FilterTypeOption>(
@@ -485,6 +490,11 @@ public partial class ItemsTabViewModel : PageViewModelBase
             .Select(item => item.ItemType)
             .Distinct()
             .Select(type => KeyValuePair.Create(type.ToString(), ItemTypeLabels.Get(type))));
+        SizeFilter.SetOptions(items
+            .Select(item => item.EquipmentSizeText)
+            .OfType<string>()
+            .Distinct()
+            .Select(size => KeyValuePair.Create(size, size)));
 
         _typesByFrequency = items
             .GroupBy(item => item.ItemType)
@@ -617,6 +627,7 @@ public partial class ItemsTabViewModel : PageViewModelBase
             Types: TypeFilter.GetSelectedKeys(),
             SubType: _selectedSubType,
             Locations: LocationFilter.GetSelectedKeys(),
+            Sizes: SizeFilter.GetSelectedKeys(),
             SortColumn: _activeSortColumn == null ? null : _sortColumns[_activeSortColumn],
             SortDescending: _activeSortColumn?.IsSortedDescending ?? false);
 
@@ -683,10 +694,12 @@ public partial class ItemsTabViewModel : PageViewModelBase
         bool InTypes(ItemFilterRow row) => criteria.Types == null || criteria.Types.Contains(row.Item.ItemType.ToString());
         bool InSubType(ItemFilterRow row) => criteria.SubType == null || row.Item.ItemSubType == criteria.SubType;
         bool InLocations(ItemFilterRow row) => criteria.Locations == null || (row.Location != null && criteria.Locations.Contains(row.Location.Key));
+        bool InSizes(ItemFilterRow row) => criteria.Sizes == null || (row.Item.EquipmentSizeText is { } size && criteria.Sizes.Contains(size));
 
-        var typeBase = matchingText.Where(InLocations).ToList();
+        var typeBase = matchingText.Where(row => InLocations(row) && InSizes(row)).ToList();
         var subTypeBase = typeBase.Where(InTypes).ToList();
-        var locationBase = matchingText.Where(row => InTypes(row) && InSubType(row)).ToList();
+        var locationBase = matchingText.Where(row => InTypes(row) && InSubType(row) && InSizes(row)).ToList();
+        var sizeBase = matchingText.Where(row => InTypes(row) && InSubType(row) && InLocations(row)).ToList();
         var displayed = SortRows(subTypeBase.Where(InSubType), criteria).Select(row => row.Item).ToList();
 
         return new ItemFilterOutcome(
@@ -694,7 +707,8 @@ public partial class ItemsTabViewModel : PageViewModelBase
             items.Count,
             CountByKey(typeBase, row => row.Item.ItemType.ToString()),
             CountByKey(subTypeBase, row => row.Item.ItemSubType.ToString()),
-            CountByKey(locationBase.Where(row => row.Location != null), row => row.Location!.Key));
+            CountByKey(locationBase.Where(row => row.Location != null), row => row.Location!.Key),
+            CountByKey(sizeBase.Where(row => row.Item.EquipmentSizeText != null), row => row.Item.EquipmentSizeText!));
     }
 
     /// <summary>Libellé générique du jeu pour les objets sans nom (cheveux, sourcils, pièces techniques…).</summary>
@@ -724,6 +738,7 @@ public partial class ItemsTabViewModel : PageViewModelBase
         {
             ItemSortColumn.Name => SortByText(rows, row => row.Name, criteria.SortDescending),
             ItemSortColumn.Type => SortByText(rows, row => row.Item.ItemTypeLabel, criteria.SortDescending),
+            ItemSortColumn.Size => SortByNumber(rows, row => (ulong?)row.Item.EquipmentSize, criteria.SortDescending),
             ItemSortColumn.Location => SortByLocation(rows, criteria.SortDescending),
             ItemSortColumn.Quantity => SortByNumber(rows, row => row.Item.StackSize, criteria.SortDescending),
             ItemSortColumn.Content => SortByNumber(rows, row => row.Item.ContentQuantity, criteria.SortDescending),
@@ -758,6 +773,7 @@ public partial class ItemsTabViewModel : PageViewModelBase
     {
         TypeFilter.UpdateCounts(outcome.TypeCounts);
         LocationFilter.UpdateCounts(outcome.LocationCounts);
+        SizeFilter.UpdateCounts(outcome.SizeCounts);
         SyncChips(TypeChips, BuildTypeChipStates(outcome.TypeCounts), ToggleTypeChip);
         SyncChips(SubTypeChips, BuildSubTypeChipStates(outcome.SubTypeCounts), ToggleSubTypeChip);
 
@@ -887,6 +903,7 @@ public partial class ItemsTabViewModel : PageViewModelBase
     {
         Name,
         Type,
+        Size,
         Location,
         Quantity,
         Content,
@@ -899,6 +916,7 @@ public partial class ItemsTabViewModel : PageViewModelBase
         HashSet<string>? Types,
         EItemSubType? SubType,
         HashSet<string>? Locations,
+        HashSet<string>? Sizes,
         ItemSortColumn? SortColumn,
         bool SortDescending);
 
@@ -909,7 +927,8 @@ public partial class ItemsTabViewModel : PageViewModelBase
         int TotalCount,
         Dictionary<string, int> TypeCounts,
         Dictionary<string, int> SubTypeCounts,
-        Dictionary<string, int> LocationCounts);
+        Dictionary<string, int> LocationCounts,
+        Dictionary<string, int> SizeCounts);
 
     private sealed record ChipState(string? Key, string Label, int Count, bool IsSelected);
 

@@ -12,6 +12,7 @@ Version SC : 4.10.3
 - « Où le trouver » : lieux de chaque minerai par système
 - « Meilleur loadout » : le meilleur de chacun de tes vaisseaux avec tes équipements, puis ceux à acquérir, selon masse max, extraction ou instabilité
 - Blueprints : une ressource minable en vaisseau ouvre l'écran Minage
+- Objets : colonne Taille des équipements de vaisseau, triable et filtrable
 
 ### Modifié
 - Application allégée d'environ 24 Mo

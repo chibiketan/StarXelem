@@ -113,6 +113,12 @@ public partial class ItemViewModel : ViewModelBase
     /// <summary>Taille de l'équipement (« S3 »), ou « — » si elle est inconnue.</summary>
     public string EquipmentSizeLabel => _scItem?.Size is > 0 and var size ? $"S{size}" : "—";
 
+    /// <summary>Taille d'un équipement de vaisseau (arme, composant…), pour la colonne Taille de la liste ; <c>null</c> pour les autres objets.</summary>
+    public int? EquipmentSize => IsShipEquipment && _scItem?.Size is > 0 and var size ? size : null;
+
+    /// <summary>« S3 » pour la colonne Taille, ou <c>null</c>.</summary>
+    public string? EquipmentSizeText => EquipmentSize is { } size ? $"S{size}" : null;
+
     /// <summary>Grade de l'équipement (A à E), ou <c>null</c> s'il n'en a pas.</summary>
     public string? EquipmentGrade => _scItem?.Grade is > 0 and var grade ? ((char)('A' + grade - 1)).ToString() : null;
 
