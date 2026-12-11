@@ -16,6 +16,10 @@
 - [ ] Dans la liste des missions accrochées à un pool, trouver une mise en perspective des missions inactives/pas prêtes
 - [ ] Permettre la navigation vers les missions en cliquant sur le nom
 
+## Ecran minage
+- [ ] Valider les contrôles `mx-` de l'écran Minage avec la charte graphique (`Style/SxTheme.axaml`, conventions de design, tokens) : les intégrer à la charte ou les remplacer par ses contrôles
+- [ ] Valider le style `res-link` des liens vers l'écran Minage dans l'écran Blueprints (or et souligné au survol) avec la charte graphique
+
 ## Ecran liste des missions
 - [ ] Ajouter la notion de mission d'introduction utilisée par les générateurs (exemple battaglia_generator.xml). Ces missions ne sont faisables qu'une seule et unique foisn mais sans qu'une condition soit présente pour la rendre inaccessible à un moment donné.
 - [ ] Ajouter les liaisons entre les missions quand elles sont hiérarchiquement liées (par tag, pas introduction ou autre)
