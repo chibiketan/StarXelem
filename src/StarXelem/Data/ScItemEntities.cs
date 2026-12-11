@@ -35,6 +35,12 @@ public class ScItemEntity
     /// </summary>
     public string? ContainedResourceRef { get; set; }
 
+    /// <summary>
+    /// Capacité du composant <c>ResourceContainer</c> en µSCU (sac de minage, caisse, réservoir), ou null : sert au taux de remplissage
+    /// affiché pour le contenu lu dans le snapshot de l'objet.
+    /// </summary>
+    public long? ContainerCapacityMicroScu { get; set; }
+
     public string? ManufacturerId { get; set; }
 
     [ForeignKey("ManufacturerId")]

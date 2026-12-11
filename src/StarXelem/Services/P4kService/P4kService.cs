@@ -782,6 +782,20 @@ public class P4kService : IP4kService, INotifyPropertyChanged
         return records.Select(r => r.Record).ToList();
     }
 
+    public async Task<List<DataCoreTypedRecord>> GetAllResourceTypes()
+    {
+        await LoadDatabaseIfNeeded().ConfigureAwait(false);
+
+        var records = _EntityClassDict.Values
+            .Where(r => r.Record.Data is ResourceType)
+            .ToList();
+
+        // Le nom localisé (displayName) est une propriété directe : la profondeur 1 suffit.
+        await Task.WhenAll(records.Select(r => r.depth < 1 ? UpdateCacheRecordWithDepth(r, 1) : Task.CompletedTask)).ConfigureAwait(false);
+
+        return records.Select(r => r.Record).ToList();
+    }
+
     /// <summary>
     /// Récupère un enregistrement arbitraire par son CigGuid via le DataForge.
     /// Utile pour charger des records qui ne sont pas des EntityClassDefinition (ResourceType, MineableComposition, etc.)

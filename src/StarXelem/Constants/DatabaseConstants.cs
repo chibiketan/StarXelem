@@ -10,5 +10,6 @@ public static class DatabaseConstants
     // 7 : ScItems.ContainedResourceRef (ressource contenue, pour relier l'inventaire aux coûts des blueprints).
     // 8 : qualité minimale des coûts « ressource » (seuls les coûts « objet » la lisaient).
     // 9 : table MineralSignatures (scan de signature radar).
-    public const int DatabaseVersion = 9;
+    // 10 : table Resources remplie (clé CRC32C du GUID, nom du contenu des conteneurs) et ScItems.ContainerCapacityMicroScu.
+    public const int DatabaseVersion = 10;
 }
