@@ -2,13 +2,16 @@
 Version SC : 4.10.3
 
 ### Ajouté
-- Scan de signature radar : un raccourci clavier ou un bouton de joystick lit la signature affichée par le HUD et indique en surimpression les minéraux qui y correspondent (ex. « 5× Iron »). Le jeu doit être en mode fenêtré sans bordure
-- Lecture par un modèle entraîné sur les polices du jeu : toutes résolutions, tous constructeurs de vaisseau, en une fraction de seconde
-- La valeur lue est rappelée dans la popup pour la comparer à celle du HUD ; une signature inconnue s'affiche avec les signatures connues les plus proches
-- Minage à la main et au véhicule terrestre : la popup indique quand la signature est commune à plusieurs minéraux
-- Section « Scan de signature » dans les paramètres : choix du déclencheur, test du scan et de la popup
-- Contenu des sacs de minage, caisses et réservoirs dans le détail d'un objet : ressource, qualité, quantité et remplissage
-- Soute minière des vaisseaux miniers dans le détail d'un objet
+- Scan de signature radar : un raccourci clavier ou un bouton de joystick lit la signature du HUD et indique en surimpression les minéraux correspondants (ex. « 5× Iron »). Jeu en fenêtré sans bordure
+- Lecture par un modèle entraîné sur les polices du jeu : toutes résolutions, tous constructeurs, en une fraction de seconde
+- Valeur lue rappelée dans la popup ; une signature inconnue affiche les plus proches
+- Minage à la main et au véhicule : la popup signale une signature commune à plusieurs minéraux
+- Paramètres « Scan de signature » : déclencheur, test du scan et de la popup
+- Détail d'un objet : contenu des sacs de minage, caisses et réservoirs (ressource, qualité, quantité, remplissage) et soute minière des vaisseaux
+- Écran Minage : rocher minable en vaisseau, composition, masse et gadget ; le loadout (un de tes vaisseaux ou tout vaisseau du jeu) indique s'il brise le rocher, sa masse max, la résistance et l'instabilité
+- « Où le trouver » : lieux de chaque minerai par système
+- « Meilleur loadout » : le meilleur de chacun de tes vaisseaux avec tes équipements, puis ceux à acquérir, selon masse max, extraction ou instabilité
+- Blueprints : une ressource minable en vaisseau ouvre l'écran Minage
 
 ### Modifié
 - Application allégée d'environ 24 Mo
