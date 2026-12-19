@@ -1,3 +1,9 @@
+## [0.4.1]
+Version SC : 5.0.0
+
+### Modifié
+- Mise à jour de StarBreaker pour prendre en charge la version 5.0.0 de Star Citizen
+
 ## [0.4.0]
 Version SC : 4.10.3
 
