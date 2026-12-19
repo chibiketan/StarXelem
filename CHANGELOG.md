@@ -1,3 +1,9 @@
+## [0.4.2]
+Version SC : 5.0.0
+
+### Corrigé
+- Changement du service utilisé pour récupérer la liste des inventaires
+
 ## [0.4.1]
 Version SC : 5.0.0
 
