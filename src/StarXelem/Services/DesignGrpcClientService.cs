@@ -65,11 +65,6 @@ public class DesignGrpcClientService : IGrpcClientService
         return Task.FromResult<IList<EntityStowContext>>(new List<EntityStowContext>());
     }
     
-    public Task<IList<Inventory>> QueryInventoryById(String id)
-    {
-        return Task.FromResult<IList<Inventory>>(new List<Inventory>());
-    }
-
     public Task<string?> GetPlayerName(ulong playerId)
     {
         return Task.FromResult($"TestPlayer:{playerId}");

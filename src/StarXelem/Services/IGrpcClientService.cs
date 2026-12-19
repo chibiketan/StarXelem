@@ -27,7 +27,6 @@ public interface IGrpcClientService
     Task<IList<EntityNodeProperties>> QueryGraphByGeidListWithoutOwner(IList<ulong> geidList);
     // Task<IList<EntityStowContext>> QueryStowContextByGeidList(IList<ulong> geidList);
     // Task<IList<EntityStowContext>> QueryStowContextByOwnerId(ulong ownerId);
-    Task<IList<Inventory>> QueryInventoryById(String id);
     Task<string?> GetPlayerName(ulong playerId);
     Task<IList<InventoryNodeProperties>> QueryInventories();
     Task TestRequest();

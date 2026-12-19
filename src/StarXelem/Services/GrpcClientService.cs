@@ -835,113 +835,30 @@ public class GrpcClientService : IGrpcClientService
     //     return response.Body.Results;
     // }
     
-    public async Task<IList<Inventory>> QueryInventoryById(String id)
-    {
-        // var filter = new Sc.External.Services.Entitygraph.V1.PropertyFilter
-        // {
-        //     Operator = ComparisonOperator.NotEqual,
-        //     Property = "id",
-        // };
-        // filter.Values.Add(new ScalarValue {StringValue = id});
-
-        var filter = new Sc.External.Services.Entitygraph.V1.PropertyFilter
-        {
-            Operator = ComparisonOperator.Equal,
-            Property = "ownerId",
-        };
-        filter.Values.Add(new ScalarValue {UnsignedBigintValue = _playerInfo?.Player.Geid ?? 0});
-
-        var service = new EntityGraphService.EntityGraphServiceClient(_callInvoker);
-
-        
-        InventoryQueryRequest request = new()
-        {
-            Body = new InventoryQueryRequestBody
-            {
-                Query = new InventoryQuery
-                {
-                    Filter = new InventoryFilter
-                    {
-                        PropertyFilter = filter
-                    },
-                    Pagination = new PaginationArguments
-                    {
-                        First = 1024,
-                        After = ""
-                    },
-                    // Tree = new InventoryTreeFilter
-                    // {
-                    //     // InventoryId = "3490636 373",
-                    //     //EntityGeid = 3490636373,
-                    //     // Filter = new InventoryFilter
-                    //     // {
-                    //     //     PropertyFilter = filter
-                    //     // }
-                    // }
-                }
-            }
-        };
-
-        await semaphoreSlim.WaitAsync();
-        var result = new List<Inventory>(1024);
-        InventoryQueryResponse? response = null;
-        try
-        {
-            do
-            {
-                if (null != response)
-                {
-                    request.Body.Query.Pagination.After = response.Body.PageInfo.EndCursor;
-                }
-                
-                response = await service.InventoryQueryAsync(request, _authHeaders, deadline: DateTime.UtcNow.AddSeconds(10));
-                result.AddRange(response.Body.Results);
-            } while (response.Body.PageInfo.HasNextPage);
-        }
-        finally
-        {
-            semaphoreSlim.Release();
-        }
-
-
-        return result;
-    }
-
     
     public async Task<IList<InventoryNodeProperties>> QueryInventories()
     {
-        var request = new InventoryQueryRequest
+        var request = new GetInventoriesByHolderRequest()
         {
-            Body = new InventoryQueryRequestBody()
+            Body = new GetInventoriesByHolderRequestBody()
             {
-                Query = new InventoryQuery
-                {
-                    Filter = new InventoryFilter
-                    {
-                        PropertyFilter = new Sc.External.Services.Entitygraph.V1.PropertyFilter
-                        {
-                            Property = "ownerId",
-                            Operator = ComparisonOperator.Equal,
-                            Values = { new ScalarValue {UnsignedBigintValue =  _playerInfo.Player.Geid} }
-                        }
-                    }
-                }
+                Holder = _playerInfo?.Player.Geid ?? 0
             }
         };
         
         var service = new EntityGraphService.EntityGraphServiceClient(_callInvoker);
         await semaphoreSlim.WaitAsync();
-        InventoryQueryResponse response;
+        GetInventoriesByHolderResponse response;
         try
         {
-            response = await service.InventoryQueryAsync(request, _authHeaders, deadline: DateTime.UtcNow.AddSeconds(10));
+            response = await service.GetInventoriesByHolderAsync(request, _authHeaders, deadline: DateTime.UtcNow.AddSeconds(10));
         }
         finally
         {
             semaphoreSlim.Release();
         }
 
-        return response.Body.Results.Select( n => n.Properties).ToList();
+        return response.Body.Inventories.Select( n => n.Properties).ToList();
     }
     
     
