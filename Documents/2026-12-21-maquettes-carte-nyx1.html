@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>StarXelem — écran Carte de Nyx I, maquette A v2</title>
+<style>
+  :root {
+    --bg: #0B0D12; --surface: #12151C; --overlay: #12151CEB; --relief: #1A1E27; --line: #2A2F3A;
+    --text: #F2F4F8; --secondary: #A4ACBA; --muted: #8A93A5;
+    --accent: #E8B04A; --accent-soft: #E8B04A24; --accent-strong: #E8B04A55; --on-accent: #0B0D12;
+    --success: #4FD1A5; --warning: #F08A4B; --danger: #F2666A; --info: #6CB6FF; --neutral: #A4ACBA;
+    --sans: "IBM Plex Sans", Inter, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #06070A; color: var(--text); font: 13px/1.45 var(--sans); padding: 32px; }
+  .doc { max-width: 1464px; }
+  .doc h1 { font-size: 30px; font-weight: 600; margin: 0 0 4px; }
+  .doc .sub { color: var(--secondary); margin: 0 0 8px; max-width: 1120px; }
+  .doc h2 { font-size: 20px; font-weight: 600; margin: 48px 0 6px; }
+  .doc h3 { font-size: 16px; font-weight: 600; margin: 28px 0 6px; }
+  .doc .note { color: var(--muted); font-size: 12px; margin: 0 0 14px; max-width: 1120px; }
+  .warn { color: var(--warning); }
+
+  .n { clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c))); }
+  .c7 { --c: 7px; } .c9 { --c: 9px; } .c11 { --c: 11px; } .c12 { --c: 12px; } .c14 { --c: 14px; } .c18 { --c: 18px; }
+
+  .app { display: flex; gap: 12px; padding: 12px; background: var(--bg); width: 1464px; height: 860px; }
+  .nav { --c: 18px; width: 64px; background: var(--surface); padding: 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
+  .logo { width: 34px; height: 34px; margin-bottom: 10px; display: grid; place-items: center; color: var(--accent); font: 600 15px var(--mono); border: 1.5px solid var(--accent); }
+  .navb { --c: 9px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--secondary); position: relative; }
+  .navb.on { background: var(--accent-soft); color: var(--accent); }
+  .navb svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .navtip { position: absolute; left: 52px; top: 10px; background: var(--surface); border: 1px solid var(--line); color: var(--text); font-size: 12px; padding: 3px 9px; white-space: nowrap; z-index: 5; }
+  .main { flex: 1; display: flex; gap: 12px; min-width: 0; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+  .block { --c: 18px; background: var(--surface); position: relative; min-height: 0; }
+  .pad { padding: 20px; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .title { font-size: 20px; font-weight: 600; }
+  .t16 { font-size: 16px; font-weight: 600; }
+  .t30 { font-size: 30px; font-weight: 600; line-height: 1.15; }
+  .cap { font-size: 12px; color: var(--secondary); }
+  .muted { color: var(--muted); }
+  .sec { color: var(--secondary); }
+  .count { font: 11px var(--mono); color: var(--muted); }
+  .mono { font-family: var(--mono); }
+  .acc { color: var(--accent); }
+  .grow { flex: 1; }
+
+  .fw { --c: 11px; background: var(--line); padding: 1px; }
+  .f { --c: 10px; background: var(--bg); height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 12px; white-space: nowrap; overflow: hidden; color: var(--muted); }
+  .fw.sm { --c: 9px; } .fw.sm .f { --c: 8px; height: 32px; padding: 0 10px; font-size: 12px; }
+  .f svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; flex: none; }
+
+  .btn { --c: 11px; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; background: var(--relief); color: var(--text); font-weight: 500; white-space: nowrap; flex: none; }
+  .btn.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .btn.on { background: var(--accent-soft); color: var(--accent); }
+  .btn.small { --c: 9px; height: 34px; padding: 0 12px; font-size: 12px; }
+  .btn.icon { width: 44px; padding: 0; }
+  .btn.small.icon { width: 34px; }
+  .btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .dot { width: 8px; height: 8px; border-radius: 4px; background: currentColor; display: inline-block; flex: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { height: 34px; border-radius: 17px; border: 1px solid var(--line); padding: 0 13px; display: inline-flex; align-items: center; gap: 6px; color: var(--secondary); font-size: 12px; white-space: nowrap; }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent-strong); color: var(--accent); }
+  .chip .count { color: inherit; opacity: .8; }
+  .chip .sw { width: 9px; height: 9px; border-radius: 5px; }
+  .chip.off { color: var(--muted); border-style: dashed; }
+  .frow { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: start; margin-bottom: 10px; }
+  .frow > .cap { padding-top: 8px; }
+
+  .badge { --c: 7px; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--neutral); background: #A4ACBA24; }
+  .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .b-success { color: var(--success); background: #4FD1A524; } .b-warning { color: var(--warning); background: #F08A4B24; }
+  .b-danger { color: var(--danger); background: #F2666A24; } .b-info { color: var(--info); background: #6CB6FF24; }
+  .b-accent { color: var(--accent); background: var(--accent-soft); }
+
+  .card { --c: 14px; background: var(--relief); padding: 12px 14px; }
+  .val { font: 500 22px var(--mono); }
+  .val small { font-size: 13px; color: var(--secondary); margin-left: 4px; font-family: var(--sans); }
+  .vl { font-size: 13px; color: var(--secondary); margin-top: 2px; }
+  .vp { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; }
+  .kv .k { color: var(--secondary); font-size: 12px; align-self: center; }
+  .kv .v { font-family: var(--mono); text-align: right; }
+  .hr { height: 1px; background: var(--line); margin: 14px 0; }
+  .link { --c: 9px; background: var(--relief); padding: 8px 10px; display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; margin-bottom: 6px; }
+  .link.hov { background: var(--accent-soft); }
+  .link.hov .nm { color: var(--accent); }
+  .pin { --c: 7px; width: 24px; height: 24px; display: grid; place-items: center; background: #6CB6FF24; color: var(--info); flex: none; }
+  .pin.me { background: var(--accent-soft); color: var(--accent); }
+  .pin svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .toggle { width: 30px; height: 16px; border-radius: 8px; background: var(--line); position: relative; flex: none; display: inline-block; }
+  .toggle::after { content: ""; position: absolute; width: 12px; height: 12px; border-radius: 6px; background: var(--secondary); top: 2px; left: 2px; }
+  .toggle.on { background: var(--accent-strong); } .toggle.on::after { left: 16px; background: var(--accent); }
+  .tgl { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--secondary); margin: 6px 0; }
+  .range { position: relative; height: 4px; border-radius: 2px; background: var(--line); margin: 14px 6px 6px; }
+  .range i { position: absolute; height: 4px; border-radius: 2px; background: var(--accent); }
+  .range b { position: absolute; top: -6px; width: 16px; height: 16px; border-radius: 8px; background: var(--accent); margin-left: -8px; }
+
+  /* liste d'amas */
+  .li { --c: 9px; display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; }
+  .li.sel { background: var(--accent-soft); }
+  .li.sel .ln { color: var(--accent); font-weight: 600; }
+  .li .sw { width: 10px; height: 10px; border-radius: 5px; }
+  .ln { font-size: 13px; }
+  .ls { font-size: 12px; color: var(--muted); }
+  .lr { text-align: right; font: 12px var(--mono); color: var(--secondary); }
+
+  table { border-collapse: collapse; width: 100%; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--secondary); padding: 0 10px; height: 38px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 0 10px; height: 34px; border-bottom: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
+  td.r, th.r { text-align: right; }
+  td.m { font-family: var(--mono); }
+  tr.sel td { background: var(--accent-soft); }
+  tr.sel td:first-child { font-weight: 600; color: var(--accent); }
+
+  /* carte */
+  .mapwrap { position: relative; overflow: hidden; }
+  .mapwrap svg.map { display: block; }
+  .mapctl { position: absolute; display: flex; flex-direction: column; gap: 6px; }
+  .mapinfo { position: absolute; font: 11px var(--mono); color: var(--secondary); background: var(--overlay); padding: 4px 8px; }
+  .float { --c: 12px; position: absolute; background: var(--line); padding: 1px; box-shadow: 0 8px 24px #0008; }
+  .float > div { --c: 11px; background: var(--surface); padding: 14px 16px; }
+  .legend-map { position: absolute; background: var(--overlay); padding: 8px 10px; font-size: 11px; color: var(--secondary); display: grid; grid-template-columns: auto auto; gap: 3px 14px; }
+  .legend-map span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* overlay */
+  .game { width: 560px; height: 260px; position: relative; overflow: hidden; background: radial-gradient(ellipse at 40% 80%, #4a3b2c, #1e2430 60%, #0c1018); }
+  .ov { position: absolute; width: 300px; }
+  .ovtab { --c: 9px; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; background: var(--accent); color: var(--on-accent); font: 600 16px var(--mono); }
+  .ovtab.warn { background: var(--warning); }
+  .ovtab.neutral { background: var(--neutral); }
+  .ovtab .u { font: 600 12px var(--sans); }
+  .ovbody { --c: 9px; background: var(--line); padding: 1px; margin-top: -1px; }
+  .ovbody > div { --c: 8px; background: var(--overlay); padding: 10px 12px; }
+  .ovname { font-size: 14px; font-weight: 500; }
+  .ovgrid { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 6px; font-size: 12px; }
+  .ovgrid .k { color: var(--secondary); }
+  .ovgrid .v { font: 500 14px var(--mono); }
+  .ovage { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .ovage.w { color: var(--warning); }
+  .turn { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 500; color: var(--accent); }
+  .turn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .q { --c: 14px; background: var(--relief); padding: 14px 18px; margin-bottom: 10px; max-width: 1120px; }
+  .q b { font-weight: 600; }
+  .q .opts { color: var(--secondary); font-size: 12px; margin-top: 4px; }
+  .num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 10px; background: #B377FF; color: #fff; font: 600 11px var(--sans); margin-right: 8px; vertical-align: 1px; }
+  .prog { height: 4px; border-radius: 2px; background: var(--line); position: relative; }
+  .prog i { position: absolute; left: 0; top: 0; height: 4px; border-radius: 2px; background: var(--accent); }
+  .calc { position: absolute; left: 50%; transform: translateX(-50%); }
+  .calc .row { display: flex; gap: 14px; align-items: flex-start; }
+  .calc .act { --c: 11px; width: 44px; height: 44px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+  .calc .act.neutral { background: #A4ACBA24; color: var(--neutral); }
+  .calc .act.warn { background: #F08A4B24; color: var(--warning); }
+  .calc .act.danger { background: #F2666A24; color: var(--danger); }
+  .calc .act svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .btn.dis { color: var(--muted); opacity: .55; }
+  .states { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 12px; max-width: 1464px; }
+  .ann { position: absolute; width: 20px; height: 20px; border-radius: 10px; background: #B377FF; color: #fff; font: 600 11px var(--sans); display: grid; place-items: center; z-index: 9; }
+  .legend { display: grid; grid-template-columns: 22px 1fr; gap: 8px 10px; max-width: 1180px; margin-top: 18px; font-size: 13px; color: var(--secondary); }
+  .legend .num { margin: 0; }
+  .legend b { color: var(--text); font-weight: 600; }
+  .zooms { display: flex; gap: 12px; }
+  .zooms > div { flex: 1; }
+  .scroll { overflow: hidden; }
+  .lay { --c: 9px; display: grid; grid-template-columns: 16px 10px 1fr auto; gap: 8px; align-items: center; padding: 5px 8px; font-size: 13px; }
+  .lay.grp { font-weight: 600; color: var(--secondary); font-size: 12px; padding-top: 10px; }
+  .cb { width: 16px; height: 16px; border: 1.5px solid var(--muted); border-radius: 2px; display: grid; place-items: center; }
+  .cb.on { background: var(--accent); border-color: var(--accent); }
+  .cb.on::after { content: ""; width: 8px; height: 4px; border: 2px solid var(--on-accent); border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+  .cb.part { border-color: var(--accent); }
+  .cb.part::after { content: ""; width: 8px; height: 2px; background: var(--accent); }
+  .lay .sw { width: 10px; height: 10px; border-radius: 5px; }
+  .lay .count { text-align: right; }
+  .lay.warnl { color: var(--muted); }
+  .empty { position: absolute; left: 28%; top: 50%; transform: translate(-50%, -50%); text-align: center; background: var(--overlay); padding: 14px 20px; }
+  .compass { position: relative; height: 34px; margin-top: 8px; overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .compass .tk { position: absolute; bottom: 0; width: 1px; background: var(--secondary); }
+  .compass .lb { position: absolute; top: 2px; font: 11px var(--mono); color: var(--secondary); transform: translateX(-50%); }
+  .compass .tgt { position: absolute; top: 14px; width: 12px; height: 12px; background: var(--accent); transform: translateX(-50%) rotate(45deg); }
+  .compass .ctr { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--text); margin-left: -1px; }
+</style>
+</head>
+<body>
+<div class="doc">
+<h1>Écran « Carte de Nyx I » — maquette A, version 2 (validée le 2026-12-21)</h1>
+<p class="sub">Variante A retenue. Cette version tient compte de tes réponses : la carte s'ouvre sur la planète entière <b>sans aucun rocher</b>, un menu « Couches » choisit les minerais à afficher (une couleur par minerai),
+le filtre de taille garde les amas qui contiennent la taille cochée, et la fiche donne une fourchette de SCU par modèle. L'overlay est proposé en deux formes.</p>
+<p class="note"><span class="warn">Données :</span> les trois amas autour de Rayari Embleton Hub et leurs valeurs (distance, cap, altitude, pente, coordonnées) viennent de la liste du savrilium du 2026-12-19.
+Le relief, l'eau, les autres amas, les lieux cachés et les nombres d'amas par minerai (sauf le savrilium) sont <b>inventés</b> pour la maquette.
+Les pastilles violettes numérotées annotent la maquette ; elles ne font pas partie de l'écran.</p>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></symbol>
+  <symbol id="i-bp" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M9 9v11"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 100-6M22 21c0-3-2-5-5-5"/></symbol>
+  <symbol id="i-ship" viewBox="0 0 24 24"><path d="M12 2l3 7 6 3-6 2-3 8-3-8-6-2 6-3z"/></symbol>
+  <symbol id="i-gun" viewBox="0 0 24 24"><path d="M3 9h15l3-2v6h-8l-2 5H7l1-5H3z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+  <symbol id="i-pick" viewBox="0 0 24 24"><path d="M4 20l9-9M14 4c3 1 5 3 6 6l-3 1-4-4z"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L6 7.3 4 7 3 10l2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/><path d="M9 13l2 2 4-4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 8h12v12H8zM4 16V4h12"/></symbol>
+  <symbol id="i-overlay" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM13 9h6v5h-6z"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 18V12a4 4 0 014-4h10M15 4l4 4-4 4"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</defs></svg>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <filter id="relief" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="6" seed="11" result="n"/>
+    <feDiffuseLighting in="n" surfaceScale="7" lighting-color="#9aa0a8" result="l"><feDistantLight azimuth="315" elevation="38"/></feDiffuseLighting>
+  </filter>
+  <filter id="relief2" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="5" seed="4" result="n"/>
+    <feDiffuseLighting in="n" surfaceScale="5" lighting-color="#9aa0a8"><feDistantLight azimuth="315" elevation="40"/></feDiffuseLighting>
+  </filter>
+</defs></svg>
+
+<!-- ======================================================================= -->
+<h2>1. À l'ouverture : planète entière, aucun rocher, menu « Couches » déplié</h2>
+<p class="note">La carte s'ouvre sur toute la planète, avec seulement les 25 hubs. Le bouton « Couches » de la carte déplie un panneau flottant : une case par minerai, groupés par type, avec une case de groupe.
+Une case non cochée cache le minerai. Les filtres du panneau de droite (confiance, taille, pente…) suivent la règle habituelle : rien de coché = tout afficher.</p>
+
+<div class="app">
+  <nav class="nav n c18" id="nav1"></nav>
+  <div class="main">
+    <div class="block n c18 col grow" style="gap:0">
+      <div class="bar">
+        <span class="title" style="white-space:nowrap">Carte de Nyx I</span>
+        <span class="count">0 amas affiché</span>
+        <span class="grow"></span>
+        <div class="fw n" style="width:200px"><div class="f n"><svg><use href="#i-search"/></svg>Rechercher un lieu…</div></div>
+        <span class="btn on n"><svg><use href="#i-clip"/></svg>Écoute /showlocation</span>
+        <span class="btn n"><svg><use href="#i-target"/></svg>Centrer sur moi</span>
+        <span class="btn n"><svg><use href="#i-overlay"/></svg>Overlay</span>
+      </div>
+      <div class="mapwrap grow" id="map1" style="position:relative;background:#0B0D12"></div>
+    </div>
+    <div class="block n c18" style="width:340px;flex:none;display:flex;flex-direction:column">
+      <div style="display:flex;gap:4px;border-bottom:1px solid var(--line);padding:14px 20px 0">
+        <span style="padding:4px 12px 12px;color:var(--accent);font-weight:500;font-size:15px;border-bottom:2px solid var(--accent)">Filtres</span>
+        <span style="padding:4px 12px 12px;color:var(--muted);font-weight:500;font-size:15px">Amas</span>
+      </div>
+      <div class="pad" id="filtres"></div>
+    </div>
+  </div>
+</div>
+<div class="legend">
+  <span class="num">1</span><span><b>Couches</b> : bouton bascule de la carte (fond Accent doux quand le panneau est déplié). Son libellé compte les minerais cochés.</span>
+  <span class="num">2</span><span><b>Une couleur par minerai</b>, toujours avec son nom. Nombre d'amas sur la planète à droite, selon les filtres. La case de groupe coche ou décoche tout le type ; elle est à moitié pleine quand une partie est cochée.</span>
+  <span class="num">3</span><span><b>Sadaryx</b> : décoché et en texte Discret. Coché, il affiche le bandeau « Le sadaryx n'a pas été trouvé en jeu aux points calculés (défaut connu, STARC-227257) ».</span>
+  <span class="num">4</span><span><b>Lieux</b> : dans le même panneau. Seuls les hubs sont cochés à l'ouverture.</span>
+  <span class="num">5</span><span><b>Taille</b> : puces par modèle. Un amas reste s'il contient <i>au moins un</i> rocher d'une des tailles cochées.</span>
+</div>
+
+<!-- ======================================================================= -->
+<h2>2. Savrilium coché, zoom sur une région, amas choisi</h2>
+<p class="note">Clic sur un amas : l'onglet « Amas » s'ouvre avec la fiche, et le trait de cible part du joueur. Le rond porte le nombre de rochers prévus quand il y en a plus d'un.</p>
+
+<div class="app">
+  <nav class="nav n c18" id="nav2"></nav>
+  <div class="main">
+    <div class="block n c18 col grow" style="gap:0">
+      <div class="bar">
+        <span class="title" style="white-space:nowrap">Carte de Nyx I</span>
+        <span class="count">12 336 amas · 51 dans la vue</span>
+        <span class="grow"></span>
+        <div class="fw n" style="width:200px"><div class="f n"><svg><use href="#i-search"/></svg>Rechercher un lieu…</div></div>
+        <span class="btn on n"><svg><use href="#i-clip"/></svg>Écoute /showlocation</span>
+        <span class="btn n"><svg><use href="#i-target"/></svg>Centrer sur moi</span>
+        <span class="btn n"><svg><use href="#i-overlay"/></svg>Overlay</span>
+      </div>
+      <div class="mapwrap grow" id="map2" style="position:relative"></div>
+    </div>
+    <div class="block n c18" style="width:340px;flex:none;display:flex;flex-direction:column">
+      <div style="display:flex;gap:4px;border-bottom:1px solid var(--line);padding:14px 20px 0">
+        <span style="padding:4px 12px 12px;color:var(--secondary);font-weight:500;font-size:15px">Filtres <span class="count">2</span></span>
+        <span style="padding:4px 12px 12px;color:var(--accent);font-weight:500;font-size:15px;border-bottom:2px solid var(--accent)">Amas</span>
+      </div>
+      <div class="pad" id="fiche"></div>
+    </div>
+  </div>
+</div>
+<div class="legend">
+  <span class="num">6</span><span><b>Bandeau de position</b> : âge de la dernière position et précision de l'heure (NTP). Il passe en Attention au-delà de 60 s.</span>
+  <span class="num">7</span><span><b>Cible</b> : trait pointillé or du joueur vers l'amas, avec la distance en ligne droite et le cap, comme le HUD.</span>
+  <span class="num">8</span><span><b>SCU par modèle</b> : fourchette à l'échelle 1 × 0,57 à 1,73 (échelle aléatoire inconnue). La carte « Estimés » additionne les rochers prévus.</span>
+</div>
+
+<!-- ======================================================================= -->
+<h2>3. Niveaux de zoom</h2>
+<p class="note">Zoom continu à la molette. Vue lointaine en latitude/longitude, amas en points de densité de la couleur du minerai.
+En dessous de quelques centaines de km : projection azimutale équidistante (distances et caps justes). Sous 1 km : quadrillage, chaque rocher à la taille de son modèle.</p>
+<div class="zooms">
+  <div><div class="block n c18" style="padding:10px"><div class="mapwrap" id="z1"></div></div><p class="cap" style="margin:8px 4px">Planète entière · savrilium et torite cochés · cadre de la vue</p></div>
+  <div><div class="block n c18" style="padding:10px"><div class="mapwrap" id="z2"></div></div><p class="cap" style="margin:8px 4px">Région de 44 km · ronds avec le nombre de rochers · lieux cachés</p></div>
+  <div><div class="block n c18" style="padding:10px"><div class="mapwrap" id="z3"></div></div><p class="cap" style="margin:8px 4px">Local, 120 m · rochers à la taille du modèle · cellule de 7,63 m en pointillé</p></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2>4. Overlay par-dessus le jeu : deux formes à comparer</h2>
+<p class="note">Style du bandeau du scan validé le 2026-12-05. 300 px de large, au premier plan sans prendre le focus, en haut à droite par défaut, Alt+F9 pour l'afficher ou le masquer.
+Avec la télémétrie, le cap du vaisseau donne le sens à tourner ; sans elle, on n'a que le cap de la cible.</p>
+
+<h3>Forme O1 — compas et distance <span class="badge b-success" style="vertical-align:3px">Retenue</span></h3>
+<p class="note">Une bande de compas comme celle du HUD, centrée sur le cap du vaisseau ; le losange or marque la cible. Pas de carte.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+  <div><div class="game n c14" id="o1a"></div><p class="cap" style="margin:8px 4px">Télémétrie active : bande de compas, « 35° à droite ».</p></div>
+  <div><div class="game n c14" id="o1b"></div><p class="cap" style="margin:8px 4px">Sans télémétrie : cap de la cible seulement.</p></div>
+  <div><div class="game n c14" id="o1c"></div><p class="cap" style="margin:8px 4px">Position de plus de 60 s : onglet Attention.</p></div>
+  <div><div class="game n c14" id="o1d"></div><p class="cap" style="margin:8px 4px">Aucune position encore : message Neutre.</p></div>
+</div>
+
+<h3>Forme O2 — compas, distance et mini-carte <span class="badge" style="vertical-align:3px">Écartée</span></h3>
+<p class="note">La même chose, plus une mini-carte de 300 × 170 px orientée cap en haut quand la télémétrie est active (nord en haut sinon) : joueur, trace, cible et amas voisins du même minerai.</p>
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+  <div><div class="game n c14" id="o2a" style="height:420px"></div><p class="cap" style="margin:8px 4px">Télémétrie active, mini-carte cap en haut.</p></div>
+</div>
+
+<!-- ======================================================================= -->
+<h2>5. Paramètres : « Position du joueur »</h2>
+<p class="note">Nouvelle carte dans l'écran Paramètres. Le bouton ouvre un assistant en trois étapes, montré à droite.</p>
+<div style="display:flex;gap:12px;align-items:flex-start">
+  <div class="block n c18 pad" style="width:560px">
+    <div style="display:flex;gap:14px;align-items:flex-start">
+      <div class="pin me n" style="width:44px;height:44px;--c:11px"><svg style="width:22px;height:22px"><use href="#i-target"/></svg></div>
+      <div class="grow">
+        <div class="t16">Position du joueur</div>
+        <div class="cap" style="margin-top:2px">Conversion de <span class="mono">/showlocation</span> vers le repère de Nyx I.</div>
+        <div class="kv" style="margin-top:14px">
+          <span class="k">Angle de référence</span><span class="v">94,1652° <span class="badge" style="font-family:var(--sans)">livré</span></span>
+          <span class="k">Heure de référence</span><span class="v">2026-12-21 08:00:00 UTC</span>
+          <span class="k">Période de rotation</span><span class="v">2,48 h</span>
+          <span class="k">Heure NTP</span><span class="v"><span class="badge b-success" style="font-family:var(--sans)">Synchronisée</span> PC +0,438 s · ±18 ms</span>
+          <span class="k">Raccourci de l'overlay</span><span class="v">Alt+F9</span>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:16px"><span class="btn primary n">Recaler la position</span><span class="btn n">Revenir à la valeur livrée</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="block n c18 pad" style="width:560px">
+    <div class="t16">Recaler la position · étape 2 sur 3</div>
+    <div class="cap" style="margin:6px 0 14px">Posez-vous et ne bougez plus. Tapez <span class="mono">/showlocation</span> dans le chat et copiez la réponse : l'application note l'heure exacte.</div>
+    <div class="link n"><div class="pin n"><svg><use href="#i-clip"/></svg></div><div><div class="nm mono" style="font-size:12px">x:6469965360.853009 y:-3794994650.047385 z:534258.843897</div><div class="ls">Copiée à 09:34:31,142 UTC (NTP)</div></div><span class="badge b-success">Reçue</span></div>
+    <div class="cap" style="margin:14px 0 6px">Puis recopiez la ligne <span class="mono">Zone: nyx1 Pos:</span> de <span class="mono">r_DisplayInfo</span> (elle ne change plus) :</div>
+    <div class="fw n" style="background:var(--accent)"><div class="f n" style="color:var(--text)"><span class="mono">842.8137km -75.3954km 534.2597km</span></div></div>
+    <div class="cap" style="margin-top:10px">Angle calculé : <span class="mono acc">94,16504°</span> · écart à la valeur livrée : 1,7 m. Faites trois relevés pour une moyenne.</div>
+    <div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end"><span class="btn n">Annuler</span><span class="btn primary n">Relevé suivant</span></div>
+  </div>
+</div>
+
+<!-- ======================================================================= -->
+<h2>6. Calcul des rochers depuis l'écran carte (sous-étape 6a)</h2>
+<p class="note">Le calcul tourne dans l'application, en tâche de fond, minerai par minerai : chaque minerai fini est enregistré tout de suite et s'affiche.
+Les autres écrans restent utilisables. Les numéros de version et les durées autres que les 21 min mesurées sont <b>inventés</b> pour la maquette.</p>
+<div class="states">
+  <div><div class="block n c18" style="padding:10px"><div class="mapwrap" id="cs1" style="height:340px"></div></div><p class="cap" style="margin:8px 4px">A · Jamais calculé : panneau au centre de la carte.</p></div>
+  <div><div class="block n c18" style="padding:10px"><div class="mapwrap" id="cs2" style="height:340px"></div></div><p class="cap" style="margin:8px 4px">B · En cours : barre compacte en bas, la carte reste utilisable.</p></div>
+  <div><div class="block n c18" style="padding:10px"><div class="mapwrap" id="cs3" style="height:340px"></div></div><p class="cap" style="margin:8px 4px">C · Arrêté (bouton, ou application fermée pendant le calcul).</p></div>
+  <div><div class="block n c18" style="padding:10px"><div class="mapwrap" id="cs4" style="height:340px"></div></div><p class="cap" style="margin:8px 4px">D · Nouvelle version du jeu chargée.</p></div>
+  <div><div class="block n c18" style="padding:10px"><div class="mapwrap" id="cs5" style="height:340px"></div></div><p class="cap" style="margin:8px 4px">E · Échec sur un minerai.</p></div>
+  <div><div class="block n c18" style="padding:10px"><div class="mapwrap" id="cs6" style="height:340px"></div></div><p class="cap" style="margin:8px 4px">F · Aucun Data.p4k chargé.</p></div>
+</div>
+<div class="legend">
+  <span class="num">9</span><span><b>Calculer</b> : seul bouton plein de l'écran tant que rien n'est calculé. La version vient du Data.p4k chargé ; elle est gardée dans la base de la carte avec les amas.</span>
+  <span class="num">10</span><span><b>Progression</b> : nombre de minerais finis sur 19, minerai en cours, temps écoulé et reste estimé (d'après la durée des minerais déjà faits). « Arrêter » garde les minerais finis.</span>
+  <span class="num">11</span><span><b>Reprise</b> : reprend au premier minerai non fini. Un calcul arrêté par la fermeture de l'application montre le même panneau au lancement suivant ; il ne repart jamais seul.</span>
+  <span class="num">12</span><span><b>Nouvelle version</b> : les amas de l'ancienne version restent affichés, avec ce panneau, jusqu'à ce que chaque minerai soit recalculé (il remplace alors l'ancien).</span>
+  <span class="num">13</span><span><b>Terminé</b> : le panneau disparaît ; la date et la version du calcul restent en bas du menu « Couches », avec « Recalculer » en lien discret.</span>
+</div>
+
+<!-- ======================================================================= -->
+<h2>Décisions prises</h2>
+<div class="q n" style="color:var(--secondary)">
+Variante A · icône « carte » juste après Minage · ouverture sur la planète entière sans rocher · menu « Couches » à cases, une par minerai, groupées par type ·
+une couleur par minerai · rond avec le nombre de rochers prévus quand il y en a plus d'un · filtre de taille par puces de modèle (l'amas contient au moins une taille cochée) ·
+fourchette de SCU par modèle, échelle aléatoire incluse · position ancienne au-delà de 60 s ·<br><b>overlay O1 (compas et distance, sans carte)</b> · palette de 19 couleurs validée (ressources <span class="mono">Sx.Mineral.*</span>) · seuls les hubs affichés à l'ouverture · couches toutes décochées à chaque lancement de l'application (gardées pendant la session ; à revoir selon les retours des utilisateurs).
+</div>
+
+
+</div>
+
+<script>
+// --------- minerais : couleur proposée, groupe, nombre d'amas (inventé sauf savrilium) ----------
+const GROUPS = [
+  ['Minerais de vaisseau', [
+    ['Savrilium', '#6CB6FF', 12336], ['Béryl', '#7FD3E6', 8410], ['Or', '#F3DF7A', 5920], ['Bexalite', '#C9A2FF', 7310],
+    ['Laranite', '#F08A4B', 9870], ['Aslarite', '#FF8FB1', 6640], ['Titane', '#B9C2D0', 14200], ['Agricium', '#F2666A', 6050],
+    ['Torite', '#4FD1A5', 11480], ['Héphaestanite', '#E07BE0', 5210], ['Étain', '#8FA8C8', 13900], ['Quartz', '#E6E9EF', 15020],
+    ['Cuivre', '#D9895B', 12700], ['Aluminium', '#7CC4B0', 16400]]],
+  ['Minerais à pied', [['Aphorite', '#A0E86F', 9410], ['Dolivine', '#FF9FD1', 7720], ['Sadaryx', '#B3A6FF', 3150, true]]],
+  ['Minerais pour véhicule', [['Glacosite', '#9EEBFF', 0], ['Feynmaline', '#FFC37A', 0]]],
+];
+const MIN = {}; for (const g of GROUPS) for (const m of g[1]) MIN[m[0]] = m[1];
+const SIG = { Savrilium: 1600, Torite: 1950, Laranite: 1912, Bexalite: 1800, Or: 1782, Béryl: 1770, Agricium: 1942, Titane: 1927 };
+
+function polar(d, cap) { const a = cap * Math.PI / 180; return [d * Math.sin(a), d * Math.cos(a)]; }
+const HUB = { name: 'Rayari Embleton Hub', x: 0, y: 0 };
+const P1 = polar(6.9, 265), P2 = polar(15.1, 280), P3 = polar(20.0, 264);
+const PLAYER = [-4.5, -2.2];
+const TRAIL = [[-1.2, -0.6], [-2.0, -1.0], [-2.8, -1.5], [-3.6, -1.9]];
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(42);
+const CL = [
+  { x: P1[0], y: P1[1], m: 'Savrilium', n: 4, sel: true },
+  { x: P2[0], y: P2[1], m: 'Savrilium', n: 2 },
+  { x: P3[0], y: P3[1], m: 'Savrilium', n: 2 },
+];
+for (let i = 0; i < 60; i++) {
+  const n = R() < .63 ? 1 : R() < .7 ? 2 : R() < .75 ? 3 : 4;
+  CL.push({ x: -28 + R() * 44, y: -14 + R() * 28, m: 'Savrilium', n, faible: R() < .12 });
+}
+const POI = []; for (let i = 0; i < 26; i++) POI.push({ x: -28 + R() * 44, y: -14 + R() * 28 });
+const WATER = [[[-26, 9], [-20, 12], [-14, 10], [-15, 6], [-22, 5]], [[6, -9], [12, -7], [15, -11], [9, -13]]];
+function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+function capOf(a, b) { return (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI + 360) % 360; }
+function fr(v, d = 1) { return v.toFixed(d).replace('.', ',').replace('-', '−'); }
+const MONO = 'Cascadia Mono, Consolas', SANS = 'Inter, Segoe UI';
+
+// --------- carte régionale ----------
+function regionMap(el, w, h, o = {}) {
+  const wk = o.widthKm || 44, cx = o.cx ?? -6, cy = o.cy ?? 0, s = w / wk, rot = o.rot || 0;
+  const X = x => w / 2 + (x - cx) * s, Y = y => h / 2 - (y - cy) * s;
+  let g = `<svg class="map" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><g transform="rotate(${rot} ${X(o.rc ? o.rc[0] : cx)} ${Y(o.rc ? o.rc[1] : cy)})">`;
+  g += `<rect x="${-w}" y="${-h}" width="${3 * w}" height="${3 * h}" filter="url(#relief)"/><rect x="${-w}" y="${-h}" width="${3 * w}" height="${3 * h}" fill="#0B0D12" opacity=".62"/>`;
+  for (const p of WATER) g += `<path d="M${p.map(q => X(q[0]) + ' ' + Y(q[1])).join('L')}Z" fill="#0d1c2b" stroke="#1d3550" opacity=".95"/>`;
+  if (!o.noPoi) for (const p of POI) g += `<rect x="${X(p.x) - 3}" y="${Y(p.y) - 3}" width="6" height="6" fill="none" stroke="#8A93A5" stroke-width="1.2" opacity=".75"/>`;
+  for (const c of CL) {
+    const r = c.n > 1 ? 7 : 4.5, col = MIN[c.m];
+    if (c.sel) g += `<circle cx="${X(c.x)}" cy="${Y(c.y)}" r="${r + 6}" fill="none" stroke="#E8B04A" stroke-width="2"/>`;
+    g += `<circle cx="${X(c.x)}" cy="${Y(c.y)}" r="${r}" fill="${col}" fill-opacity="${c.faible ? .35 : .9}" stroke="#0B0D12" stroke-width="1.2"/>`;
+    if (c.n > 1) g += `<text x="${X(c.x)}" y="${Y(c.y) + 3.5}" text-anchor="middle" font-family="${MONO}" font-size="10" font-weight="600" fill="#0B0D12" transform="rotate(${-rot} ${X(c.x)} ${Y(c.y)})">${c.n}</text>`;
+  }
+  const hx = X(HUB.x), hy = Y(HUB.y);
+  g += `<g transform="rotate(${-rot} ${hx} ${hy})"><g transform="translate(${hx - 12},${hy - 24})"><path d="M2 0h16l6 6v18H8l-6-6z" fill="#12151C" stroke="#6CB6FF"/><g transform="translate(3,3)" fill="none" stroke="#6CB6FF" stroke-width="2" stroke-linecap="round"><use href="#i-pin" width="18" height="18"/></g></g>`;
+  if (!o.noHubLabel) g += `<text x="${hx + 16}" y="${hy - 8}" font-family="${SANS}" font-size="12" font-weight="500" fill="#F2F4F8" stroke="#0B0D12" stroke-width="3" paint-order="stroke">${HUB.name}</text>`;
+  g += `</g>`;
+  for (const t of TRAIL) g += `<circle cx="${X(t[0])}" cy="${Y(t[1])}" r="2.5" fill="#E8B04A" opacity=".5"/>`;
+  const px = X(PLAYER[0]), py = Y(PLAYER[1]);
+  g += `<line x1="${px}" y1="${py}" x2="${X(P1[0])}" y2="${Y(P1[1])}" stroke="#E8B04A" stroke-width="2" stroke-dasharray="6 5"/>`;
+  g += `<g transform="translate(${px},${py}) rotate(${o.heading ?? -60})"><path d="M0 -11 L8 9 L0 4 L-8 9Z" fill="#E8B04A" stroke="#0B0D12" stroke-width="1.5"/></g>`;
+  g += `</g>`;
+  if (!o.mini) {
+    const mx = (px + X(P1[0])) / 2, my = (py + Y(P1[1])) / 2, lab = `${fr(dist(PLAYER, P1), 2)} km · ${Math.round(capOf(PLAYER, P1))}°`;
+    g += `<rect x="${mx + 8}" y="${my - 11}" width="${lab.length * 7 + 14}" height="22" fill="#12151CEB" stroke="#E8B04A"/><text x="${mx + 15}" y="${my + 4}" font-family="${MONO}" font-size="12" fill="#E8B04A">${lab}</text>`;
+    const sb = 5 * s;
+    g += `<g transform="translate(16,${h - 22})"><rect x="-6" y="-16" width="${sb + 56}" height="28" fill="#12151CEB"/><path d="M0 0h${sb}M0 -5v5M${sb} -5v5" stroke="#F2F4F8" stroke-width="1.5"/><text x="${sb + 8}" y="4" font-family="${MONO}" font-size="11" fill="#A4ACBA">5 km</text></g>`;
+  }
+  g += `</svg>`;
+  el.innerHTML = g;
+  if (o.chrome) {
+    el.insertAdjacentHTML('beforeend', `
+      <div class="mapinfo" style="left:14px;top:14px;display:flex;gap:8px;align-items:center;font-family:var(--sans);font-size:12px"><span class="dot" style="color:var(--success)"></span>Position d'il y a 12 s · heure NTP ±18 ms<span class="ann" style="position:static;margin-left:4px">6</span></div>
+      <div class="mapctl" style="right:14px;top:14px;flex-direction:row-reverse"><span class="btn small n"><svg><use href="#i-layers"/></svg>Couches · 1</span><span class="btn small icon n"><svg><use href="#i-minus"/></svg></span><span class="btn small icon n"><svg><use href="#i-plus"/></svg></span></div>
+      <div class="mapinfo" style="right:14px;bottom:14px">Vue 44 km · curseur 32,41° / −4,61° · 412 m</div>
+      <div class="legend-map" style="left:14px;bottom:52px"><span><span class="dot" style="color:${MIN.Savrilium}"></span>Savrilium</span><span><svg width="9" height="9"><rect x="1" y="1" width="7" height="7" fill="none" stroke="#8A93A5" stroke-width="1.3"/></svg>Lieu caché</span></div>
+      <span class="ann" style="left:${X(P1[0]) + 70}px;top:${Y(P1[1]) - 52}px">7</span>`);
+  }
+}
+
+// --------- planète (équirectangulaire) ----------
+function planetMap(el, w, h, o = {}) {
+  let g = `<svg class="map" width="${w}" height="${h}"><rect width="${w}" height="${h}" filter="url(#relief2)"/><rect width="${w}" height="${h}" fill="#0B0D12" opacity=".6"/>`;
+  const Rp = rng(7);
+  for (let i = 0; i < 14; i++) g += `<ellipse cx="${Rp() * w}" cy="${h * .12 + Rp() * h * .76}" rx="${w * (.02 + Rp() * .08)}" ry="${h * (.03 + Rp() * .08)}" fill="#0d1c2b" opacity=".9"/>`;
+  for (let i = 0; i <= 12; i++) g += `<path d="M${i * w / 12} 0V${h}" stroke="#A4ACBA" stroke-width=".5" opacity="${i === 6 ? .35 : .12}"/>`;
+  for (let i = 0; i <= 6; i++) g += `<path d="M0 ${i * h / 6}H${w}" stroke="#A4ACBA" stroke-width=".5" opacity="${i === 3 ? .35 : .12}"/>`;
+  for (const [m, n] of (o.dens || [])) for (let i = 0; i < n; i++) { const y = h / 2 + (Rp() + Rp() + Rp() - 1.5) * h * .55; g += `<circle cx="${Rp() * w}" cy="${y}" r="${w > 600 ? 2 : 1.4}" fill="${MIN[m]}" opacity="${.3 + Rp() * .4}"/>`; }
+  for (let i = 0; i < 25; i++) { const x = Rp() * w, y = h * .1 + Rp() * h * .8; g += `<circle cx="${x}" cy="${y}" r="${w > 600 ? 4 : 3}" fill="#12151C" stroke="#6CB6FF" stroke-width="1.5"/>`; }
+  if (o.view) { const vx = w / 2 - 4.22 / 360 * w, vy = h / 2 - 32.35 / 180 * h; g += `<rect x="${vx - 5}" y="${vy - 3}" width="10" height="6" fill="none" stroke="#E8B04A" stroke-width="1.6"/>`; }
+  g += `</svg>`;
+  el.innerHTML = g;
+}
+
+// --------- menu Couches ----------
+function couches() {
+  let h = `<div class="t16" style="display:flex;align-items:center;gap:10px;margin-bottom:4px">Couches<span class="grow"></span><span class="cap" style="font-weight:400">Tout décocher</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 18px">`;
+  const col = (gs) => gs.map(([gn, ms]) => `<div class="lay grp n"><span class="cb"></span><span></span><span>${gn}</span><span class="count">${ms.length}</span></div>` +
+    ms.map(([m, c, n, w]) => `<div class="lay n ${w ? 'warnl' : ''}" style="position:relative"><span class="cb"></span><span class="sw" style="background:${c}"></span><span>${m}${w ? ' · non trouvé en jeu' : ''}</span><span class="count">${n ? n.toLocaleString('fr-FR') : 'à mesurer'}</span>${w ? '<span class="ann" style="left:-26px;top:4px">3</span>' : ''}</div>`).join('')).join('');
+  h += `<div>${col([GROUPS[0]])}</div><div>${col([GROUPS[1], GROUPS[2]])}
+    <div class="lay grp n" style="position:relative"><span class="cb part"></span><span></span><span>Lieux</span><span class="count">3</span><span class="ann" style="left:-26px;top:8px">4</span></div>
+    <div class="lay n"><span class="cb on"></span><span class="pin n" style="width:12px;height:12px;--c:3px"></span><span>Hubs de la mobiGlas</span><span class="count">25</span></div>
+    <div class="lay n"><span class="cb"></span><svg width="10" height="10"><rect x="1" y="1" width="8" height="8" fill="none" stroke="#8A93A5" stroke-width="1.3"/></svg><span>Lieux cachés</span><span class="count">1 421</span></div>
+    <div class="lay n"><span class="cb"></span><svg width="10" height="10"><rect x="1" y="1" width="8" height="8" fill="none" stroke="#8A93A5" stroke-width="1.3" stroke-dasharray="2 2"/></svg><span>Lieux sans fiche</span><span class="count">348</span></div>
+  </div></div>
+  <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;align-items:center;position:relative" class="cap"><span>Rochers calculés le 21/12/2026 · <span class="mono">LIVE 5.0.205.33738</span></span><span style="display:flex;gap:6px;align-items:center"><span class="acc">Recalculer</span><span class="ann" style="position:static">13</span></span></div>`;
+  return h;
+}
+
+// --------- filtres ----------
+document.getElementById('filtres').innerHTML = `
+  <div class="frow"><span class="cap">Confiance</span><div class="chips"><span class="chip">Forte</span><span class="chip">Moyenne</span><span class="chip">Faible</span></div></div>
+  <div class="frow" style="position:relative"><span class="cap">Taille</span><div><div class="chips"><span class="chip">5,6 m</span><span class="chip">7,2 m</span><span class="chip">9,3 m</span><span class="chip">9,6 m</span><span class="chip">12,9 m</span><span class="chip">15,9 m</span></div>
+    <div class="vp">Amas qui contiennent au moins un rocher de cette taille.</div></div><span class="ann" style="left:-24px;top:4px">5</span></div>
+  <div class="frow"><span class="cap">Rochers</span><div><div class="range"><i style="left:0;right:0"></i><b style="left:0"></b><b style="left:100%"></b></div><div class="cap" style="display:flex;justify-content:space-between"><span>1</span><span>9</span></div></div></div>
+  <div class="frow"><span class="cap">Pente</span><div><div class="range"><i style="left:0;right:0"></i><b style="left:0"></b><b style="left:100%"></b></div><div class="cap" style="display:flex;justify-content:space-between"><span>0°</span><span>60°</span></div></div></div>
+  <div class="hr"></div>
+  <div class="tgl"><span class="toggle on"></span>Appliquer la règle de la roche nue</div>
+  <div class="frow" style="margin-top:6px"><span class="cap">Certitude</span><div class="chips"><span class="chip">Sûre</span><span class="chip">Incertaine</span></div></div>
+  <div class="hr"></div>
+  <div class="vp">Rien de coché : tout afficher. Les minerais se choisissent dans « Couches », sur la carte.</div>`;
+
+// --------- fiche ----------
+const MODELS = [['0590', '5,6 m', 3, '0,7–3,8'], ['0730', '7,2 m', 1, '1,5–8,0']];
+document.getElementById('fiche').innerHTML = `
+  <div class="cap">Savrilium · minerai de vaisseau</div>
+  <div class="t30" style="font-size:26px;margin:2px 0 8px">4 rochers prévus</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge b-success">Confiance forte</span><span class="badge b-info">Règle : sûre</span><span class="badge">Prévu, non vu</span></div>
+  <div style="display:flex;gap:8px;margin-top:14px"><span class="btn primary n grow"><svg><use href="#i-target"/></svg>Cibler</span><span class="btn n icon" title="Copier les coordonnées"><svg><use href="#i-copy"/></svg></span></div>
+  <div class="grid2" style="margin-top:14px">
+    <div class="card n"><div class="val">${fr(dist(PLAYER, P1), 2)}<small>km</small></div><div class="vl">Depuis vous · cap ${Math.round(capOf(PLAYER, P1))}°</div><div class="vp">Dénivelé +112 m</div></div>
+    <div class="card n"><div class="val">6 400</div><div class="vl">Signature</div><div class="vp">4 × 1 600</div></div>
+    <div class="card n"><div class="val">4–19<small>SCU</small></div><div class="vl">Estimés</div><div class="vp">Somme des modèles</div></div>
+    <div class="card n"><div class="val">26°</div><div class="vl">Pente</div><div class="vp">Altitude 287 m</div></div>
+  </div>
+  <div style="font-size:13px;font-weight:600;color:var(--secondary);margin:16px 0 6px;position:relative">Rochers par modèle<span class="ann" style="right:0;top:-2px">8</span></div>
+  <div style="display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;font-size:13px;align-items:baseline">
+    <span class="cap">Nombre</span><span class="cap">Taille</span><span class="cap" style="text-align:right">SCU par rocher</span>
+    ${MODELS.map(m => `<span class="mono">${m[2]} ×</span><span>${m[1]} <span class="muted" style="font-size:12px">modèle ${m[0]}</span></span><span class="mono" style="text-align:right">${m[3]}</span>`).join('')}
+  </div>
+  <div class="vp">Sans la règle de la roche nue : 4 rochers.</div>
+  <div style="font-size:13px;font-weight:600;color:var(--secondary);margin:16px 0 6px">Repères</div>
+  <div class="link hov n"><div class="pin n"><svg><use href="#i-pin"/></svg></div><div><div class="nm">Rayari Embleton Hub</div><div class="ls">Hub le plus proche</div></div><div class="lr">6,9 km<br>265°</div></div>
+  <div class="hr"></div>
+  <div class="kv"><span class="k">Position nyx1 (km)</span><span class="v" style="font-size:12px">842,7103 / −62,2529 / 535,2927</span><span class="k">Lat / long</span><span class="v" style="font-size:12px">32,35° / −4,22°</span></div>`;
+
+// --------- nav ----------
+const NAV = ['i-box', 'i-home', 'i-bp', 'i-users', 'i-ship', 'i-gun', 'i-flag', 'i-dl', 'i-star', 'i-pick', 'i-map', 'i-gear'];
+for (const id of ['nav1', 'nav2']) document.getElementById(id).innerHTML = '<div class="logo">X</div>' + NAV.map(n => `<div class="navb n c9 ${n === 'i-map' ? 'on' : ''}"><svg><use href="#${n}"/></svg>${n === 'i-map' && id === 'nav1' ? '<span class="navtip">Carte de Nyx I</span>' : ''}</div>`).join('');
+
+// --------- écran 1 ----------
+const m1 = document.getElementById('map1');
+m1.innerHTML = `<div id="pl1" style="position:absolute;left:0;top:${(780 - 507) / 2}px"></div>`;
+planetMap(document.getElementById('pl1'), 1015, 507, {});
+m1.insertAdjacentHTML('beforeend', `
+  <div class="mapctl" style="right:14px;top:14px;flex-direction:row-reverse;position:absolute"><span class="btn small on n" style="position:relative"><svg><use href="#i-layers"/></svg>Couches · 0<span class="ann" style="left:-12px;top:-10px">1</span></span><span class="btn small icon n"><svg><use href="#i-minus"/></svg></span><span class="btn small icon n"><svg><use href="#i-plus"/></svg></span></div>
+  <div class="float n" style="right:14px;top:56px;width:560px"><div class="n" style="position:relative">${couches()}<span class="ann" style="left:270px;top:44px">2</span></div></div>
+  <div class="empty n c11"><div style="font-size:13px">Aucun minerai affiché</div><div class="cap" style="margin-top:4px">Choisissez des minerais dans « Couches ».</div></div>
+  <div class="mapinfo" style="left:14px;top:14px;display:flex;gap:8px;align-items:center;font-family:var(--sans);font-size:12px"><span class="dot" style="color:var(--neutral)"></span>Pas encore de position · heure NTP ±18 ms</div>
+  <div class="mapinfo" style="right:14px;bottom:14px">Planète entière · 6 590 km de tour à l'équateur</div>`);
+
+// --------- écran 2 ----------
+regionMap(document.getElementById('map2'), 1015, 780, { chrome: true });
+
+// --------- zooms ----------
+planetMap(document.getElementById('z1'), 440, 220, { dens: [['Savrilium', 700], ['Torite', 500]], view: true });
+regionMap(document.getElementById('z2'), 440, 220, {});
+(function local() {
+  const el = document.getElementById('z3'), w = 440, h = 220, wm = 120, s = w / wm;
+  let g = `<svg class="map" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#151922"/>`;
+  for (let x = 0; x <= wm; x += 10) g += `<path d="M${x * s} 0V${h}" stroke="#2A2F3A" stroke-width="${x % 50 ? .6 : 1.2}"/>`;
+  for (let y = 0; y <= h / s; y += 10) g += `<path d="M0 ${y * s}H${w}" stroke="#2A2F3A" stroke-width="${y % 50 ? .6 : 1.2}"/>`;
+  const cx = 70 * s, cy = 14 * s, cell = 7.63 * s;
+  g += `<rect x="${cx - cell / 2}" y="${cy - cell / 2}" width="${cell}" height="${cell}" fill="none" stroke="#E8B04A" stroke-dasharray="4 3" stroke-width="1.2"/>`;
+  for (const r of [[-1.8, -1.6, 5.63], [1.9, -0.9, 5.63], [-0.6, 2.2, 5.63], [2.4, 2.6, 7.22]]) g += `<circle cx="${cx + r[0] * s}" cy="${cy + r[1] * s}" r="${r[2] * s / 2}" fill="#6CB6FF" fill-opacity=".55" stroke="#6CB6FF" stroke-width="1.5"/>`;
+  g += `<text x="${cx + cell / 2 + 10}" y="${cy - 4}" font-family="${SANS}" font-size="12" fill="#F2F4F8">Savrilium · 4 rochers</text><text x="${cx + cell / 2 + 10}" y="${cy + 12}" font-family="${MONO}" font-size="11" fill="#A4ACBA">3 × 5,6 m · 1 × 7,2 m</text>`;
+  const px = 22 * s, py = 22 * s;
+  g += `<line x1="${px}" y1="${py}" x2="${cx}" y2="${cy}" stroke="#E8B04A" stroke-width="2" stroke-dasharray="6 5"/><g transform="translate(${px},${py}) rotate(70)"><path d="M0 -11 L8 9 L0 4 L-8 9Z" fill="#E8B04A" stroke="#0B0D12" stroke-width="1.5"/></g>`;
+  g += `<text x="${px - 6}" y="${py + 26}" font-family="${MONO}" font-size="12" fill="#E8B04A">49 m · 74°</text>`;
+  g += `<g transform="translate(14,${h - 14})"><path d="M0 0h${10 * s}M0 -5v5M${10 * s} -5v5" stroke="#F2F4F8" stroke-width="1.5"/><text x="${10 * s + 8}" y="4" font-family="${MONO}" font-size="11" fill="#A4ACBA">10 m</text></g></svg>`;
+  el.innerHTML = g;
+})();
+
+// --------- overlay ----------
+function compass(head, target) {
+  let h = '<div class="compass">', W = 276, span = 120, px = d => W / 2 + ((d - head + 540) % 360 - 180) * W / span;
+  for (let d = Math.ceil((head - span / 2) / 5) * 5; d <= head + span / 2; d += 5) {
+    const dd = (d + 360) % 360, x = px(dd);
+    h += `<span class="tk" style="left:${x}px;height:${dd % 15 ? 5 : 9}px"></span>`;
+    if (dd % 30 === 0 && x > 12 && x < W - 12) h += `<span class="lb" style="left:${x}px">${({ 0: 'N', 90: 'E', 180: 'S', 270: 'O' })[dd] || dd}</span>`;
+  }
+  h += `<span class="ctr"></span><span class="tgt" style="left:${px(target)}px"></span></div>`;
+  return h;
+}
+function ov(id, o) {
+  const tab = o.wait ? `<div class="ovtab neutral n"><span class="u" style="font-size:13px">En attente</span></div>` : `<div class="ovtab ${o.old ? 'warn' : ''} n"><span>2,86</span><span class="u">km</span></div>`;
+  let body = `<div class="ovname">Savrilium · 4 rochers prévus</div>`;
+  if (o.wait) body += `<div class="ovage">Tapez /showlocation dans le chat, puis copiez la réponse.</div>`;
+  else {
+    if (o.tele) body += compass(269, 304) + `<div class="turn"><svg><use href="#i-right"/></svg>Tourner de 35° à droite</div>`;
+    body += `<div class="ovgrid"><span class="k">Cap cible</span><span class="v">304°</span>${o.tele ? '<span class="k">Cap vaisseau</span><span class="v">269°</span>' : ''}<span class="k">Dénivelé</span><span class="v">+112 m</span></div>`;
+    if (o.mini) body += `<div id="${id}-mini" style="margin-top:8px;position:relative"></div>`;
+    body += `<div class="ovage ${o.old ? 'w' : ''}">${o.old ? "Position d'il y a 4 min : refaites /showlocation" : "Position d'il y a 12 s" + (o.tele ? '' : ' · sans télémétrie')}</div>`;
+  }
+  document.getElementById(id).innerHTML = `<div class="ov" style="right:16px;top:16px">${tab}<div class="ovbody n"><div class="n">${body}</div></div></div>`;
+  if (o.mini) regionMap(document.getElementById(id + '-mini'), 276, 170, { mini: true, widthKm: 9, cx: -5.6, cy: -1, rot: -269 + 0, rc: PLAYER, heading: 269, noPoi: true, noHubLabel: true });
+}
+ov('o1a', { tele: true }); ov('o1b', {}); ov('o1c', { tele: true, old: true }); ov('o1d', { wait: true }); ov('o2a', { tele: true, mini: true });
+
+// --------- calcul des rochers (6a) ----------
+function calcState(id, panel, bottom, ann) {
+  const el = document.getElementById(id);
+  el.innerHTML = `<div id="${id}-pl" style="position:absolute;left:0;top:0"></div>`;
+  planetMap(document.getElementById(id + '-pl'), 700, 340, {});
+  el.insertAdjacentHTML('beforeend', `<div class="float n calc" style="${bottom ? 'bottom:14px' : 'top:50%;transform:translate(-50%,-50%)'};width:${bottom ? 600 : 470}px"><div class="n" style="position:relative">${panel}</div></div>` + (ann ? `<span class="ann" style="left:12px;top:12px">${ann}</span>` : ''));
+}
+const ver = '<span class="mono" style="font-size:12px">LIVE 5.0.205.33738</span>';
+calcState('cs1', `<div class="row"><div class="act n"><svg><use href="#i-cpu"/></svg></div><div class="grow">
+  <div class="t16">Rochers de Nyx I à calculer</div>
+  <div class="cap" style="margin-top:4px">Calculés sur ce PC à partir du Data.p4k (${ver}), une fois par version du jeu. Environ 21 minutes ; la carte se remplit minerai par minerai.</div>
+  <div style="display:flex;gap:8px;margin-top:14px"><span class="btn primary n" style="position:relative">Calculer les rochers de Nyx I</span></div></div></div>`, false, 9);
+calcState('cs2', `<div style="display:flex;align-items:center;gap:12px">
+  <div class="grow"><div style="display:flex;justify-content:space-between;font-size:13px"><span>Calcul des rochers · <b style="font-weight:600">7 sur 19</b> minerais</span><span class="count" style="font-size:12px">8 min · reste ≈ 13 min</span></div>
+  <div class="prog" style="margin:8px 0 6px"><i style="width:37%"></i></div>
+  <div class="cap">Torite en cours · finis : Savrilium, Béryl, Or, Bexalite, Laranite, Aslarite</div></div>
+  <span class="btn small n" style="position:relative">Arrêter</span></div>`, true, 10);
+calcState('cs3', `<div class="row"><div class="act warn n"><svg><use href="#i-cpu"/></svg></div><div class="grow">
+  <div style="display:flex;gap:8px;align-items:center"><span class="t16">Calcul arrêté</span><span class="badge b-warning n">7 sur 19</span></div>
+  <div class="cap" style="margin-top:4px">Les 7 minerais finis sont gardés et s'affichent. Le calcul reprend au minerai suivant (torite) ; reste environ 13 minutes.</div>
+  <div style="display:flex;gap:8px;margin-top:14px"><span class="btn primary n" style="position:relative">Reprendre le calcul</span></div></div></div>`, false, 11);
+calcState('cs4', `<div class="row"><div class="act warn n"><svg><use href="#i-cpu"/></svg></div><div class="grow">
+  <div style="display:flex;gap:8px;align-items:center"><span class="t16">Nouvelle version du jeu</span><span class="badge b-warning n">À recalculer</span></div>
+  <div class="cap" style="margin-top:4px">Les amas affichés ont été calculés pour <span class="mono">LIVE 5.0.205.33738</span>. La version chargée est <span class="mono">LIVE 5.0.206.34102</span> : les positions ont pu changer.</div>
+  <div style="display:flex;gap:8px;margin-top:14px"><span class="btn primary n" style="position:relative">Recalculer (≈ 21 min)</span></div></div></div>`, false, 12);
+calcState('cs5', `<div class="row"><div class="act danger n"><svg><use href="#i-cpu"/></svg></div><div class="grow">
+  <div style="display:flex;gap:8px;align-items:center"><span class="t16">Échec du calcul</span><span class="badge b-danger n">Torite</span></div>
+  <div class="cap" style="margin-top:4px">La texture du terrain n'a pas pu être lue dans le Data.p4k. Les 7 minerais finis sont gardés. Détail dans le journal de l'application.</div>
+  <div style="display:flex;gap:8px;margin-top:14px"><span class="btn primary n">Réessayer</span><span class="btn n">Passer ce minerai</span></div></div></div>`);
+calcState('cs6', `<div class="row"><div class="act neutral n"><svg><use href="#i-cpu"/></svg></div><div class="grow">
+  <div class="t16">Aucun Data.p4k chargé</div>
+  <div class="cap" style="margin-top:4px">Choisissez une version du jeu dans la barre du haut : le calcul et le fond de carte lisent le Data.p4k.</div>
+  <div style="display:flex;gap:8px;margin-top:14px"><span class="btn primary n dis">Calculer les rochers de Nyx I</span></div></div></div>`);
+</script>
+</body>
+</html>

@@ -47,6 +47,21 @@ public partial class App : Application
             // Démarre le raccourci global de scan de signature (fonctionne même si StarXelem n'a pas le focus)
             _ = Services.GetRequiredService<Services.Scan.IScanSignatureOrchestrator>().StartAsync();
             desktop.ShutdownRequested += (_, _) => Services.GetRequiredService<Services.Scan.IScanSignatureOrchestrator>().StopTriggers();
+
+            // Overlay de la carte de Nyx I : son raccourci marche aussi pendant le jeu. L'overlay se ferme avec la fenêtre principale, sinon il
+            // garderait l'application ouverte.
+            var mapOverlay = Services.GetRequiredService<Services.Planet.Overlay.IPlanetOverlayService>();
+            _ = mapOverlay.StartAsync();
+            desktop.MainWindow.Closed += (_, _) => mapOverlay.Shutdown();
+
+            // Heure réseau (SNTP) prise au démarrage puis toutes les 30 min : elle date les copies /showlocation de la carte de Nyx I
+            Services.GetRequiredService<Services.Position.INetworkTimeService>().Start();
+            desktop.ShutdownRequested += (_, _) => Services.GetRequiredService<Services.Position.IPlayerPositionService>().StopListening();
+
+            // Lecture de la position à l'écran : reprend si elle était active à la dernière fermeture
+            var screenPosition = Services.GetRequiredService<Services.Position.Screen.IScreenPositionService>();
+            _ = screenPosition.StartAsync();
+            desktop.ShutdownRequested += (_, _) => screenPosition.Dispose();
         }
 
         if (Design.IsDesignMode)

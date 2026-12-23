@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **StarXelem** is a Windows desktop application (Avalonia 12 + FluentAvalonia 3) for browsing Star Citizen game data. It reads game archives (`.p4k` files) and communicates with the game's gRPC backend.
 
-There are no automated tests in this project.
+Automated tests live in `StarXelem.Tests` (xUnit v3 on Microsoft.Testing.Platform, enabled in `global.json`): run `dotnet test --project StarXelem.Tests\StarXelem.Tests.csproj` from `src`. Tests that need the game data open the `Data.p4k` given by `STARXELEM_P4K` (or the installed one) and are skipped when none is found.
 
 ### Technology Stack
 

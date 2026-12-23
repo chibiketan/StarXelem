@@ -359,9 +359,9 @@ public class StarXelemDbContext : DbContext
             .HasIndex(m => m.Signature);
 
         // Un même minéral peut apparaître sous plusieurs contextes de minage (ex. Carinite en FPS et en
-        // GroundVehicle), avec des signatures différentes : la clé unique doit donc inclure MiningType.
+        // GroundVehicle), ou avoir une autre signature sur Nyx I : la clé unique inclut donc MiningType et Planet.
         modelBuilder.Entity<MineralSignatureEntity>()
-            .HasIndex(m => new { m.MineralKey, m.MiningType, m.ClusterSize })
+            .HasIndex(m => new { m.MineralKey, m.MiningType, m.Planet, m.ClusterSize })
             .IsUnique();
     }
 }

@@ -64,12 +64,57 @@ internal struct MONITORINFO
     public uint dwFlags;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct RAWINPUTDEVICE
+{
+    public ushort usUsagePage;
+    public ushort usUsage;
+    public uint dwFlags;
+    public IntPtr hwndTarget;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct RAWINPUTHEADER
+{
+    public uint dwType;
+    public uint dwSize;
+    public IntPtr hDevice;
+    public IntPtr wParam;
+}
+
+/// <summary><c>RAWINPUT</c> d'un clavier (<c>RAWINPUTHEADER</c> suivi de <c>RAWKEYBOARD</c>), avec la place de la variante la plus longue (souris).</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct RAWINPUTKEYBOARD
+{
+    public RAWINPUTHEADER header;
+    public ushort MakeCode;
+    public ushort Flags;
+    public ushort Reserved;
+    public ushort VKey;
+    public uint Message;
+    public uint ExtraInformation;
+    public ulong Padding;
+}
+
 internal delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
 internal static class NativeMethods
 {
     public const uint WM_HOTKEY = 0x0312;
     public const uint WM_QUIT = 0x0012;
+    public const uint WM_INPUT = 0x00FF;
+
+    public static readonly IntPtr HWND_MESSAGE = new(-3);
+    public const ushort HID_USAGE_PAGE_GENERIC = 1;
+    public const ushort HID_USAGE_KEYBOARD = 6;
+    public const uint RIDEV_INPUTSINK = 0x00000100;
+    public const uint RID_INPUT = 0x10000003;
+    public const uint RIM_TYPEKEYBOARD = 1;
+    public const ushort RI_KEY_BREAK = 1;
+
+    public const int VK_SHIFT = 0x10;
+    public const int VK_CONTROL = 0x11;
+    public const int VK_MENU = 0x12;
 
     public const uint MOD_ALT = 0x0001;
     public const uint MOD_CONTROL = 0x0002;
@@ -117,6 +162,28 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     public static extern bool PostThreadMessage(uint idThread, uint msg, UIntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr DispatchMessage(ref MSG lpMsg);
+
+    [DllImport("user32.dll")]
+    public static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] pRawInputDevices, uint uiNumDevices, uint cbSize);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern uint GetRawInputData(IntPtr hRawInput, uint uiCommand, out RAWINPUTKEYBOARD pData, ref uint pcbSize, uint cbSizeHeader);
+
+    [DllImport("user32.dll", EntryPoint = "CreateWindowExW", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr CreateWindowEx(int dwExStyle, string lpClassName, string? lpWindowName, uint dwStyle, int x, int y, int nWidth, int nHeight,
+        IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool DestroyWindow(IntPtr hWnd);
+
+    [DllImport("kernel32.dll")]
+    public static extern uint GetCurrentThreadId();
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     public static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);

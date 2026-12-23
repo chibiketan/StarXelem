@@ -1,0 +1,647 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:StarXelem.ViewModels"
+             xmlns:comp="clr-namespace:StarXelem.Components"
+             xmlns:map="clr-namespace:StarXelem.Services.Planet.Map"
+             mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="900"
+             x:DataType="vm:PlanetMapTabViewModel"
+             x:Class="StarXelem.Views.PlanetMapTabView">
+    <UserControl.Resources>
+        <StreamGeometry x:Key="Pm.CpuIcon">M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4</StreamGeometry>
+        <StreamGeometry x:Key="Pm.LayersIcon">M12 3l9 5-9 5-9-5zM3 13l9 5 9-5</StreamGeometry>
+        <StreamGeometry x:Key="Pm.PlusIcon">M12 5v14M5 12h14</StreamGeometry>
+        <StreamGeometry x:Key="Pm.MinusIcon">M5 12h14</StreamGeometry>
+        <StreamGeometry x:Key="Pm.GlobeIcon">M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18</StreamGeometry>
+        <StreamGeometry x:Key="Pm.ClipIcon">M9 4h6v3H9zM7 5H5v16h14V5h-2M8 12h8M8 16h5</StreamGeometry>
+        <StreamGeometry x:Key="Pm.TargetIcon">M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM12 1v4M12 19v4M1 12h4M19 12h4</StreamGeometry>
+        <StreamGeometry x:Key="Pm.OverlayIcon">M3 5h18v14H3zM13 9h6v5h-6z</StreamGeometry>
+        <StreamGeometry x:Key="Pm.ScreenIcon">M3 5h18v12H3zM8 21h8M12 17v4M13 8h5M15 11h3</StreamGeometry>
+        <StreamGeometry x:Key="Pm.CopyIcon">M9 9h11v11H9zM5 15H4V4h11v1</StreamGeometry>
+        <StreamGeometry x:Key="Pm.PinIcon">M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12zM12 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4z</StreamGeometry>
+
+        <!-- Puce de filtre -->
+        <DataTemplate x:Key="Pm.Chip" x:DataType="vm:FilterChipViewModel">
+            <Button Classes="sx-chip" Classes.on="{Binding IsSelected}" Command="{Binding ToggleCommand}" Padding="11,0" Content="{Binding Label}" />
+        </DataTemplate>
+
+        <!-- Groupe de minerais du menu Couches : case de groupe à trois états, puis une case par minerai -->
+        <DataTemplate x:Key="Pm.LayerGroup" x:DataType="vm:PlanetLayerGroupViewModel">
+            <StackPanel>
+                <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding IsChecked}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="pm-lay-text grp" Text="{Binding Label}" />
+                        <TextBlock Grid.Column="1" Classes="sx-count" Text="{Binding Count}" />
+                    </Grid>
+                </CheckBox>
+                <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PlanetLayerItemViewModel">
+                            <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding IsChecked}">
+                                <Grid ColumnDefinitions="16,*,Auto">
+                                    <Rectangle Width="9" Height="9" Fill="{Binding Swatch}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Classes="pm-lay-text" Text="{Binding Name}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="2" Classes="sx-count" Text="{Binding Count}" />
+                                </Grid>
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- Contrôles absents de la charte : valeurs de la maquette, à inscrire dans la charte après validation sur une capture. -->
+        <Style Selector="Path.pm-icon">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.TextBrush}" />
+            <Setter Property="StrokeThickness" Value="1.8" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Stretch" Value="None" />
+        </Style>
+        <Style Selector="Viewbox.pm-icon-box">
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+        </Style>
+        <Style Selector="Button.sx.primary Path.pm-icon">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.OnAccentBrush}" />
+        </Style>
+        <!-- Pastille du panneau de calcul -->
+        <Style Selector="comp|NotchedBorder.pm-act">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="CutSize" Value="11" />
+            <Setter Property="Background" Value="{DynamicResource Sx.AccentSoftBrush}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act Path">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.AccentBrush}" />
+            <Setter Property="StrokeThickness" Value="1.8" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Stretch" Value="None" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act Viewbox">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.warning">
+            <Setter Property="Background" Value="{DynamicResource Sx.WarningSoftBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.warning Path">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.WarningBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.danger">
+            <Setter Property="Background" Value="{DynamicResource Sx.DangerSoftBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.danger Path">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.DangerBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.neutral">
+            <Setter Property="Background" Value="{DynamicResource Sx.ReliefBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.neutral Path">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.SecondaryBrush}" />
+        </Style>
+        <Style Selector="TextBlock.pm-t16">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.pm-cap">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="18" />
+        </Style>
+        <!-- Boutons carrés de la carte (zoom) -->
+        <Style Selector="Button.sx.pm-square">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <!-- Onglets du panneau de droite (Filtres, Amas) -->
+        <Style Selector="Button.pm-tab-btn">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter Background="Transparent" Content="{TemplateBinding Content}" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TextBlock.pm-tab">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.MutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.pm-tab-btn:pointerover TextBlock.pm-tab">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.pm-tab.sel, Button.pm-tab-btn:pointerover TextBlock.pm-tab.sel">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.AccentBrush}" />
+        </Style>
+        <!-- Lignes du menu Couches -->
+        <Style Selector="CheckBox.pm-lay">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="6,0,0,0" />
+        </Style>
+        <Style Selector="TextBlock.pm-lay-text">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.pm-lay-text.grp">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+        </Style>
+        <!-- Filtres : libellé à gauche, réglage à droite -->
+        <Style Selector="TextBlock.pm-flabel">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="Margin" Value="0,9,0,0" />
+        </Style>
+        <Style Selector="Border.pm-hr">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource Sx.LineBrush}" />
+            <Setter Property="Margin" Value="0,14" />
+        </Style>
+        <!-- Cartes de la fiche d'un amas -->
+        <Style Selector="comp|NotchedBorder.pm-card">
+            <Setter Property="CutSize" Value="10" />
+            <Setter Property="Background" Value="{DynamicResource Sx.ReliefBrush}" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="TextBlock.pm-val">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.pm-unit">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="Margin" Value="4,0,0,3" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+        </Style>
+        <Style Selector="TextBlock.pm-vl">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <Style Selector="TextBlock.pm-vp">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.MutedBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.pm-h">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="Margin" Value="0,16,0,6" />
+        </Style>
+        <!-- Bandeaux posés sur la carte -->
+        <Style Selector="Border.pm-info">
+            <Setter Property="Background" Value="{DynamicResource Sx.OverlaySurfaceBrush}" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="TextBlock.pm-warn">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.WarningBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- La nouvelle charte n'existe qu'en thème sombre : l'écran reste sombre même si Windows est en thème clair. -->
+    <ThemeVariantScope RequestedThemeVariant="Dark">
+        <Grid Background="{DynamicResource Sx.BackgroundBrush}" TextElement.FontFamily="{DynamicResource Sx.FontSans}"
+              ColumnDefinitions="*,12,340" Margin="12">
+
+            <!-- ===== Carte ===== -->
+            <comp:NotchedBorder CutSize="18" Background="{DynamicResource Sx.SurfaceBrush}" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8" Margin="20,12,20,10">
+                        <TextBlock Classes="sx-title" Text="{Binding Name}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="sx-count" Foreground="{DynamicResource Sx.MutedBrush}" Margin="2,0,0,0"
+                                   VerticalAlignment="Center" Text="{Binding ClusterCount}" />
+                        <TextBlock Grid.Column="3" Classes="sx-caption" Foreground="{DynamicResource Sx.MutedBrush}" VerticalAlignment="Center"
+                                   IsVisible="{Binding IsLoadingData}" Text="Lecture du Data.p4k…" />
+                        <!-- Recherche d'un lieu -->
+                        <Panel Grid.Column="4" Width="220">
+                            <comp:NotchedBorder Name="SearchField" Classes="sx-field">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <Path Classes="sx-search-icon" Margin="10,0,0,0" />
+                                    <TextBox Grid.Column="1" Classes="sx" Height="34" PlaceholderText="Rechercher un lieu…" Text="{Binding SearchText}" />
+                                </Grid>
+                            </comp:NotchedBorder>
+                            <Popup PlacementTarget="{Binding #SearchField}" Placement="BottomEdgeAlignedLeft" IsOpen="{Binding IsSearchOpen}"
+                                   IsLightDismissEnabled="True">
+                                <comp:NotchedBorder CutSize="10" Background="{DynamicResource Sx.SurfaceBrush}" Padding="4" Width="300">
+                                    <ListBox ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SearchedPlace}" Background="Transparent">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="map:PlanetMapPlace">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <Ellipse Width="7" Height="7" Fill="{DynamicResource Sx.InfoBrush}" IsVisible="{Binding IsHub}"
+                                                             VerticalAlignment="Center" />
+                                                    <Rectangle Width="7" Height="7" Stroke="{DynamicResource Sx.MutedBrush}" StrokeThickness="1.2"
+                                                               IsVisible="{Binding !IsHub}" VerticalAlignment="Center" />
+                                                    <TextBlock FontSize="13" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </comp:NotchedBorder>
+                            </Popup>
+                        </Panel>
+                        <Button Grid.Column="5" Classes="sx small" Classes.on="{Binding IsListening}" Command="{Binding ToggleListeningCommand}"
+                                ToolTip.Tip="Écoute le presse-papiers : tapez /showlocation dans le chat du jeu, puis copiez la réponse">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.ClipIcon}" /></Viewbox>
+                                <TextBlock Text="Écoute /showlocation" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="6" Classes="sx small" Classes.on="{Binding IsReadingScreen}" Command="{Binding ToggleScreenReadingCommand}"
+                                ToolTip.Tip="Lit régulièrement la position affichée en haut à droite du jeu : tapez r_DisplayInfo 1 dans la console ; rythme réglable dans Paramètres">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.ScreenIcon}" /></Viewbox>
+                                <TextBlock Text="Lecture écran" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="7" Classes="sx small" Command="{Binding CenterOnMeCommand}" IsEnabled="{Binding HasPosition}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.TargetIcon}" /></Viewbox>
+                                <TextBlock Text="Centrer sur moi" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="8" Classes="sx small" Classes.on="{Binding IsOverlayOpen}" Command="{Binding ToggleOverlayCommand}"
+                                ToolTip.Tip="Affiche par-dessus le jeu la distance et le cap de la cible ; raccourci réglable dans Paramètres">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.OverlayIcon}" /></Viewbox>
+                                <TextBlock Text="Overlay" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <Panel Grid.Row="1" Background="{DynamicResource Sx.BackgroundBrush}">
+                        <comp:PlanetMapControl Name="Map" Tiles="{Binding Tiles}" Places="{Binding Places}" Radius="{Binding Radius}"
+                                               CenterRequest="{Binding CenterRequest}" Marks="{Binding Marks}" ShowHubs="{Binding ShowHubs}"
+                                               ShowHiddenPlaces="{Binding ShowHiddenPlaces}" ShowNoSheetPlaces="{Binding ShowNoSheetPlaces}"
+                                               Target="{Binding Target}" Player="{Binding Player}" Trail="{Binding Trail}"
+                                               Rocks="{Binding DetailRocks}" ApplyRule="{Binding ApplyRule}" />
+
+                        <!-- Bandeaux : position du joueur, copie refusée, sadaryx -->
+                        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14" Spacing="6" MaxWidth="460">
+                            <Border Classes="pm-info">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Sx.NeutralBrush}"
+                                             IsVisible="{Binding !HasPosition}" />
+                                    <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Sx.InfoBrush}"
+                                             IsVisible="{Binding HasPosition}" />
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource Sx.TextBrush}" Classes.pm-warn="{Binding IsPositionOld}"
+                                               Text="{Binding PositionBanner}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="pm-info" Background="{DynamicResource Sx.DangerSoftBrush}" IsVisible="{Binding HasPositionError}">
+                                <TextBlock FontSize="12" Foreground="{DynamicResource Sx.DangerBrush}" Text="{Binding PositionError}" TextWrapping="Wrap" />
+                            </Border>
+                            <Border Classes="pm-info" Background="{DynamicResource Sx.WarningSoftBrush}" IsVisible="{Binding HasScreenHint}">
+                                <TextBlock FontSize="12" Foreground="{DynamicResource Sx.WarningBrush}" TextWrapping="Wrap" Text="{Binding ScreenHint}" />
+                            </Border>
+                            <Border Classes="pm-info" Background="{DynamicResource Sx.WarningSoftBrush}" IsVisible="{Binding IsSadaryxChecked}">
+                                <TextBlock FontSize="12" Foreground="{DynamicResource Sx.WarningBrush}" TextWrapping="Wrap"
+                                           Text="Sadaryx : trouvé en jeu, mais certains amas prévus peuvent être vides." />
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Aucun minerai coché -->
+                        <comp:NotchedBorder CutSize="11" Background="{DynamicResource Sx.OverlaySurfaceBrush}" Padding="18,12" HorizontalAlignment="Center"
+                                            VerticalAlignment="Center" IsVisible="{Binding IsEmptyHintVisible}">
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" HorizontalAlignment="Center" Text="Aucun minerai affiché" />
+                                <TextBlock Classes="pm-cap" Margin="0,4,0,0" HorizontalAlignment="Center" Text="Choisissez des minerais dans « Couches »." />
+                            </StackPanel>
+                        </comp:NotchedBorder>
+
+                        <!-- Contrôles de la carte : Couches, zoom, planète entière -->
+                        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="14" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                <Button Classes="sx small pm-square" Click="OnWholePlanet" ToolTip.Tip="Planète entière">
+                                    <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.GlobeIcon}" /></Viewbox>
+                                </Button>
+                                <Button Classes="sx small pm-square" Click="OnZoomOut" ToolTip.Tip="Zoom arrière">
+                                    <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.MinusIcon}" /></Viewbox>
+                                </Button>
+                                <Button Classes="sx small pm-square" Click="OnZoomIn" ToolTip.Tip="Zoom avant">
+                                    <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.PlusIcon}" /></Viewbox>
+                                </Button>
+                                <Button Classes="sx small" Classes.on="{Binding IsLayersOpen}" Command="{Binding ToggleLayersCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.LayersIcon}" /></Viewbox>
+                                        <TextBlock Text="{Binding LayersLabel}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <!-- Menu Couches : minerais par type, lieux, puis date et version du calcul -->
+                            <comp:NotchedBorder CutSize="14" Background="{DynamicResource Sx.OverlaySurfaceBrush}" Padding="16,14" Width="560"
+                                                HorizontalAlignment="Right" IsVisible="{Binding IsLayersOpen}">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="pm-t16" Text="Couches" />
+                                        <Button Grid.Column="1" Classes="sx-link" Padding="0" Foreground="{DynamicResource Sx.SecondaryBrush}" FontSize="12"
+                                                Content="Tout décocher" Command="{Binding UncheckAllCommand}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,18,*">
+                                        <ItemsControl ItemsSource="{Binding LayerGroupsLeft}" ItemTemplate="{StaticResource Pm.LayerGroup}" />
+                                        <StackPanel Grid.Column="2">
+                                            <ItemsControl ItemsSource="{Binding LayerGroupsRight}" ItemTemplate="{StaticResource Pm.LayerGroup}" />
+                                            <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding PlacesGroupChecked}">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Classes="pm-lay-text grp" Text="Lieux" />
+                                                    <TextBlock Grid.Column="1" Classes="sx-count" Text="3" />
+                                                </Grid>
+                                            </CheckBox>
+                                            <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding ShowHubs}">
+                                                <Grid ColumnDefinitions="16,*,Auto">
+                                                    <Ellipse Width="9" Height="9" Stroke="{DynamicResource Sx.InfoBrush}" StrokeThickness="1.5" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Classes="pm-lay-text" Text="Hubs de la mobiGlas" />
+                                                    <TextBlock Grid.Column="2" Classes="sx-count" Text="{Binding HubCount}" />
+                                                </Grid>
+                                            </CheckBox>
+                                            <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding ShowHiddenPlaces}">
+                                                <Grid ColumnDefinitions="16,*,Auto">
+                                                    <Rectangle Width="8" Height="8" Stroke="{DynamicResource Sx.MutedBrush}" StrokeThickness="1.3" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Classes="pm-lay-text" Text="Lieux cachés" />
+                                                    <TextBlock Grid.Column="2" Classes="sx-count" Text="{Binding HiddenCount}" />
+                                                </Grid>
+                                            </CheckBox>
+                                            <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding ShowNoSheetPlaces}">
+                                                <Grid ColumnDefinitions="16,*,Auto">
+                                                    <Rectangle Width="8" Height="8" Stroke="{DynamicResource Sx.MutedBrush}" StrokeThickness="1.3"
+                                                               StrokeDashArray="2,2" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Classes="pm-lay-text" Text="Lieux sans fiche" />
+                                                    <TextBlock Grid.Column="2" Classes="sx-count" Text="{Binding NoSheetCount}" />
+                                                </Grid>
+                                            </CheckBox>
+                                            <TextBlock Classes="pm-vp" Margin="0,2,0,0" Text="Lieux cachés et sans fiche : en vue de moins de 200 km." />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border Height="1" Background="{DynamicResource Sx.LineBrush}" Margin="0,8,0,4" />
+                                    <TextBlock Classes="pm-cap" IsVisible="{Binding !HasComputedFooter}" Text="Aucun rocher calculé pour l'instant." />
+                                    <WrapPanel IsVisible="{Binding HasComputedFooter}">
+                                        <TextBlock Classes="pm-cap" Text="{Binding ComputedFooter}" />
+                                        <TextBlock Classes="pm-cap" Text=" · " />
+                                        <Button Classes="sx-link" Foreground="{DynamicResource Sx.AccentBrush}" Padding="0" Content="Recalculer"
+                                                Command="{Binding RecomputeCommand}" IsEnabled="{Binding CanStart}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </comp:NotchedBorder>
+                        </StackPanel>
+
+                        <!-- Panneau de calcul (états A, C, D, E, F) -->
+                        <comp:NotchedBorder CutSize="14" Background="{DynamicResource Sx.OverlaySurfaceBrush}" Padding="20,18" Width="470"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasCenterPanel}">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                <comp:NotchedBorder Classes="pm-act" Classes.warning="{Binding IsToneWarning}" Classes.danger="{Binding IsToneDanger}"
+                                                    Classes.neutral="{Binding IsToneNeutral}">
+                                    <Viewbox><Path Data="{StaticResource Pm.CpuIcon}" /></Viewbox>
+                                </comp:NotchedBorder>
+                                <StackPanel Grid.Column="1">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Classes="pm-t16" Text="{Binding PanelTitle}" />
+                                        <comp:NotchedBorder Classes="sx-badge" Classes.warning="{Binding !IsBadgeDanger}" Classes.danger="{Binding IsBadgeDanger}"
+                                                            VerticalAlignment="Center" IsVisible="{Binding HasPanelBadge}">
+                                            <TextBlock Text="{Binding PanelBadge}" />
+                                        </comp:NotchedBorder>
+                                    </StackPanel>
+                                    <TextBlock Classes="pm-cap" Margin="0,4,0,0" Text="{Binding PanelText}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
+                                        <Button Classes="sx primary" Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}" Content="{Binding PrimaryLabel}" />
+                                        <Button Classes="sx" Command="{Binding SkipCommand}" IsVisible="{Binding CanSkip}" Content="Passer ce minerai" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </comp:NotchedBorder>
+
+                        <!-- Calcul en cours (état B) : barre compacte en bas, la carte reste utilisable -->
+                        <comp:NotchedBorder CutSize="14" Background="{DynamicResource Sx.OverlaySurfaceBrush}" Padding="18,14" Width="600"
+                                            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,14" IsVisible="{Binding IsRunning}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding ProgressTitle}" />
+                                        <TextBlock Grid.Column="1" Classes="sx-count" FontSize="12" Foreground="{DynamicResource Sx.MutedBrush}"
+                                                   Text="{Binding ProgressTime}" />
+                                    </Grid>
+                                    <ProgressBar Classes="sx-quality" Maximum="100" Value="{Binding ProgressValue}" Margin="0,8,0,6" />
+                                    <TextBlock Classes="pm-cap" Text="{Binding ProgressDetail}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="sx small" VerticalAlignment="Center" Command="{Binding StopCommand}"
+                                        IsEnabled="{Binding !IsStopping}" Content="Arrêter" />
+                            </Grid>
+                        </comp:NotchedBorder>
+                    </Panel>
+                </Grid>
+            </comp:NotchedBorder>
+
+            <!-- ===== Filtres et fiche de l'amas ===== -->
+            <comp:NotchedBorder Grid.Column="2" CutSize="18" Background="{DynamicResource Sx.SurfaceBrush}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Sx.LineBrush}" BorderThickness="0,0,0,1" Padding="20,14,20,0">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <Button Classes="pm-tab-btn" Command="{Binding ShowFiltersTabCommand}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,4,12,10">
+                                        <TextBlock Classes="pm-tab" Classes.sel="{Binding IsFiltersTab}" Text="Filtres" />
+                                        <TextBlock Classes="sx-count" Text="{Binding FilterCount}" IsVisible="{Binding HasFilters}" />
+                                    </StackPanel>
+                                    <Rectangle Height="2" Fill="{DynamicResource Sx.AccentBrush}" IsVisible="{Binding IsFiltersTab}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="pm-tab-btn" Command="{Binding ShowClusterTabCommand}">
+                                <StackPanel>
+                                    <TextBlock Classes="pm-tab" Classes.sel="{Binding IsClusterTab}" Margin="12,4,12,10" Text="Amas" />
+                                    <Rectangle Height="2" Fill="{DynamicResource Sx.AccentBrush}" IsVisible="{Binding IsClusterTab}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                    <Panel>
+                        <!-- Filtres : rien de coché = tout afficher -->
+                        <ScrollViewer IsVisible="{Binding IsFiltersTab}">
+                            <StackPanel Margin="20,16">
+                                <Grid ColumnDefinitions="74,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
+                                    <TextBlock Classes="pm-flabel" Text="Confiance" />
+                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding ConfidenceChips}" ItemTemplate="{StaticResource Pm.Chip}">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <TextBlock Grid.Row="1" Classes="pm-flabel" Text="Taille" />
+                                    <StackPanel Grid.Row="1" Grid.Column="1">
+                                        <ItemsControl ItemsSource="{Binding SizeChips}" ItemTemplate="{StaticResource Pm.Chip}">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                        <TextBlock Classes="pm-vp" Text="Amas qui contiennent au moins un rocher de cette taille." />
+                                    </StackPanel>
+                                    <TextBlock Grid.Row="2" Classes="pm-flabel" Margin="0,2,0,0" Text="Rochers" />
+                                    <StackPanel Grid.Row="2" Grid.Column="1">
+                                        <comp:RangeSlider Minimum="1" Maximum="9" LowerValue="{Binding RocksMin}" UpperValue="{Binding RocksMax}" />
+                                        <TextBlock Classes="pm-vp" Text="{Binding RocksRangeText}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Row="3" Classes="pm-flabel" Margin="0,2,0,0" Text="Pente" />
+                                    <StackPanel Grid.Row="3" Grid.Column="1">
+                                        <comp:RangeSlider Minimum="0" Maximum="60" LowerValue="{Binding SlopeMin}" UpperValue="{Binding SlopeMax}" />
+                                        <TextBlock Classes="pm-vp" Text="{Binding SlopeRangeText}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Border Classes="pm-hr" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" VerticalAlignment="Center"
+                                               Text="Appliquer la règle de la roche nue" />
+                                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding ApplyRule}" OnContent="" OffContent="" MinWidth="0" />
+                                </Grid>
+                                <Grid ColumnDefinitions="74,*" Margin="0,8,0,0">
+                                    <TextBlock Classes="pm-flabel" Text="Certitude" />
+                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding CertaintyChips}" ItemTemplate="{StaticResource Pm.Chip}">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </Grid>
+                                <TextBlock Classes="pm-vp" Text="Sûre : l'amas est prévu avec et sans la règle. Incertaine : la règle seule le crée ou le retire." />
+                                <Border Classes="pm-hr" />
+                                <TextBlock Classes="pm-cap" Text="Rien de coché : tout afficher. Les minerais se choisissent dans « Couches », sur la carte." />
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Fiche de l'amas ou du lieu choisi -->
+                        <ScrollViewer IsVisible="{Binding IsClusterTab}">
+                            <Panel Margin="20,16">
+                                <TextBlock Classes="pm-cap" IsVisible="{Binding HasNothingSelected}"
+                                           Text="Cliquez sur un amas ou sur un lieu de la carte pour afficher sa fiche." />
+                                <StackPanel IsVisible="{Binding !HasNothingSelected}">
+                                    <TextBlock Classes="pm-cap" Text="{Binding CardCaption}" />
+                                    <TextBlock FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Sx.TextBrush}" Margin="0,2,0,8"
+                                               TextWrapping="Wrap" Text="{Binding CardTitle}" />
+                                    <WrapPanel IsVisible="{Binding HasCluster}">
+                                        <comp:NotchedBorder Classes="sx-badge" Classes.success="{Binding IsConfidenceStrong}" Classes.warning="{Binding IsConfidenceMedium}"
+                                                            Classes.danger="{Binding IsConfidenceWeak}" Margin="0,0,6,6">
+                                            <TextBlock Text="{Binding ConfidenceBadge}" />
+                                        </comp:NotchedBorder>
+                                        <comp:NotchedBorder Classes="sx-badge" Classes.info="{Binding IsRuleSure}" Classes.warning="{Binding !IsRuleSure}" Margin="0,0,6,6">
+                                            <TextBlock Text="{Binding RuleBadge}" />
+                                        </comp:NotchedBorder>
+                                        <comp:NotchedBorder Classes="sx-badge" Margin="0,0,6,6">
+                                            <TextBlock Text="Prévu, non vu" />
+                                        </comp:NotchedBorder>
+                                    </WrapPanel>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,8,0,0">
+                                        <Button Classes="sx primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ToggleTargetCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.TargetIcon}" /></Viewbox>
+                                                <TextBlock Text="{Binding TargetLabel}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Grid.Column="1" Classes="sx pm-square" Click="OnCopyCoordinates" ToolTip.Tip="Copier les coordonnées">
+                                            <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.CopyIcon}" /></Viewbox>
+                                        </Button>
+                                    </Grid>
+
+                                    <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,8,Auto" Margin="0,14,0,0">
+                                        <comp:NotchedBorder Classes="pm-card">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Classes="pm-val" Text="{Binding FromYouValue}" />
+                                                    <TextBlock Classes="pm-unit" Text="{Binding FromYouUnit}" />
+                                                </StackPanel>
+                                                <TextBlock Classes="pm-vl" Text="{Binding FromYouLabel}" />
+                                                <TextBlock Classes="pm-vp" Text="{Binding FromYouDetail}" />
+                                            </StackPanel>
+                                        </comp:NotchedBorder>
+                                        <comp:NotchedBorder Grid.Column="2" Classes="pm-card" IsVisible="{Binding HasCluster}">
+                                            <StackPanel>
+                                                <TextBlock Classes="pm-val" Text="{Binding SignatureValue}" />
+                                                <TextBlock Classes="pm-vl" Text="Signature" />
+                                                <TextBlock Classes="pm-vp" Text="{Binding SignatureDetail}" />
+                                            </StackPanel>
+                                        </comp:NotchedBorder>
+                                        <comp:NotchedBorder Grid.Row="2" Classes="pm-card" IsVisible="{Binding HasCluster}">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Classes="pm-val" Text="{Binding ScuValue}" />
+                                                    <TextBlock Classes="pm-unit" Text="SCU" />
+                                                </StackPanel>
+                                                <TextBlock Classes="pm-vl" Text="Estimés" />
+                                                <TextBlock Classes="pm-vp" Text="Somme des modèles" />
+                                            </StackPanel>
+                                        </comp:NotchedBorder>
+                                        <comp:NotchedBorder Grid.Row="2" Grid.Column="2" Classes="pm-card" IsVisible="{Binding HasCluster}">
+                                            <StackPanel>
+                                                <TextBlock Classes="pm-val" Text="{Binding SlopeValue}" />
+                                                <TextBlock Classes="pm-vl" Text="Pente" />
+                                                <TextBlock Classes="pm-vp" Text="{Binding SlopeDetail}" />
+                                            </StackPanel>
+                                        </comp:NotchedBorder>
+                                    </Grid>
+
+                                    <StackPanel IsVisible="{Binding HasCluster}">
+                                        <TextBlock Classes="pm-h" Text="Rochers par modèle" />
+                                        <Grid ColumnDefinitions="58,*,Auto">
+                                            <TextBlock Classes="pm-vp" Text="Nombre" />
+                                            <TextBlock Grid.Column="1" Classes="pm-vp" Text="Taille" />
+                                            <TextBlock Grid.Column="2" Classes="pm-vp" Text="SCU par rocher" />
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding ModelRows}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:PlanetModelRow">
+                                                    <Grid ColumnDefinitions="58,*,Auto" Margin="0,4,0,0">
+                                                        <TextBlock Classes="sx-mono" FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding Count}" />
+                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                                            <TextBlock FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding Size}" />
+                                                            <TextBlock FontSize="12" Foreground="{DynamicResource Sx.MutedBrush}" VerticalAlignment="Center" Text="{Binding Model}" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="2" Classes="sx-mono" FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding Scu}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Classes="pm-vp" Margin="0,6,0,0" Text="{Binding OtherRuleText}" />
+                                        <TextBlock Classes="pm-vp" Text="SCU estimés : à l'échelle 1, × 0,57 à 1,73 (le jeu tire l'échelle de chaque rocher au hasard)." />
+                                    </StackPanel>
+
+                                    <TextBlock Classes="pm-h" Text="Repères" />
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                                            <Path Classes="pm-icon" Stroke="{DynamicResource Sx.InfoBrush}" Data="{StaticResource Pm.PinIcon}" />
+                                        </Viewbox>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding NearestHubName}" TextWrapping="Wrap" />
+                                            <TextBlock Classes="pm-vp" Text="Cap depuis le hub le plus proche" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Classes="sx-mono" FontSize="12" Foreground="{DynamicResource Sx.SecondaryBrush}"
+                                                   Text="{Binding NearestHubDistance}" />
+                                    </Grid>
+                                    <Border Classes="pm-hr" />
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Classes="pm-vp" Text="Position nyx1 (km)" />
+                                        <TextBlock Classes="sx-mono" FontSize="12" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding PositionText}" />
+                                        <TextBlock Classes="pm-vp" Margin="0,6,0,0" Text="Lat / long" />
+                                        <TextBlock Classes="sx-mono" FontSize="12" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding LatLonText}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Panel>
+                        </ScrollViewer>
+                    </Panel>
+                </DockPanel>
+            </comp:NotchedBorder>
+        </Grid>
+    </ThemeVariantScope>
+</UserControl>

@@ -29,6 +29,25 @@ public static class MiningCatalogFilter
             .Select(MiningIds.Normalize)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Minerais de Nyx I : ressource du minerai principal → clé de l'écran carte (<c>savrilium</c>). Seule cette planète a des rochers <c>_v5</c>, un par
+    /// minerai (<c>MineableRock_SurfaceLegendary_Savrilium_v5</c>) ; la clé est le nom de leur minerai.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> Nyx1Minerals(MiningCatalog catalog)
+    {
+        const string suffix = "_v5";
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rock in catalog.Rocks.Where(rock => rock.TechnicalName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)))
+        {
+            var name = rock.TechnicalName[..^suffix.Length];
+            if (rock.MainElement is { } main)
+            {
+                result.TryAdd(main.ResourceRef ?? main.Id, name[(name.LastIndexOf('_') + 1)..].ToLowerInvariant());
+            }
+        }
+        return result;
+    }
+
     public static bool IsListed(MiningLaser laser) =>
         !laser.TechnicalName.Contains("test", StringComparison.OrdinalIgnoreCase)
         && !laser.TechnicalName.Contains("template", StringComparison.OrdinalIgnoreCase)

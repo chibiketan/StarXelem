@@ -5,6 +5,14 @@ using StarXelem.Data;
 namespace StarXelem.Models;
 
 /// <summary>Image capturée + origine du rectangle capturé en coordonnées écran (pixels physiques).</summary>
+/// <summary>Partie de la fenêtre du jeu capturée à l'écran.</summary>
+/// <param name="ScreenArea">Zone capturée, en pixels de l'écran.</param>
+/// <param name="ClientSize">Taille de toute la zone client de la fenêtre.</param>
+public sealed record GameRegionCapture(SKBitmap Bitmap, Avalonia.PixelRect ScreenArea, Avalonia.PixelSize ClientSize) : IDisposable
+{
+    public void Dispose() => Bitmap.Dispose();
+}
+
 public sealed class CapturedFrame : IDisposable
 {
     public SKBitmap Bitmap { get; }

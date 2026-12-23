@@ -33,6 +33,7 @@ public static class MineralSignatureGenerator
                     MineralName = b.MineralName,
                     Rarity = b.Rarity,
                     MiningType = b.Kind.ToString(),
+                    Planet = b.Planet,
                     BaseSignature = b.BaseSignature,
                     ClusterSize = n,
                     Signature = b.BaseSignature * n,

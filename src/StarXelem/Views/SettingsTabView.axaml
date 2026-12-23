@@ -155,6 +155,81 @@
                         </StackPanel>
                     </comp:NotchedBorder>
 
+                    <!-- Section : overlay de la carte de Nyx I -->
+                    <TextBlock Classes="section-label" Text="Carte de Nyx I" />
+
+                    <comp:NotchedBorder Classes="setting-card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Classes="setting-title" Text="Overlay de guidage" />
+                                    <TextBlock Classes="setting-desc"
+                                               Text="Affiche par-dessus le jeu la distance et le cap de la cible choisie sur la carte, d'après la dernière copie de /showlocation ou la position lue à l'écran. Faites-le glisser à la souris pour le déplacer." />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding MapOverlayEnabled}" />
+                            </Grid>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="setting-desc" Text="Déclencheur (cliquez, puis appuyez sur une combinaison clavier ou sur un bouton de votre joystick) :" />
+                                <comp:NotchedBorder Classes="sx-field" CutSize="11" Width="360" HorizontalAlignment="Left">
+                                    <comp:TriggerCaptureBox Classes="sx"
+                                                            Height="44"
+                                                            Padding="14,0"
+                                                            FontSize="14"
+                                                            FontFamily="{DynamicResource Sx.FontMono}"
+                                                            Trigger="{Binding MapOverlayTrigger}"
+                                                            JoystickCaptureProvider="{Binding JoystickCaptureProvider}"
+                                                            PauseTriggerAction="{Binding PauseTriggerAction}"
+                                                            ResumeTriggerAction="{Binding ResumeTriggerAction}" />
+                                </comp:NotchedBorder>
+                                <TextBlock Classes="setting-desc"
+                                           Text="Le cap du vaisseau et le sens à tourner s'ajoutent si « Game Telemetry » est activé dans les options du menu pause du jeu. StarXelem lit alors la phrase secrète de votre profil, seulement pour se connecter au jeu sur ce PC." />
+                            </StackPanel>
+
+                            <comp:NotchedBorder Classes="sx-badge warning" HorizontalAlignment="Left" IsVisible="{Binding IsMapOverlayDeviceMissing}">
+                                <TextBlock Text="Joystick non connecté — le déclencheur sera actif dès son branchement." TextWrapping="Wrap" />
+                            </comp:NotchedBorder>
+
+                            <Button Classes="sx primary" HorizontalAlignment="Left" Command="{Binding SaveMapOverlayTriggerCommand}">Sauvegarder</Button>
+
+                            <TextBlock Text="{Binding MapOverlayError}"
+                                       IsVisible="{Binding MapOverlayError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                       FontSize="13"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Sx.DangerBrush}" />
+
+                            <comp:NotchedBorder Classes="sx-badge success" HorizontalAlignment="Left" IsVisible="{Binding MapOverlaySaved}">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <Ellipse />
+                                    <TextBlock Text="Raccourci de l'overlay sauvegardé" />
+                                </StackPanel>
+                            </comp:NotchedBorder>
+                        </StackPanel>
+                    </comp:NotchedBorder>
+
+                    <comp:NotchedBorder Classes="setting-card">
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock Classes="setting-title" Text="Lecture de la position à l'écran" />
+                                <TextBlock Classes="setting-desc"
+                                           Text="Lit la position que le jeu affiche en haut à droite après « r_DisplayInfo 1 » dans sa console, et suit ainsi vos déplacements sans /showlocation. S'active avec « Lecture écran » sur la carte. Seul ce coin de la fenêtre du jeu est capturé, et l'image n'est pas gardée." />
+                            </StackPanel>
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="setting-desc" Text="Une lecture toutes les :" />
+                                <ItemsControl ItemsSource="{Binding ScreenIntervals}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:FilterChipViewModel">
+                                            <Button Classes="sx-chip" Classes.on="{Binding IsSelected}" Command="{Binding ToggleCommand}" Padding="14,0" Content="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </comp:NotchedBorder>
+
                     <!-- Section : dépannage, pour sortir d'un écran vide sans toucher au registre -->
                     <TextBlock Classes="section-label" Text="Débogage" />
 

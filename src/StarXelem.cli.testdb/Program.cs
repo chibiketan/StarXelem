@@ -147,6 +147,12 @@ async Task RunAsync()
         return;
     }
 
+    if (args.Contains("--probe-nyx1"))
+    {
+        Environment.ExitCode = await Nyx1Probe.RunAsync(p4kService, args);
+        return;
+    }
+
     if (args.Contains("--probe-socxml"))
     {
         SocpakProbe.DumpXml(p4kService, args);

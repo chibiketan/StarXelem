@@ -1,3 +1,4 @@
+using Avalonia;
 using StarXelem.Models;
 
 namespace StarXelem.Services.Scan;
@@ -6,4 +7,7 @@ namespace StarXelem.Services.Scan;
 public class DesignScreenCaptureService : IScreenCaptureService
 {
     public Task<CapturedFrame?> CaptureGameWindowAsync(CancellationToken ct = default) => Task.FromResult<CapturedFrame?>(null);
+
+    public Task<GameRegionCapture?> CaptureGameRegionAsync(Func<PixelSize, PixelRect> region, CancellationToken ct = default) =>
+        Task.FromResult<GameRegionCapture?>(null);
 }
