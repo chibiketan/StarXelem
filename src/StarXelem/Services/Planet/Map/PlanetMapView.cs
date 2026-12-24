@@ -1,19 +1,5 @@
 namespace StarXelem.Services.Planet.Map;
 
-/// <summary>Demande de centrage de la carte : latitude et longitude en degrés, largeur de vue en mètres. Chaque instance est une nouvelle demande.</summary>
-public sealed record PlanetMapCenterRequest(double Latitude, double Longitude, double WidthMeters)
-{
-    private static long _next;
-
-    /// <summary>Numéro de la demande : deux demandes sur le même point restent différentes (la carte recentre même après un déplacement).</summary>
-    public long Id { get; } = Interlocked.Increment(ref _next);
-
-    /// <summary>Retour à la planète entière.</summary>
-    public bool IsWholePlanet => double.IsPositiveInfinity(WidthMeters);
-
-    public static PlanetMapCenterRequest WholePlanet() => new(0, 0, double.PositiveInfinity);
-}
-
 /// <summary>
 /// Vue de la carte : centre, échelle et projection.
 /// <list type="bullet">
@@ -34,7 +20,7 @@ public sealed class PlanetMapView
     private const double Deg = Math.PI / 180;
 
     /// <summary>Repère local du centre, et le centre pour lequel il a été calculé.</summary>
-    private (UnitVector N, UnitVector E, UnitVector U) _basis;
+    private LocalFrame _basis;
     private (double Lat, double Lon) _basisKey = (double.NaN, double.NaN);
 
     public PlanetMapView(double radius)
@@ -96,17 +82,12 @@ public sealed class PlanetMapView
     }
 
     /// <summary>Point de la sphère unité d'une latitude et d'une longitude, en degrés.</summary>
-    public static UnitVector ToVector(double latitude, double longitude)
-    {
-        var (sa, ca) = Math.SinCos(latitude * Deg);
-        var (so, co) = Math.SinCos(longitude * Deg);
-        return new UnitVector(ca * co, ca * so, sa);
-    }
+    public static UnitVector ToVector(double latitude, double longitude) => LocalFrame.At(latitude, longitude).Up;
 
     /// <summary>Latitude et longitude d'un point, en degrés.</summary>
     public static (double Latitude, double Longitude) ToLatLon(double x, double y, double z)
     {
-        var r = Math.Sqrt(x * x + y * y + z * z);
+        var r = PlanetMath.Length(x, y, z);
         return (Math.Asin(Math.Clamp(z / r, -1, 1)) / Deg, Math.Atan2(y, x) / Deg);
     }
 
@@ -117,9 +98,9 @@ public sealed class PlanetMapView
         if (IsAzimuthal)
         {
             var (n, e, u) = Basis();
-            var cos = Dot(p, n);
-            var px = Dot(p, e);
-            var py = Dot(p, u);
+            var cos = p.Dot(n);
+            var px = p.Dot(e);
+            var py = p.Dot(u);
             var len = Math.Sqrt(px * px + py * py);
             // atan2 plutôt qu'acos : précis aussi pour les petits angles (vues de quelques centaines de mètres)
             var c = Math.Atan2(len, cos);
@@ -218,25 +199,15 @@ public sealed class PlanetMapView
     }
 
     /// <summary>Repère local du centre (gardé tant que le centre ne bouge pas : la projection de milliers d'amas le réutilise).</summary>
-    private (UnitVector N, UnitVector E, UnitVector U) Basis()
+    private LocalFrame Basis()
     {
         if (_basisKey.Lat.Equals(CenterLatitude) && _basisKey.Lon.Equals(CenterLongitude))
         {
             return _basis;
         }
         _basisKey = (CenterLatitude, CenterLongitude);
-        _basis = ComputeBasis();
+        _basis = LocalFrame.At(CenterLatitude, CenterLongitude);
         return _basis;
-    }
-
-    private (UnitVector N, UnitVector E, UnitVector U) ComputeBasis()
-    {
-        var n = ToVector(CenterLatitude, CenterLongitude);
-        var (so, co) = Math.SinCos(CenterLongitude * Deg);
-        var (sa, ca) = Math.SinCos(CenterLatitude * Deg);
-        var e = new UnitVector(-so, co, 0);
-        var u = new UnitVector(-sa * co, -sa * so, ca);
-        return (n, e, u);
     }
 
     private void Clamp()
@@ -255,24 +226,6 @@ public sealed class PlanetMapView
         }
     }
 
-    private static double Dot(UnitVector a, UnitVector b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
-
     /// <summary>Angle ramené à [−180, 180[.</summary>
     public static double Wrap(double deg) => deg - 360 * Math.Floor((deg + 180) / 360);
-}
-
-/// <summary>Amas dessiné sur la carte : position sur la sphère unité, couleur du minerai (ARGB), rochers prévus.</summary>
-public sealed record PlanetMapMark(UnitVector Point, uint Color, int Rocks, PlanetMapCluster Cluster);
-
-/// <summary>Cible de l'écran carte : un amas ou un lieu, avec sa position dans le repère de la planète (m).</summary>
-public sealed record PlanetMapTarget(string Name, double X, double Y, double Z, PlanetMapCluster? Cluster, PlanetMapPlace? Place)
-{
-    public UnitVector Point
-    {
-        get
-        {
-            var r = Math.Sqrt(X * X + Y * Y + Z * Z);
-            return new UnitVector(X / r, Y / r, Z / r);
-        }
-    }
 }

@@ -75,7 +75,7 @@ public abstract class PlayerPositionServiceBase : IPlayerPositionService
     {
         var utc = _time.Correct(DateTime.SpecifyKind(pcUtc, DateTimeKind.Utc));
         // sans changement de repère, une horloge fausse ne décale pas la position : rien à signaler
-        var position = new PlayerPosition(double.NaN, double.NaN, double.NaN, utc, true, x, y, z, Math.Sqrt(x * x + y * y + z * z))
+        var position = new PlayerPosition(double.NaN, double.NaN, double.NaN, utc, true, x, y, z, PlanetMath.Length(x, y, z))
         {
             Source = PlayerPositionSource.Screen,
         };
@@ -91,7 +91,7 @@ public abstract class PlayerPositionServiceBase : IPlayerPositionService
     }
 
     private static double Distance(PlayerPosition a, PlayerPosition b) =>
-        Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
+        PlanetMath.Distance(a.X, a.Y, a.Z, b.X, b.Y, b.Z);
 
     protected void RejectCopy(string reason) => CopyRejected?.Invoke(this, reason);
 

@@ -18,6 +18,10 @@ public sealed class PlanetMapStore : IPlanetMapStore
     public const int LayoutVersion = 4;
 
     private const string Planet = "nyx1";
+    private const string MetaVersionKey = "VersionKey";
+    private const string MetaVersionLabel = "VersionLabel";
+    private const string MetaRadius = "Radius";
+    private const string MetaFrame = "Frame";
     private const int SqliteCorrupt = 11;
     private const int SqliteNotADatabase = 26;
 
@@ -46,66 +50,21 @@ public sealed class PlanetMapStore : IPlanetMapStore
     public async Task<PlanetMapSummary> GetSummaryAsync(CancellationToken cancellationToken = default)
     {
         await using var c = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        var minerals = new List<PlanetMineralRecord>();
-        await using (var cmd = Command(c, "SELECT Key, VersionKey, VersionLabel, Status, UpdatedUtc, Clusters, ClustersWithRule, Rocks, Error FROM Mineral WHERE Planet = $p"))
-        await using (var r = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-        {
-            while (await r.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                minerals.Add(new PlanetMineralRecord(r.GetString(0), new PlanetGameVersion(r.GetString(1), r.GetString(2)), (PlanetMineralStatus)r.GetInt32(3),
-                    DateTime.Parse(r.GetString(4), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal),
-                    r.GetInt32(5), r.GetInt32(6), r.GetInt64(7), r.IsDBNull(8) ? null : r.GetString(8)));
-            }
-        }
+        var minerals = await QueryAsync(c, "SELECT Key, VersionKey, VersionLabel, Status, UpdatedUtc, Clusters, ClustersWithRule, Rocks, Error FROM Mineral WHERE Planet = $p",
+            r => new PlanetMineralRecord(r.GetString(0), new PlanetGameVersion(r.GetString(1), r.GetString(2)), (PlanetMineralStatus)r.GetInt32(3), ParseUtc(r.GetString(4)),
+                r.GetInt32(5), r.GetInt32(6), r.GetInt64(7), r.IsDBNull(8) ? null : r.GetString(8)), cancellationToken).ConfigureAwait(false);
+        var places = await QueryAsync(c, "SELECT Name, Kind, IsHub, X, Y, Z FROM Place WHERE Planet = $p ORDER BY Name",
+            r => new PlanetMapPlace(r.GetString(0), r.GetString(1), r.GetInt32(2) != 0, r.GetDouble(3), r.GetDouble(4), r.GetDouble(5)), cancellationToken).ConfigureAwait(false);
+        var models = await QueryAsync(c, "SELECT ModelIndex, Name, Size, ScaleMin, ScaleMax FROM RockModel WHERE Planet = $p ORDER BY ModelIndex",
+            r => new PlanetMapRockModel(r.GetInt32(0), r.GetString(1), r.GetDouble(2), r.GetDouble(3), r.GetDouble(4)), cancellationToken).ConfigureAwait(false);
+        var infos = await QueryAsync(c, "SELECT Key, Signature FROM MineralInfo WHERE Planet = $p ORDER BY Key",
+            r => new PlanetMapMineralInfo(r.GetString(0), r.GetInt32(1)), cancellationToken).ConfigureAwait(false);
 
-        var meta = new Dictionary<string, string>();
-        await using (var cmd = Command(c, "SELECT Name, Value FROM Meta WHERE Planet = $p"))
-        await using (var r = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-        {
-            while (await r.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                meta[r.GetString(0)] = r.GetString(1);
-            }
-        }
-        PlanetGameVersion? version = meta.TryGetValue("VersionKey", out var vk) ? new PlanetGameVersion(vk, meta.GetValueOrDefault("VersionLabel", vk)) : null;
-        PlanetFrame? frame = null;
-        if (meta.TryGetValue("Frame", out var f))
-        {
-            var v = f.Split(';');
-            double D(int i) => double.Parse(v[i], CultureInfo.InvariantCulture);
-            frame = new PlanetFrame(D(0), D(1), D(2), D(3), D(4), D(5), D(6), D(7),
-                DateTime.Parse(v[8], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal));
-        }
-
-        var places = new List<PlanetMapPlace>();
-        await using (var cmd = Command(c, "SELECT Name, Kind, IsHub, X, Y, Z FROM Place WHERE Planet = $p ORDER BY Name"))
-        await using (var r = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-        {
-            while (await r.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                places.Add(new PlanetMapPlace(r.GetString(0), r.GetString(1), r.GetInt32(2) != 0, r.GetDouble(3), r.GetDouble(4), r.GetDouble(5)));
-            }
-        }
-
-        var models = new List<PlanetMapRockModel>();
-        await using (var cmd = Command(c, "SELECT ModelIndex, Name, Size, ScaleMin, ScaleMax FROM RockModel WHERE Planet = $p ORDER BY ModelIndex"))
-        await using (var r = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-        {
-            while (await r.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                models.Add(new PlanetMapRockModel(r.GetInt32(0), r.GetString(1), r.GetDouble(2), r.GetDouble(3), r.GetDouble(4)));
-            }
-        }
-        var infos = new List<PlanetMapMineralInfo>();
-        await using (var cmd = Command(c, "SELECT Key, Signature FROM MineralInfo WHERE Planet = $p ORDER BY Key"))
-        await using (var r = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-        {
-            while (await r.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                infos.Add(new PlanetMapMineralInfo(r.GetString(0), r.GetInt32(1)));
-            }
-        }
-        var radius = meta.TryGetValue("Radius", out var rt) ? double.Parse(rt, CultureInfo.InvariantCulture) : 0;
+        var meta = (await QueryAsync(c, "SELECT Name, Value FROM Meta WHERE Planet = $p", r => (Name: r.GetString(0), Value: r.GetString(1)), cancellationToken)
+            .ConfigureAwait(false)).ToDictionary(m => m.Name, m => m.Value);
+        var version = meta.TryGetValue(MetaVersionKey, out var key) ? new PlanetGameVersion(key, meta.GetValueOrDefault(MetaVersionLabel, key)) : null;
+        var frame = meta.TryGetValue(MetaFrame, out var frameText) ? ParseFrame(frameText) : null;
+        var radius = meta.TryGetValue(MetaRadius, out var radiusText) ? double.Parse(radiusText, CultureInfo.InvariantCulture) : 0;
         return new PlanetMapSummary(minerals, version, radius, frame, places, models, infos);
     }
 
@@ -117,70 +76,19 @@ public sealed class PlanetMapStore : IPlanetMapStore
         await using var tx = (SqliteTransaction)await c.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         foreach (var table in new[] { "Meta", "Place", "RockModel", "MineralInfo" })
         {
-            await using var del = Command(c, $"DELETE FROM {table} WHERE Planet = $p", tx);
-            await del.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            await using var delete = Command(c, $"DELETE FROM {table} WHERE Planet = $p", tx);
+            await delete.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
-        var frameText = string.Join(';', new[] { frame.CenterX, frame.CenterY, frame.CenterZ, frame.AxisX, frame.AxisY, frame.AxisZ, frame.RotationPeriodHours, frame.ThetaRefDeg }
-            .Select(d => d.ToString("R", CultureInfo.InvariantCulture)).Append(frame.RefUtc.ToString("O", CultureInfo.InvariantCulture)));
-        await using (var cmd = Command(c, "INSERT INTO Meta (Planet, Name, Value) VALUES ($p, $n, $v)", tx))
-        {
-            var n = cmd.Parameters.Add("$n", SqliteType.Text);
-            var v = cmd.Parameters.Add("$v", SqliteType.Text);
-            foreach (var (name, value) in new[] { ("VersionKey", version.Key), ("VersionLabel", version.Label), ("Radius", radius.ToString("R", CultureInfo.InvariantCulture)),
-                         ("Frame", frameText) })
-            {
-                n.Value = name;
-                v.Value = value;
-                await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            }
-        }
-        await using (var cmd = Command(c, "INSERT INTO Place (Planet, Name, Kind, IsHub, X, Y, Z) VALUES ($p, $n, $k, $h, $x, $y, $z)", tx))
-        {
-            var n = cmd.Parameters.Add("$n", SqliteType.Text);
-            var k = cmd.Parameters.Add("$k", SqliteType.Text);
-            var h = cmd.Parameters.Add("$h", SqliteType.Integer);
-            var x = cmd.Parameters.Add("$x", SqliteType.Real);
-            var y = cmd.Parameters.Add("$y", SqliteType.Real);
-            var z = cmd.Parameters.Add("$z", SqliteType.Real);
-            foreach (var place in places)
-            {
-                n.Value = place.Name;
-                k.Value = place.Kind;
-                h.Value = place.IsHub ? 1 : 0;
-                x.Value = place.X;
-                y.Value = place.Y;
-                z.Value = place.Z;
-                await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            }
-        }
-        await using (var cmd = Command(c, "INSERT INTO RockModel (Planet, ModelIndex, Name, Size, ScaleMin, ScaleMax) VALUES ($p, $i, $n, $s, $a, $b)", tx))
-        {
-            var i = cmd.Parameters.Add("$i", SqliteType.Integer);
-            var n = cmd.Parameters.Add("$n", SqliteType.Text);
-            var s = cmd.Parameters.Add("$s", SqliteType.Real);
-            var a = cmd.Parameters.Add("$a", SqliteType.Real);
-            var b = cmd.Parameters.Add("$b", SqliteType.Real);
-            foreach (var m in models)
-            {
-                i.Value = m.Index;
-                n.Value = m.Name;
-                s.Value = m.Size;
-                a.Value = m.RandomScaleMin;
-                b.Value = m.RandomScaleMax;
-                await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            }
-        }
-        await using (var cmd = Command(c, "INSERT INTO MineralInfo (Planet, Key, Signature) VALUES ($p, $k, $s)", tx))
-        {
-            var k = cmd.Parameters.Add("$k", SqliteType.Text);
-            var s = cmd.Parameters.Add("$s", SqliteType.Integer);
-            foreach (var info in mineralInfos)
-            {
-                k.Value = info.Key;
-                s.Value = info.Signature;
-                await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            }
-        }
+        (string Name, string Value)[] meta =
+        [
+            (MetaVersionKey, version.Key), (MetaVersionLabel, version.Label), (MetaRadius, radius.ToString("R", CultureInfo.InvariantCulture)), (MetaFrame, FormatFrame(frame)),
+        ];
+        await InsertAsync(c, tx, "Meta", ["Name", "Value"], meta, m => [m.Name, m.Value], cancellationToken).ConfigureAwait(false);
+        await InsertAsync(c, tx, "Place", ["Name", "Kind", "IsHub", "X", "Y", "Z"], places, p => [p.Name, p.Kind, p.IsHub ? 1 : 0, p.X, p.Y, p.Z], cancellationToken)
+            .ConfigureAwait(false);
+        await InsertAsync(c, tx, "RockModel", ["ModelIndex", "Name", "Size", "ScaleMin", "ScaleMax"], models,
+            m => [m.Index, m.Name, m.Size, m.RandomScaleMin, m.RandomScaleMax], cancellationToken).ConfigureAwait(false);
+        await InsertAsync(c, tx, "MineralInfo", ["Key", "Signature"], mineralInfos, i => [i.Key, i.Signature], cancellationToken).ConfigureAwait(false);
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -194,49 +102,12 @@ public sealed class PlanetMapStore : IPlanetMapStore
             del.Parameters.AddWithValue("$m", record.Key);
             await del.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
-        await using (var cmd = Command(c, """
-            INSERT INTO Cluster (Planet, Mineral, Face, Cx, Cy, X, Y, Z, Latitude, Longitude, Altitude, Rocks, RocksWithRule, Slope, DrawRatio, Confidence, Models, ModelsWithRule)
-            VALUES ($p, $m, $f, $cx, $cy, $x, $y, $z, $lat, $lon, $alt, $n, $nr, $slope, $ratio, $conf, $models, $modelsr)
-            """, tx))
-        {
-            cmd.Parameters.AddWithValue("$m", record.Key);
-            var f = cmd.Parameters.Add("$f", SqliteType.Integer);
-            var cx = cmd.Parameters.Add("$cx", SqliteType.Integer);
-            var cy = cmd.Parameters.Add("$cy", SqliteType.Integer);
-            var x = cmd.Parameters.Add("$x", SqliteType.Real);
-            var y = cmd.Parameters.Add("$y", SqliteType.Real);
-            var z = cmd.Parameters.Add("$z", SqliteType.Real);
-            var lat = cmd.Parameters.Add("$lat", SqliteType.Real);
-            var lon = cmd.Parameters.Add("$lon", SqliteType.Real);
-            var alt = cmd.Parameters.Add("$alt", SqliteType.Real);
-            var n = cmd.Parameters.Add("$n", SqliteType.Integer);
-            var nr = cmd.Parameters.Add("$nr", SqliteType.Integer);
-            var slope = cmd.Parameters.Add("$slope", SqliteType.Real);
-            var ratio = cmd.Parameters.Add("$ratio", SqliteType.Real);
-            var conf = cmd.Parameters.Add("$conf", SqliteType.Integer);
-            var models = cmd.Parameters.Add("$models", SqliteType.Text);
-            var modelsr = cmd.Parameters.Add("$modelsr", SqliteType.Text);
-            foreach (var k in clusters)
-            {
-                f.Value = k.Face;
-                cx.Value = k.Cx;
-                cy.Value = k.Cy;
-                x.Value = k.X;
-                y.Value = k.Y;
-                z.Value = k.Z;
-                lat.Value = k.Latitude;
-                lon.Value = k.Longitude;
-                alt.Value = k.Altitude;
-                n.Value = k.Rocks;
-                nr.Value = k.RocksWithRule;
-                slope.Value = k.SlopeDeg;
-                ratio.Value = k.DrawRatio;
-                conf.Value = (int)k.Confidence;
-                models.Value = string.Join(',', k.Models);
-                modelsr.Value = string.Join(',', k.ModelsWithRule);
-                await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            }
-        }
+        await InsertAsync(c, tx, "Cluster",
+            ["Mineral", "Face", "Cx", "Cy", "X", "Y", "Z", "Latitude", "Longitude", "Altitude", "Rocks", "RocksWithRule", "Slope", "DrawRatio", "Confidence", "Models", "ModelsWithRule"],
+            clusters,
+            k => [record.Key, k.Face, k.Cx, k.Cy, k.X, k.Y, k.Z, k.Latitude, k.Longitude, k.Altitude, k.Rocks, k.RocksWithRule, k.SlopeDeg, k.DrawRatio, (int)k.Confidence,
+                string.Join(',', k.Models), string.Join(',', k.ModelsWithRule)],
+            cancellationToken).ConfigureAwait(false);
         await UpsertMineralAsync(c, tx, record, cancellationToken).ConfigureAwait(false);
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -254,51 +125,52 @@ public sealed class PlanetMapStore : IPlanetMapStore
     public async Task<IReadOnlyList<PlanetMapCluster>> GetClustersAsync(string mineral, CancellationToken cancellationToken = default)
     {
         await using var c = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var cmd = Command(c, """
+        return await QueryAsync(c, """
             SELECT Face, Cx, Cy, X, Y, Z, Latitude, Longitude, Altitude, Rocks, RocksWithRule, Slope, DrawRatio, Confidence, Models, ModelsWithRule
             FROM Cluster WHERE Planet = $p AND Mineral = $m
-            """);
-        cmd.Parameters.AddWithValue("$m", mineral);
-        var result = new List<PlanetMapCluster>();
-        await using var r = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await r.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            result.Add(new PlanetMapCluster(mineral, (byte)r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), r.GetDouble(3), r.GetDouble(4), r.GetDouble(5),
+            """, r => new PlanetMapCluster(mineral, (byte)r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), r.GetDouble(3), r.GetDouble(4), r.GetDouble(5),
                 r.GetDouble(6), r.GetDouble(7), r.GetDouble(8), r.GetInt32(9), r.GetInt32(10), r.GetDouble(11), r.GetDouble(12),
-                (PlanetRockConfidence)r.GetInt32(13), ParseInts(r.GetString(14)), ParseInts(r.GetString(15))));
-        }
-        return result;
+                (PlanetRockConfidence)r.GetInt32(13), ParseInts(r.GetString(14)), ParseInts(r.GetString(15))), cancellationToken, ("$m", mineral)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, int>> CountClustersAsync(PlanetClusterFilter filter, CancellationToken cancellationToken = default)
     {
         await using var c = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var cmd = Command(c, "");
-        var n = filter.ApplyRule ? "RocksWithRule" : "Rocks";
+        var (where, parameters) = ToSql(filter);
+        var counts = await QueryAsync(c, $"SELECT Mineral, COUNT(*) FROM Cluster WHERE {where} GROUP BY Mineral", r => (Mineral: r.GetString(0), Count: r.GetInt32(1)),
+            cancellationToken, parameters).ConfigureAwait(false);
+        return counts.ToDictionary(x => x.Mineral, x => x.Count, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Condition SQL du filtre sur la table Cluster, avec ses paramètres.</summary>
+    private static (string Where, (string Name, object Value)[] Parameters) ToSql(PlanetClusterFilter filter)
+    {
+        var rocks = filter.ApplyRule ? "RocksWithRule" : "Rocks";
         var models = filter.ApplyRule ? "ModelsWithRule" : "Models";
-        var where = new List<string> { "Planet = $p", $"{n} > 0" };
+        var where = new List<string> { "Planet = $p", $"{rocks} > 0" };
+        var parameters = new List<(string, object)>();
         if (filter.Confidences.Count > 0)
         {
-            where.Add($"Confidence IN ({string.Join(',', filter.Confidences.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)))})");
+            where.Add($"Confidence IN ({string.Join(',', filter.Confidences.Select(x => Text((int)x)))})");
         }
-        if (filter.MinRocks is { } a)
+        if (filter.MinRocks is { } minRocks)
         {
-            where.Add($"{n} >= {a.ToString(CultureInfo.InvariantCulture)}");
+            where.Add($"{rocks} >= {Text(minRocks)}");
         }
-        if (filter.MaxRocks is { } b)
+        if (filter.MaxRocks is { } maxRocks)
         {
-            where.Add($"{n} <= {b.ToString(CultureInfo.InvariantCulture)}");
+            where.Add($"{rocks} <= {Text(maxRocks)}");
         }
-        if (filter.MinSlope is { } s0)
+        if (filter.MinSlope is { } minSlope)
         {
             where.Add("Slope >= $s0");
-            cmd.Parameters.AddWithValue("$s0", s0);
+            parameters.Add(("$s0", minSlope));
         }
-        if (filter.MaxSlope is { } s1)
+        if (filter.MaxSlope is { } maxSlope)
         {
             where.Add("Slope <= $s1");
-            cmd.Parameters.AddWithValue("$s1", s1);
+            parameters.Add(("$s1", maxSlope));
         }
         if (filter.Certainties.Count == 1)
         {
@@ -306,17 +178,26 @@ public sealed class PlanetMapStore : IPlanetMapStore
         }
         if (filter.ModelIndices.Count > 0)
         {
-            where.Add("(" + string.Join(" OR ", filter.ModelIndices.Select(i =>
-                $"(',' || {models} || ',') LIKE '%,{i.ToString(CultureInfo.InvariantCulture)},%'")) + ")");
+            where.Add("(" + string.Join(" OR ", filter.ModelIndices.Select(i => $"(',' || {models} || ',') LIKE '%,{Text(i)},%'")) + ")");
         }
-        cmd.CommandText = $"SELECT Mineral, COUNT(*) FROM Cluster WHERE {string.Join(" AND ", where)} GROUP BY Mineral";
-        var result = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        await using var r = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await r.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            result[r.GetString(0)] = r.GetInt32(1);
-        }
-        return result;
+        return (string.Join(" AND ", where), parameters.ToArray());
+
+        static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static DateTime ParseUtc(string text) =>
+        DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
+
+    /// <summary>Huit nombres puis la date de référence, séparés par des points-virgules.</summary>
+    private static string FormatFrame(PlanetFrame frame) => string.Join(';',
+        new[] { frame.CenterX, frame.CenterY, frame.CenterZ, frame.AxisX, frame.AxisY, frame.AxisZ, frame.RotationPeriodHours, frame.ThetaRefDeg }
+            .Select(d => d.ToString("R", CultureInfo.InvariantCulture)).Append(frame.RefUtc.ToString("O", CultureInfo.InvariantCulture)));
+
+    private static PlanetFrame ParseFrame(string text)
+    {
+        var parts = text.Split(';');
+        var v = parts[..8].Select(p => double.Parse(p, CultureInfo.InvariantCulture)).ToArray();
+        return new PlanetFrame(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], ParseUtc(parts[8]));
     }
 
     private static int[] ParseInts(string text) =>
@@ -340,6 +221,42 @@ public sealed class PlanetMapStore : IPlanetMapStore
         cmd.Parameters.AddWithValue("$r", record.Rocks);
         cmd.Parameters.AddWithValue("$e", (object?)record.Error ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Lignes d'une requête ; <c>$p</c> est la planète.</summary>
+    private static async Task<List<T>> QueryAsync<T>(SqliteConnection c, string sql, Func<SqliteDataReader, T> read, CancellationToken cancellationToken,
+        params (string Name, object Value)[] parameters)
+    {
+        await using var cmd = Command(c, sql);
+        foreach (var (name, value) in parameters)
+        {
+            cmd.Parameters.AddWithValue(name, value);
+        }
+        var result = new List<T>();
+        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            result.Add(read(reader));
+        }
+        return result;
+    }
+
+    /// <summary>Ajoute une ligne par élément, avec une seule commande préparée.</summary>
+    /// <param name="columns">Colonnes sans la planète, dans l'ordre des valeurs de <paramref name="values"/>.</param>
+    private static async Task InsertAsync<T>(SqliteConnection c, SqliteTransaction tx, string table, string[] columns, IEnumerable<T> items, Func<T, object[]> values,
+        CancellationToken cancellationToken)
+    {
+        await using var cmd = Command(c, $"INSERT INTO {table} (Planet, {string.Join(", ", columns)}) VALUES ($p, {string.Join(", ", columns.Select(n => "$" + n))})", tx);
+        var parameters = columns.Select(n => cmd.Parameters.Add(new SqliteParameter { ParameterName = "$" + n })).ToArray();
+        foreach (var item in items)
+        {
+            var row = values(item);
+            for (var i = 0; i < parameters.Length; i++)
+            {
+                parameters[i].Value = row[i];
+            }
+            await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private static SqliteCommand Command(SqliteConnection c, string sql, SqliteTransaction? tx = null)
@@ -429,23 +346,4 @@ public sealed class PlanetMapStore : IPlanetMapStore
             """;
         await create.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
-}
-
-/// <summary>Mode conception : base vide en mémoire.</summary>
-public sealed class DesignPlanetMapStore : IPlanetMapStore
-{
-    public Task<PlanetMapSummary> GetSummaryAsync(CancellationToken cancellationToken = default) => Task.FromResult(PlanetMapSummary.Empty);
-
-    public Task SaveContextAsync(PlanetMapContext context, CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-    public Task SaveMineralAsync(PlanetMineralRecord record, IReadOnlyList<PlanetMapCluster> clusters, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
-
-    public Task MarkMineralAsync(PlanetMineralRecord record, CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-    public Task<IReadOnlyList<PlanetMapCluster>> GetClustersAsync(string mineral, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<PlanetMapCluster>>([]);
-
-    public Task<IReadOnlyDictionary<string, int>> CountClustersAsync(PlanetClusterFilter filter, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyDictionary<string, int>>(new Dictionary<string, int>());
 }

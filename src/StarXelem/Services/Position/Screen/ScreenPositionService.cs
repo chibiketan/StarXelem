@@ -3,6 +3,7 @@ using Avalonia;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
 using StarXelem.Models;
+using StarXelem.Services.Planet;
 using StarXelem.Services.Scan;
 using StarXelem.Services.Telemetry;
 
@@ -10,8 +11,6 @@ namespace StarXelem.Services.Position.Screen;
 
 public sealed class ScreenPositionService : IScreenPositionService
 {
-    private const string SettingEnabled = "MapScreenReadEnabled";
-    private const string SettingInterval = "MapScreenReadInterval";
     private const int DefaultInterval = 1;
 
     /// <summary>Distances au centre de la planète acceptées, en mètres : au-delà, la ligne a été mal lue.</summary>
@@ -70,12 +69,12 @@ public sealed class ScreenPositionService : IScreenPositionService
     {
         try
         {
-            if (int.TryParse(await _settings.GetAsync(SettingInterval), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)
+            if (int.TryParse(await _settings.GetAsync(SettingNames.MapScreenReadInterval), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)
                 && IScreenPositionService.IntervalChoices.Contains(seconds))
             {
                 Interval = TimeSpan.FromSeconds(seconds);
             }
-            IsEnabled = AppConfig.MapReadScreen || await _settings.GetAsync(SettingEnabled) == "1";
+            IsEnabled = AppConfig.MapReadScreen || await _settings.GetAsync(SettingNames.MapScreenReadEnabled) == "1";
         }
         catch (Exception e)
         {
@@ -88,7 +87,7 @@ public sealed class ScreenPositionService : IScreenPositionService
     {
         IsEnabled = isEnabled;
         Restart();
-        await SaveAsync(SettingEnabled, isEnabled ? "1" : "0");
+        await SaveAsync(SettingNames.MapScreenReadEnabled, isEnabled ? "1" : "0");
     }
 
     public async Task SetIntervalAsync(int seconds)
@@ -99,7 +98,7 @@ public sealed class ScreenPositionService : IScreenPositionService
         }
         Interval = TimeSpan.FromSeconds(seconds);
         Restart();
-        await SaveAsync(SettingInterval, seconds.ToString(CultureInfo.InvariantCulture));
+        await SaveAsync(SettingNames.MapScreenReadInterval, seconds.ToString(CultureInfo.InvariantCulture));
     }
 
     private async Task SaveAsync(string key, string value)
@@ -281,7 +280,7 @@ public sealed class ScreenPositionService : IScreenPositionService
     /// </summary>
     private bool IsPlausible(DisplayInfoReading reading)
     {
-        var distance = Math.Sqrt(reading.X * reading.X + reading.Y * reading.Y + reading.Z * reading.Z);
+        var distance = PlanetMath.Length(reading.X, reading.Y, reading.Z);
         if (distance is < MinDistanceToCenter or > IPlayerPositionService.MaxDistanceToCenter)
         {
             return false;
@@ -298,8 +297,8 @@ public sealed class ScreenPositionService : IScreenPositionService
 
         bool IsNear((DisplayInfoReading Reading, long At) other)
         {
-            var (dx, dy, dz) = (reading.X - other.Reading.X, reading.Y - other.Reading.Y, reading.Z - other.Reading.Z);
-            return Math.Sqrt(dx * dx + dy * dy + dz * dz) <= JumpTolerance + MaxSpeed * _time.GetElapsedTime(other.At, now).TotalSeconds;
+            var jump = PlanetMath.Distance(other.Reading.X, other.Reading.Y, other.Reading.Z, reading.X, reading.Y, reading.Z);
+            return jump <= JumpTolerance + MaxSpeed * _time.GetElapsedTime(other.At, now).TotalSeconds;
         }
     }
 

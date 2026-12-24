@@ -357,9 +357,8 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
     {
         var current = _dataService.CurrentVersion;
         IsStopping = _compute.IsStopping;
-        var total = _mineralKeys.Count > 0 ? _mineralKeys.Count : 19;
+        var total = _mineralKeys.Count > 0 ? _mineralKeys.Count : PlanetMineral.KnownCount;
         var finishedKeys = _summary.FinishedMinerals(current);
-        var doneCurrent = finishedKeys.Count;
         PanelBadge = "";
         CanSkip = false;
         var last = _summary.Minerals.Where(m => m.Status == PlanetMineralStatus.Done).MaxBy(m => m.UpdatedUtc);
@@ -369,58 +368,70 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
 
         if (_compute.IsRunning)
         {
-            Panel = PlanetComputePanel.Running;
-            var p = _compute.Progress;
-            var done = p?.Done ?? doneCurrent;
-            var count = p?.Total ?? total;
-            ProgressTitle = $"Calcul des rochers · {done} sur {count} minerais";
-            ProgressValue = count == 0 ? 0 : 100.0 * done / count;
-            ProgressTime = p is null ? "" : $"{FormatDuration(p.Elapsed)} · reste ≈ {FormatDuration(p.Remaining)}";
-            var finished = p is { DoneKeys.Count: > 0 } ? " · finis : " + string.Join(", ", p.DoneKeys.Select(MineralName)) : "";
-            ProgressDetail = IsStopping ? "Arrêt en cours…"
-                : p?.Current is { } cur ? $"{MineralName(cur)} en cours{finished}"
-                : $"Préparation : terrain et cellules gagnantes{finished}";
-            return;
+            ShowRunning(finishedKeys.Count, total);
         }
-
-        if (FailedMineral() is { } failure)
+        else if (FailedMineral() is { } failure)
         {
-            Panel = PlanetComputePanel.Failed;
-            PanelTitle = "Échec du calcul";
-            PanelBadge = failure.Key.Length > 0 ? MineralName(failure.Key) : "Préparation";
-            IsBadgeDanger = true;
-            var kept = doneCurrent > 0 ? $" Les {doneCurrent} minerais finis sont gardés." : "";
-            PanelText = $"{failure.Message}{kept} Détail dans le journal de l'application.";
-            PrimaryLabel = "Réessayer";
-            CanSkip = failure.Key.Length > 0 && current is not null;
-            return;
+            ShowFailed(failure.Key, failure.Message, finishedKeys.Count, current is not null);
         }
-
-        if (current is null)
+        else if (current is null)
         {
-            var anyDone = _summary.Minerals.Any(m => m.Status == PlanetMineralStatus.Done);
-            Panel = anyDone ? PlanetComputePanel.None : PlanetComputePanel.NoP4k;
+            Panel = last is not null ? PlanetComputePanel.None : PlanetComputePanel.NoP4k;
             PanelTitle = "Aucun Data.p4k chargé";
             PanelText = "Choisissez une version du jeu dans la barre du haut : le calcul et le fond de carte lisent le Data.p4k.";
             PrimaryLabel = "Calculer les rochers de Nyx I";
-            return;
         }
-
-        var remainingKeys = _mineralKeys.Where(k => !finishedKeys.Contains(k)).ToList();
-        var remainingCost = PlanetMineral.PreparationCost + (_mineralKeys.Count == 0 ? PlanetMineral.KnownCost : remainingKeys.Sum(PlanetMineral.CostOf));
-        var remainingTime = FormatDuration(PlanetMineral.Estimate(remainingCost));
-        if (doneCurrent >= total)
+        else if (finishedKeys.Count >= total)
         {
             Panel = PlanetComputePanel.None;
         }
-        else if (doneCurrent > 0)
+        else
+        {
+            ShowIncomplete(current, finishedKeys, total);
+        }
+    }
+
+    private void ShowRunning(int doneCurrent, int total)
+    {
+        Panel = PlanetComputePanel.Running;
+        var p = _compute.Progress;
+        var done = p?.Done ?? doneCurrent;
+        var count = p?.Total ?? total;
+        ProgressTitle = $"Calcul des rochers · {done} sur {count} minerais";
+        ProgressValue = count == 0 ? 0 : 100.0 * done / count;
+        ProgressTime = p is null ? "" : $"{FormatDuration(p.Elapsed)} · reste ≈ {FormatDuration(p.Remaining)}";
+        var finished = p is { DoneKeys.Count: > 0 } ? " · finis : " + string.Join(", ", p.DoneKeys.Select(MineralName)) : "";
+        ProgressDetail = IsStopping ? "Arrêt en cours…"
+            : p?.Current is { } key ? $"{MineralName(key)} en cours{finished}"
+            : $"Préparation : terrain et cellules gagnantes{finished}";
+    }
+
+    private void ShowFailed(string mineral, string message, int doneCurrent, bool hasVersion)
+    {
+        Panel = PlanetComputePanel.Failed;
+        PanelTitle = "Échec du calcul";
+        PanelBadge = mineral.Length > 0 ? MineralName(mineral) : "Préparation";
+        IsBadgeDanger = true;
+        var kept = doneCurrent > 0 ? $" Les {doneCurrent} minerais finis sont gardés." : "";
+        PanelText = $"{message}{kept} Détail dans le journal de l'application.";
+        PrimaryLabel = "Réessayer";
+        CanSkip = mineral.Length > 0 && hasVersion;
+    }
+
+    /// <summary>Il manque des minerais pour la version chargée : calcul arrêté en route, fait pour une autre version, ou jamais lancé.</summary>
+    private void ShowIncomplete(PlanetGameVersion current, IReadOnlyCollection<string> finishedKeys, int total)
+    {
+        var remainingKeys = _mineralKeys.Where(k => !finishedKeys.Contains(k)).ToList();
+        var remainingCost = PlanetMineral.PreparationCost + (_mineralKeys.Count == 0 ? PlanetMineral.KnownCost : remainingKeys.Sum(PlanetMineral.CostOf));
+        var remainingTime = FormatDuration(PlanetMineral.Estimate(remainingCost));
+        if (finishedKeys.Count > 0)
         {
             Panel = PlanetComputePanel.Stopped;
             PanelTitle = "Calcul arrêté";
-            PanelBadge = $"{doneCurrent} sur {total}";
+            PanelBadge = $"{finishedKeys.Count} sur {total}";
             IsBadgeDanger = false;
             var nextText = remainingKeys.Count == 0 ? "" : $" ({MineralName(remainingKeys[0])})";
-            PanelText = $"Les {doneCurrent} minerais finis sont gardés et s'affichent. Le calcul reprend au minerai suivant{nextText} ; " +
+            PanelText = $"Les {finishedKeys.Count} minerais finis sont gardés et s'affichent. Le calcul reprend au minerai suivant{nextText} ; " +
                         $"reste environ {remainingTime}.";
             PrimaryLabel = "Reprendre le calcul";
         }

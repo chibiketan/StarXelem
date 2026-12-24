@@ -1,10 +1,11 @@
 using Avalonia.Input;
 using StarXelem.Services;
+using StarXelem.Services.Planet;
 using StarXelem.Services.Planet.Map;
 using StarXelem.Services.Planet.Overlay;
 using StarXelem.Services.Position;
-using StarXelem.Services.Scan;
 using StarXelem.Services.Telemetry;
+using StarXelem.Services.Triggers;
 using StarXelem.ViewModels;
 
 namespace StarXelem.Tests.Planet;
@@ -55,7 +56,7 @@ public class PlanetOverlayTests
     [InlineData(0, 180, -180)]
     [InlineData(90, 90, 0)]
     public void Le_plus_petit_angle_de_part_et_d_autre_du_nord(double from, double to, double expected) =>
-        Assert.Equal(expected, PlanetOverlayState.TurnAngle(from, to), 9);
+        Assert.Equal(expected, PlanetMapGeo.TurnAngle(from, to), 9);
 
     [Fact]
     public void Droit_devant_et_sans_telemetrie()
@@ -101,7 +102,7 @@ public class PlanetOverlayTests
         {
             var (mx, my, mz) = PlanetMapGeo.Move(x, y, z, heading, 50_000, 300);
             Assert.Equal(R + 300, Math.Sqrt(mx * mx + my * my + mz * mz), 3);
-            Assert.Equal(0, PlanetOverlayState.TurnAngle(heading, PlanetMapGeo.Heading(x, y, z, mx, my, mz)), 6);
+            Assert.Equal(0, PlanetMapGeo.TurnAngle(heading, PlanetMapGeo.Heading(x, y, z, mx, my, mz)), 6);
             var angle = Math.Acos((x * mx + y * my + z * mz) / (R * (R + 300)));
             Assert.Equal(50_000, angle * R, 1);
         }
@@ -140,7 +141,7 @@ public class PlanetOverlayTests
         Assert.Same(origin, e.Origin);
         Assert.Equal(EstimateStop.None, e.Stop);
         Assert.Equal(1000, e.Travelled, 3);
-        Assert.Equal(1000, PlanetMapGeo.Distance(origin.X, origin.Y, origin.Z, e.X, e.Y, e.Z), 2);
+        Assert.Equal(1000, PlanetMath.Distance(origin.X, origin.Y, origin.Z, e.X, e.Y, e.Z), 2);
 
         // le relevé est vieux de plus de 60 s, mais l'estimation est suivie : pas d'avertissement
         var s = PlanetOverlayState.Build(East, origin, 90, origin.Utc.AddMinutes(6), true, e);
@@ -161,7 +162,7 @@ public class PlanetOverlayTests
         var e = flight.Estimator.Current!;
         Assert.Equal(500, e.Travelled, 3);
         Assert.Equal(R + 300, Math.Sqrt(e.X * e.X + e.Y * e.Y + e.Z * e.Z), 3);
-        Assert.InRange(PlanetMapGeo.Distance(origin.X, origin.Y, origin.Z, e.X, e.Y, e.Z), 499.9, 500.1);
+        Assert.InRange(PlanetMath.Distance(origin.X, origin.Y, origin.Z, e.X, e.Y, e.Z), 499.9, 500.1);
     }
 
     [Fact]
@@ -361,23 +362,23 @@ public class PlanetOverlayTests
     public async Task Les_deux_declencheurs_ont_leurs_propres_reglages()
     {
         var store = new MemorySettings();
-        var scan = await ScanTriggerSettings.LoadAsync(store);
-        var overlay = await ScanTriggerSettings.LoadAsync(store, TriggerSettingKeys.MapOverlay, ScanTriggerSettings.MapOverlayDefault);
+        var scan = await TriggerSettings.LoadAsync(store);
+        var overlay = await TriggerSettings.LoadAsync(store, TriggerSettingKeys.MapOverlay, TriggerSettings.MapOverlayDefault);
         Assert.Equal((Key.F9, KeyModifiers.Control), (scan.Key, scan.Modifiers));
         Assert.Equal((Key.F7, KeyModifiers.Alt), (overlay.Key, overlay.Modifiers));
         Assert.False(scan.ConflictsWith(overlay));
 
         var stick = new JoystickBinding(Guid.NewGuid(), "Manche", 3);
-        await (overlay with { Kind = ScanTriggerKind.Joystick, Joystick = stick }).SaveAsync(store, TriggerSettingKeys.MapOverlay);
-        var reread = await ScanTriggerSettings.LoadAsync(store, TriggerSettingKeys.MapOverlay, ScanTriggerSettings.MapOverlayDefault);
+        await (overlay with { Kind = TriggerKind.Joystick, Joystick = stick }).SaveAsync(store, TriggerSettingKeys.MapOverlay);
+        var reread = await TriggerSettings.LoadAsync(store, TriggerSettingKeys.MapOverlay, TriggerSettings.MapOverlayDefault);
         Assert.Equal(stick, reread.Joystick);
-        Assert.Equal(scan, await ScanTriggerSettings.LoadAsync(store));
+        Assert.Equal(scan, await TriggerSettings.LoadAsync(store));
         // les noms déjà enregistrés chez les utilisateurs ne changent pas
         Assert.Equal("ScanHotkeyKey", TriggerSettingKeys.Scan.Key);
         Assert.Equal("ScanTriggerKind", TriggerSettingKeys.Scan.Kind);
 
-        Assert.True(reread.ConflictsWith(scan with { Kind = ScanTriggerKind.Joystick, Joystick = stick }));
-        Assert.False(reread.ConflictsWith(scan with { Kind = ScanTriggerKind.Joystick, Joystick = stick with { Button = 4 } }));
+        Assert.True(reread.ConflictsWith(scan with { Kind = TriggerKind.Joystick, Joystick = stick }));
+        Assert.False(reread.ConflictsWith(scan with { Kind = TriggerKind.Joystick, Joystick = stick with { Button = 4 } }));
         Assert.False(scan.ConflictsWith(scan with { Enabled = false }));
     }
 

@@ -26,17 +26,8 @@ public sealed record PlanetMapData(
     /// <summary>Vrai si le point est sous le niveau de l'eau, d'après la carte globale (comme le masque des terres du calcul).</summary>
     public bool IsWater(UnitVector p)
     {
-        var el = Terrain.Data.GlobalElevation;
         var (u, v) = PlanetTerrain.GameUv(p);
-        var x = u * PlanetTerrainData.GlobalWidth;
-        var y = v * PlanetTerrainData.GlobalHeight;
-        var ix = (int)Math.Floor(x);
-        var iy = (int)Math.Floor(y);
-        var fx = x - ix;
-        var fy = y - iy;
-        double Q(int a, int b) => el[Math.Clamp(a, 0, PlanetTerrainData.GlobalHeight - 1) * PlanetTerrainData.GlobalWidth + (b & (PlanetTerrainData.GlobalWidth - 1))];
-        var e = (Q(iy, ix) * (1 - fx) + Q(iy, ix + 1) * fx) * (1 - fy) + (Q(iy + 1, ix) * (1 - fx) + Q(iy + 1, ix + 1) * fx) * fy;
-        return LandA * e + LandB <= 0;
+        return LandA * Terrain.RawGlobalElevation(u, v) + LandB <= 0;
     }
 
     /// <summary>Contexte à enregistrer avec les amas : lieux, repère, modèles de rochers et signatures.</summary>

@@ -269,30 +269,18 @@
                         </Panel>
                         <Button Grid.Column="5" Classes="sx small" Classes.on="{Binding IsListening}" Command="{Binding ToggleListeningCommand}"
                                 ToolTip.Tip="Écoute le presse-papiers : tapez /showlocation dans le chat du jeu, puis copiez la réponse">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.ClipIcon}" /></Viewbox>
-                                <TextBlock Text="Écoute /showlocation" VerticalAlignment="Center" />
-                            </StackPanel>
+                            <comp:IconLabel Icon="{StaticResource Pm.ClipIcon}" Text="Écoute /showlocation" />
                         </Button>
                         <Button Grid.Column="6" Classes="sx small" Classes.on="{Binding IsReadingScreen}" Command="{Binding ToggleScreenReadingCommand}"
                                 ToolTip.Tip="Lit régulièrement la position affichée en haut à droite du jeu : tapez r_DisplayInfo 1 dans la console ; rythme réglable dans Paramètres">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.ScreenIcon}" /></Viewbox>
-                                <TextBlock Text="Lecture écran" VerticalAlignment="Center" />
-                            </StackPanel>
+                            <comp:IconLabel Icon="{StaticResource Pm.ScreenIcon}" Text="Lecture écran" />
                         </Button>
                         <Button Grid.Column="7" Classes="sx small" Command="{Binding CenterOnMeCommand}" IsEnabled="{Binding HasPosition}">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.TargetIcon}" /></Viewbox>
-                                <TextBlock Text="Centrer sur moi" VerticalAlignment="Center" />
-                            </StackPanel>
+                            <comp:IconLabel Icon="{StaticResource Pm.TargetIcon}" Text="Centrer sur moi" />
                         </Button>
                         <Button Grid.Column="8" Classes="sx small" Classes.on="{Binding IsOverlayOpen}" Command="{Binding ToggleOverlayCommand}"
                                 ToolTip.Tip="Affiche par-dessus le jeu la distance et le cap de la cible ; raccourci réglable dans Paramètres">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.OverlayIcon}" /></Viewbox>
-                                <TextBlock Text="Overlay" VerticalAlignment="Center" />
-                            </StackPanel>
+                            <comp:IconLabel Icon="{StaticResource Pm.OverlayIcon}" Text="Overlay" />
                         </Button>
                     </Grid>
 
@@ -353,10 +341,7 @@
                                     <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.PlusIcon}" /></Viewbox>
                                 </Button>
                                 <Button Classes="sx small" Classes.on="{Binding IsLayersOpen}" Command="{Binding ToggleLayersCommand}">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.LayersIcon}" /></Viewbox>
-                                        <TextBlock Text="{Binding LayersLabel}" VerticalAlignment="Center" />
-                                    </StackPanel>
+                                    <comp:IconLabel Icon="{StaticResource Pm.LayersIcon}" Text="{Binding LayersLabel}" />
                                 </Button>
                             </StackPanel>
                             <!-- Menu Couches : minerais par type, lieux, puis date et version du calcul -->
@@ -409,10 +394,7 @@
                                         <TextBlock Classes="pm-cap" VerticalAlignment="Center" Text="{Binding ComputedFooter}" />
                                         <Button Grid.Column="1" Classes="sx small" Margin="12,0,0,0" Command="{Binding RecomputeCommand}" IsEnabled="{Binding CanStart}"
                                                 ToolTip.Tip="Refaire le calcul de tous les minerais (une à quelques minutes selon le PC)">
-                                            <StackPanel Orientation="Horizontal" Spacing="7">
-                                                <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.RefreshIcon}" /></Viewbox>
-                                                <TextBlock Text="Recalculer" VerticalAlignment="Center" />
-                                            </StackPanel>
+                                            <comp:IconLabel Icon="{StaticResource Pm.RefreshIcon}" Text="Recalculer" Spacing="7" />
                                         </Button>
                                     </Grid>
                                 </StackPanel>
@@ -556,10 +538,7 @@
                                     </WrapPanel>
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,8,0,0">
                                         <Button Classes="sx primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ToggleTargetCommand}">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.TargetIcon}" /></Viewbox>
-                                                <TextBlock Text="{Binding TargetLabel}" VerticalAlignment="Center" />
-                                            </StackPanel>
+                                            <comp:IconLabel Icon="{StaticResource Pm.TargetIcon}" Text="{Binding TargetLabel}" />
                                         </Button>
                                         <Button Grid.Column="1" Classes="sx pm-square" Click="OnCopyCoordinates" ToolTip.Tip="Copier les coordonnées">
                                             <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.CopyIcon}" /></Viewbox>

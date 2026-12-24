@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using StarXelem.Services.Scan;
+using StarXelem.Services.Triggers;
 
 namespace StarXelem.Components;
 
@@ -16,8 +16,8 @@ public class TriggerCaptureBox : TextBox
 {
     private const string CapturePrompt = "Appuyez sur une touche (avec Ctrl, Alt ou Shift) ou sur un bouton du joystick…";
 
-    public static readonly StyledProperty<ScanTriggerSettings?> TriggerProperty =
-        AvaloniaProperty.Register<TriggerCaptureBox, ScanTriggerSettings?>(nameof(Trigger), defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
+    public static readonly StyledProperty<TriggerSettings?> TriggerProperty =
+        AvaloniaProperty.Register<TriggerCaptureBox, TriggerSettings?>(nameof(Trigger), defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
 
     public static readonly StyledProperty<Func<CancellationToken, Task<JoystickBinding?>>?> JoystickCaptureProviderProperty =
         AvaloniaProperty.Register<TriggerCaptureBox, Func<CancellationToken, Task<JoystickBinding?>>?>(nameof(JoystickCaptureProvider));
@@ -43,7 +43,7 @@ public class TriggerCaptureBox : TextBox
         set => SetValue(ResumeTriggerActionProperty, value);
     }
 
-    public ScanTriggerSettings? Trigger
+    public TriggerSettings? Trigger
     {
         get => GetValue(TriggerProperty);
         set => SetValue(TriggerProperty, value);
@@ -71,7 +71,7 @@ public class TriggerCaptureBox : TextBox
         TriggerProperty.Changed.AddClassHandler<TriggerCaptureBox>((box, _) => box.UpdateDisplayText());
     }
 
-    private ScanTriggerSettings Current => Trigger ?? ScanTriggerSettings.Default;
+    private TriggerSettings Current => Trigger ?? TriggerSettings.Default;
 
     protected override void OnGotFocus(FocusChangedEventArgs e)
     {
@@ -121,7 +121,7 @@ public class TriggerCaptureBox : TextBox
 
         CancelJoystickCapture();
         ToolTip.SetTip(this, null);
-        Trigger = Current with { Kind = ScanTriggerKind.Keyboard, Key = e.Key, Modifiers = e.KeyModifiers };
+        Trigger = Current with { Kind = TriggerKind.Keyboard, Key = e.Key, Modifiers = e.KeyModifiers };
         UpdateDisplayText();
         ClearFocus();
     }
@@ -153,7 +153,7 @@ public class TriggerCaptureBox : TextBox
             // La session de capture doit être terminée AVANT d'affecter le déclencheur : le rafraîchissement
             // du texte est ignoré tant qu'une capture est en cours (le champ garde le focus à ce moment-là).
             _captureCts = null;
-            Trigger = Current with { Kind = ScanTriggerKind.Joystick, Joystick = binding };
+            Trigger = Current with { Kind = TriggerKind.Joystick, Joystick = binding };
             UpdateDisplayText();
             ToolTip.SetTip(this, null);
             ClearFocus();

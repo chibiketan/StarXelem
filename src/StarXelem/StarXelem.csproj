@@ -22,7 +22,7 @@
         <!-- Lecteur du badge de signature, produit par tools/scan-model (voir son README). -->
         <EmbeddedResource Include="Resources\badge-reader.onnx" />
         <EmbeddedResource Include="Resources\badge-reader.json" />
-        <EmbeddedResource Include="Services\Position\Screen\display-info-glyphs.json" />
+        <EmbeddedResource Include="Resources\display-info-glyphs.json" />
     </ItemGroup>
 
     <ItemGroup>

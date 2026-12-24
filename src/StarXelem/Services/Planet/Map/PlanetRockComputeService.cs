@@ -89,86 +89,20 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
 
     private async Task RunAsync(bool recomputeAll, CancellationToken token)
     {
-        var sw = Stopwatch.StartNew();
-        string? current = null;
+        var tracker = new PlanetComputeTracker();
         var requestedVersion = _dataService.CurrentVersion;
         try
         {
-            var data = await _dataService.GetAsync(token).ConfigureAwait(false)
-                       ?? throw new InvalidOperationException("Aucun Data.p4k chargé.");
-            var version = data.GameVersion;
-            var terrain = data.Terrain;
-            var draws = PlanetDistributionThresholds.Compute(terrain.Data, data.Catalog);
-            var minerals = PlanetMineral.FromDraws(draws, data.Catalog);
-            var summary = await _store.GetSummaryAsync(token).ConfigureAwait(false);
-            var finished = summary.FinishedMinerals(version);
-            var todo = minerals.Where(m => recomputeAll || !finished.Contains(m.Key)).ToList();
-            var doneKeys = new List<string>();
-            var doneBefore = minerals.Count - todo.Count;
-
-            // temps restant : durée relative de chaque minerai, recalée sur la vitesse de ce PC
-            var remainingCost = PlanetMineral.PreparationCost + todo.Sum(m => m.Cost);
-            var doneCost = 0.0;
-            void Report()
-            {
-                var rate = doneCost > 0 ? sw.Elapsed.TotalSeconds / doneCost : PlanetMineral.Estimate(1).TotalSeconds;
-                Progress = new PlanetComputeProgress(doneBefore + doneKeys.Count, minerals.Count, current, sw.Elapsed,
-                    TimeSpan.FromSeconds(Math.Max(0, remainingCost * rate)), doneKeys.ToArray());
-                Raise();
-            }
-            Report();
-            if (todo.Count == 0)
-            {
-                return;
-            }
-
-            var placement = new PlanetRockPlacement(terrain, data.Catalog) { MaxParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
-            await _store.SaveContextAsync(await data.ContextAsync(placement, minerals, summary).ConfigureAwait(false), token).ConfigureAwait(false);
-            var tags = new PlanetBiomeTags(terrain, data.Catalog);
-            var winners = PlanetCellWinners.ComputeSet(terrain, draws, data.Catalog.ResourceZones(data.Terrain.Data.Ale), tags,
-                placement.CellFilter(todo.SelectMany(m => m.Draws)), token);
-            PlanetMemory.Release();
-            _logger.LogInformation("Rochers de Nyx I : {Cells} cellules gagnantes à étudier en {Seconds:F0} s", winners.Count, sw.Elapsed.TotalSeconds);
-            remainingCost -= PlanetMineral.PreparationCost;
-            doneCost += PlanetMineral.PreparationCost;
-
-            foreach (var mineral in todo)
-            {
-                token.ThrowIfCancellationRequested();
-                current = mineral.Key;
-                Report();
-                var t = Stopwatch.StartNew();
-                try
-                {
-                    var (record, clusters) = ComputeMineral(placement, d => winners.Of(d.Index), mineral, version, token);
-                    await _store.SaveMineralAsync(record, clusters, token).ConfigureAwait(false);
-                    _logger.LogInformation("Rochers de Nyx I : {Mineral}, {Clusters} amas ({WithRule} avec la règle) en {Seconds:F0} s",
-                        mineral.Key, record.Clusters, record.ClustersWithRule, t.Elapsed.TotalSeconds);
-                }
-                catch (Exception e) when (e is not OperationCanceledException)
-                {
-                    _logger.LogError(e, "Échec du calcul des rochers de {Mineral}", mineral.Key);
-                    await _store.MarkMineralAsync(new PlanetMineralRecord(mineral.Key, version, PlanetMineralStatus.Failed, DateTime.UtcNow, 0, 0, 0, e.Message),
-                        CancellationToken.None).ConfigureAwait(false);
-                    LastFailure = new PlanetComputeFailure(mineral.Key, e.Message, version);
-                    return;
-                }
-                doneKeys.Add(mineral.Key);
-                remainingCost -= mineral.Cost;
-                doneCost += mineral.Cost;
-                current = null;
-                MineralSaved?.Invoke(this, mineral.Key);
-                Report();
-            }
+            await ComputeAllAsync(recomputeAll, tracker, token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            _logger.LogInformation("Calcul des rochers de Nyx I arrêté après {Seconds:F0} s", sw.Elapsed.TotalSeconds);
+            _logger.LogInformation("Calcul des rochers de Nyx I arrêté après {Seconds:F0} s", tracker.Elapsed.TotalSeconds);
         }
         catch (Exception e)
         {
             _logger.LogError(e, "Échec de la préparation du calcul des rochers");
-            LastFailure = new PlanetComputeFailure(current ?? "", e.Message, requestedVersion);
+            LastFailure = new PlanetComputeFailure(tracker.Current ?? "", e.Message, requestedVersion);
         }
         finally
         {
@@ -181,10 +115,80 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
             }
             if (Progress is not null)
             {
-                Progress = Progress with { Current = null, Elapsed = sw.Elapsed };
+                Progress = Progress with { Current = null, Elapsed = tracker.Elapsed };
             }
             Raise();
         }
+    }
+
+    /// <summary>Prépare la planète (contexte, cellules gagnantes) puis calcule les minerais qui ne sont pas finis, jusqu'au premier échec.</summary>
+    private async Task ComputeAllAsync(bool recomputeAll, PlanetComputeTracker tracker, CancellationToken token)
+    {
+        var data = await _dataService.GetAsync(token).ConfigureAwait(false)
+                   ?? throw new InvalidOperationException("Aucun Data.p4k chargé.");
+        var draws = PlanetDistributionThresholds.Compute(data.Terrain.Data, data.Catalog);
+        var minerals = PlanetMineral.FromDraws(draws, data.Catalog);
+        var summary = await _store.GetSummaryAsync(token).ConfigureAwait(false);
+        var finished = summary.FinishedMinerals(data.GameVersion);
+        var todo = minerals.Where(m => recomputeAll || !finished.Contains(m.Key)).ToList();
+        tracker.Begin(minerals.Count, todo);
+        Report(tracker);
+        if (todo.Count == 0)
+        {
+            return;
+        }
+
+        var placement = new PlanetRockPlacement(data.Terrain, data.Catalog) { MaxParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
+        await _store.SaveContextAsync(await data.ContextAsync(placement, minerals, summary).ConfigureAwait(false), token).ConfigureAwait(false);
+        var winners = PlanetCellWinners.ComputeSet(data.Terrain, draws, data.Catalog.ResourceZones(data.Terrain.Data.Ale), new PlanetBiomeTags(data.Terrain, data.Catalog),
+            placement.CellFilter(todo.SelectMany(m => m.Draws)), token);
+        PlanetMemory.Release();
+        _logger.LogInformation("Rochers de Nyx I : {Cells} cellules gagnantes à étudier en {Seconds:F0} s", winners.Count, tracker.Elapsed.TotalSeconds);
+        tracker.PreparationDone();
+
+        foreach (var mineral in todo)
+        {
+            token.ThrowIfCancellationRequested();
+            tracker.Current = mineral.Key;
+            Report(tracker);
+            if (!await TryComputeAndSaveAsync(placement, winners, mineral, data.GameVersion, token).ConfigureAwait(false))
+            {
+                return;
+            }
+            tracker.MineralDone(mineral);
+            MineralSaved?.Invoke(this, mineral.Key);
+            Report(tracker);
+        }
+    }
+
+    /// <summary>Calcule et enregistre un minerai.</summary>
+    /// <returns>Faux en cas d'échec : le minerai est marqué en échec dans la base et le calcul s'arrête là.</returns>
+    private async Task<bool> TryComputeAndSaveAsync(PlanetRockPlacement placement, PlanetCellSet winners, PlanetMineral mineral, PlanetGameVersion version,
+        CancellationToken token)
+    {
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            var (record, clusters) = ComputeMineral(placement, d => winners.Of(d.Index), mineral, version, token);
+            await _store.SaveMineralAsync(record, clusters, token).ConfigureAwait(false);
+            _logger.LogInformation("Rochers de Nyx I : {Mineral}, {Clusters} amas ({WithRule} avec la règle) en {Seconds:F0} s",
+                mineral.Key, record.Clusters, record.ClustersWithRule, sw.Elapsed.TotalSeconds);
+            return true;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _logger.LogError(e, "Échec du calcul des rochers de {Mineral}", mineral.Key);
+            await _store.MarkMineralAsync(new PlanetMineralRecord(mineral.Key, version, PlanetMineralStatus.Failed, DateTime.UtcNow, 0, 0, 0, e.Message),
+                CancellationToken.None).ConfigureAwait(false);
+            LastFailure = new PlanetComputeFailure(mineral.Key, e.Message, version);
+            return false;
+        }
+    }
+
+    private void Report(PlanetComputeTracker tracker)
+    {
+        Progress = tracker.ToProgress();
+        Raise();
     }
 
     /// <summary>Rochers d'un minerai, regroupés en amas (une cellule gagnante = un amas), avec leur confiance.</summary>
@@ -218,7 +222,7 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
                     var with = g.Where(r => r.WithRule).ToArray();
                     var without = g.Where(r => r.WithoutRule).ToArray();
                     // position de l'amas affiché : celle de la liste avec la règle, sinon celle de la liste sans la règle
-                    var c = placement.Clusters(with.Length > 0 ? with : without)[0];
+                    var c = PlanetRockCluster.FromCell(placement, with.Length > 0 ? with : without);
                     clusters.Add(new PlanetMapCluster(mineral.Key, g.Key.Face, g.Key.Cx, g.Key.Cy, c.X, c.Y, c.Z, c.Latitude, c.Longitude, c.Altitude,
                         without.Length, with.Length, c.SlopeDeg, c.DrawRatio, confidence.GetValueOrDefault(g.Key, PlanetRockConfidence.Weak),
                         without.Select(r => r.Model).ToArray(), with.Select(r => r.Model).ToArray()));
@@ -233,36 +237,4 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
     }
 
     private void Raise() => StateChanged?.Invoke(this, EventArgs.Empty);
-}
-
-/// <summary>Mode conception : aucun calcul.</summary>
-public sealed class DesignPlanetRockComputeService : IPlanetRockComputeService
-{
-    public bool IsRunning => false;
-
-    public bool IsStopping => false;
-
-    public PlanetComputeProgress? Progress => null;
-
-    public PlanetComputeFailure? LastFailure => null;
-
-    public event EventHandler? StateChanged
-    {
-        add { }
-        remove { }
-    }
-
-    public event EventHandler<string>? MineralSaved
-    {
-        add { }
-        remove { }
-    }
-
-    public bool Start(bool recomputeAll = false) => false;
-
-    public void Stop()
-    {
-    }
-
-    public Task SkipAndContinueAsync(string mineral) => Task.CompletedTask;
 }

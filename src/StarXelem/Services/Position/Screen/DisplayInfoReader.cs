@@ -22,7 +22,7 @@ public sealed class DisplayInfoReader
     public const int Width = 600;
     public const int Height = 240;
 
-    private const string ResourceName = "StarXelem.Services.Position.Screen.display-info-glyphs.json";
+    private const string ResourceName = "StarXelem.Resources.display-info-glyphs.json";
     private const string Digits = "0123456789";
 
     /// <summary>Début de la ligne, sans l'espace qui le sépare des coordonnées.</summary>

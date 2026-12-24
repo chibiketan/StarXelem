@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
+using StarXelem.Extensions;
 
 using StarXelem.Models;
 
@@ -97,12 +98,12 @@ public class QualityTrack : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        var line = Brush("Sx.LineBrush", Color.FromRgb(0x2A, 0x2F, 0x3A));
-        var muted = Brush("Sx.MutedBrush", Color.FromRgb(0x8A, 0x93, 0xA5));
-        var secondary = Brush("Sx.SecondaryBrush", Color.FromRgb(0xA4, 0xAC, 0xBA));
-        var accent = Brush("Sx.AccentBrush", Color.FromRgb(0xE8, 0xB0, 0x4A));
-        var danger = Brush("Sx.DangerSoftBrush", Color.FromArgb(0x24, 0xF2, 0x66, 0x6A));
-        var background = Brush("Sx.SurfaceBrush", Color.FromRgb(0x12, 0x15, 0x1C));
+        var line = this.FindBrush("Sx.LineBrush", new SolidColorBrush(Color.FromRgb(0x2A, 0x2F, 0x3A)));
+        var muted = this.FindBrush("Sx.MutedBrush", new SolidColorBrush(Color.FromRgb(0x8A, 0x93, 0xA5)));
+        var secondary = this.FindBrush("Sx.SecondaryBrush", new SolidColorBrush(Color.FromRgb(0xA4, 0xAC, 0xBA)));
+        var accent = this.FindBrush("Sx.AccentBrush", new SolidColorBrush(Color.FromRgb(0xE8, 0xB0, 0x4A)));
+        var danger = this.FindBrush("Sx.DangerSoftBrush", new SolidColorBrush(Color.FromArgb(0x24, 0xF2, 0x66, 0x6A)));
+        var background = this.FindBrush("Sx.SurfaceBrush", new SolidColorBrush(Color.FromRgb(0x12, 0x15, 0x1C)));
         var font = new Typeface(this.TryFindResource("Sx.FontMono", ActualThemeVariant, out var mono) && mono is FontFamily family ? family : FontFamily.Default);
 
         // Zone exclue : hachures sous la qualité minimale.
@@ -173,9 +174,6 @@ public class QualityTrack : Control
     }
 
     private double ToX(double quality) => SidePadding + (Bounds.Width - 2 * SidePadding) * Math.Clamp(quality, 0, MaxQuality) / MaxQuality;
-
-    private IBrush Brush(string key, Color fallback) =>
-        this.TryFindResource(key, ActualThemeVariant, out var resource) && resource is IBrush brush ? brush : new SolidColorBrush(fallback);
 
     private void DrawText(DrawingContext context, string text, Typeface typeface, double size, IBrush brush, Point origin, bool center)
     {

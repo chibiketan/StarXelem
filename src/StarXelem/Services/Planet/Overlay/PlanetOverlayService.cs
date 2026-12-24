@@ -4,8 +4,8 @@ using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using StarXelem.Services.Position;
 using StarXelem.Services.Position.Screen;
-using StarXelem.Services.Scan;
 using StarXelem.Services.Telemetry;
+using StarXelem.Services.Triggers;
 using StarXelem.ViewModels.Overlay;
 using StarXelem.Views.Overlay;
 
@@ -13,9 +13,6 @@ namespace StarXelem.Services.Planet.Overlay;
 
 public sealed class PlanetOverlayService : IPlanetOverlayService
 {
-    private const string SettingX = "MapOverlayX";
-    private const string SettingY = "MapOverlayY";
-
     private readonly IPlanetTargetService _target;
     private readonly IPlayerPositionService _position;
     private readonly IScreenPositionService _screen;
@@ -26,9 +23,7 @@ public sealed class PlanetOverlayService : IPlanetOverlayService
     private readonly ILogger<PlanetOverlayService> _logger;
 
     // Instances propres à l'overlay : le scan garde les siennes, les deux déclencheurs sont actifs en même temps.
-    private readonly Win32GlobalHotkeyService _hotkey;
-    private readonly DirectInputJoystickService _joystick;
-    private ScanTriggerSettings? _applied;
+    private readonly GlobalTrigger _trigger;
 
     private PlanetOverlayWindow? _window;
     private PlanetOverlayViewModel? _viewModel;
@@ -48,13 +43,10 @@ public sealed class PlanetOverlayService : IPlanetOverlayService
         _estimator = estimator;
         _settings = settings;
         _logger = loggers.CreateLogger<PlanetOverlayService>();
-        _hotkey = new Win32GlobalHotkeyService(loggers.CreateLogger<Win32GlobalHotkeyService>());
-        _joystick = new DirectInputJoystickService(loggers.CreateLogger<DirectInputJoystickService>());
-        foreach (var trigger in new IScanTriggerService[] { _hotkey, _joystick })
-        {
-            trigger.Triggered += (_, _) => Dispatcher.UIThread.Post(Toggle);
-            trigger.StatusChanged += (_, _) => TriggerStatusChanged?.Invoke(this, EventArgs.Empty);
-        }
+        _trigger = new GlobalTrigger(new Win32GlobalHotkeyService(loggers.CreateLogger<Win32GlobalHotkeyService>()),
+            new DirectInputJoystickService(loggers.CreateLogger<DirectInputJoystickService>()), settings, TriggerSettingKeys.MapOverlay, TriggerSettings.MapOverlayDefault, _logger);
+        _trigger.Triggered += (_, _) => Dispatcher.UIThread.Post(Toggle);
+        _trigger.StatusChanged += (_, _) => TriggerStatusChanged?.Invoke(this, EventArgs.Empty);
         _position.ListeningChanged += (_, _) =>
         {
             // arrêtée depuis la carte : si l'utilisateur la relance, elle est à lui
@@ -87,51 +79,19 @@ public sealed class PlanetOverlayService : IPlanetOverlayService
 
     public event EventHandler? IsOpenChanged;
 
-    public ScanTriggerStatus TriggerStatus => _applied?.Kind == ScanTriggerKind.Joystick ? _joystick.Status : _hotkey.Status;
+    public TriggerStatus TriggerStatus => _trigger.Status;
 
-    public string? TriggerError { get; private set; }
+    public string? TriggerError => _trigger.Error;
 
     public event EventHandler? TriggerStatusChanged;
 
-    public async Task StartAsync()
-    {
-        var settings = await ScanTriggerSettings.LoadAsync(_settings, TriggerSettingKeys.MapOverlay, ScanTriggerSettings.MapOverlayDefault).ConfigureAwait(false);
-        if (!Apply(settings, out var error))
-        {
-            _logger.LogWarning("Impossible d'installer le déclencheur de l'overlay de la carte : {Error}", error);
-        }
-    }
+    public Task StartAsync() => _trigger.StartAsync();
 
-    public async Task<(bool Success, string? Error)> ApplySettingsAsync(ScanTriggerSettings settings)
-    {
-        await settings.SaveAsync(_settings, TriggerSettingKeys.MapOverlay).ConfigureAwait(false);
-        var ok = Apply(settings, out var error);
-        return (ok, error);
-    }
+    public Task<(bool Success, string? Error)> ApplySettingsAsync(TriggerSettings settings) => _trigger.ApplySettingsAsync(settings);
 
-    private bool Apply(ScanTriggerSettings settings, out string? error)
-    {
-        _applied = settings;
-        var hotkeyOk = _hotkey.TryApply(settings, out var hotkeyError);
-        var joystickOk = _joystick.TryApply(settings, out var joystickError);
-        TriggerError = error = hotkeyError ?? joystickError;
-        TriggerStatusChanged?.Invoke(this, EventArgs.Empty);
-        return hotkeyOk && joystickOk;
-    }
+    public void PauseTriggers() => _trigger.Stop();
 
-    public void PauseTriggers()
-    {
-        _hotkey.Stop();
-        _joystick.Stop();
-    }
-
-    public void ResumeTriggers()
-    {
-        if (_applied is { } settings)
-        {
-            Apply(settings, out _);
-        }
-    }
+    public void ResumeTriggers() => _trigger.Resume();
 
     public void Toggle()
     {
@@ -211,8 +171,8 @@ public sealed class PlanetOverlayService : IPlanetOverlayService
     {
         try
         {
-            var x = await _settings.GetAsync(SettingX);
-            var y = await _settings.GetAsync(SettingY);
+            var x = await _settings.GetAsync(SettingNames.MapOverlayX);
+            var y = await _settings.GetAsync(SettingNames.MapOverlayY);
             return int.TryParse(x, NumberStyles.Integer, CultureInfo.InvariantCulture, out var px) && int.TryParse(y, NumberStyles.Integer, CultureInfo.InvariantCulture, out var py)
                 ? new PixelPoint(px, py)
                 : null;
@@ -228,8 +188,8 @@ public sealed class PlanetOverlayService : IPlanetOverlayService
     {
         try
         {
-            await _settings.SetAsync(SettingX, position.X.ToString(CultureInfo.InvariantCulture));
-            await _settings.SetAsync(SettingY, position.Y.ToString(CultureInfo.InvariantCulture));
+            await _settings.SetAsync(SettingNames.MapOverlayX, position.X.ToString(CultureInfo.InvariantCulture));
+            await _settings.SetAsync(SettingNames.MapOverlayY, position.Y.ToString(CultureInfo.InvariantCulture));
         }
         catch (Exception e)
         {

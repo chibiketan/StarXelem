@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using StarXelem.Constants;
 using Vortice.DirectInput;
 
-namespace StarXelem.Services.Scan;
+namespace StarXelem.Services.Triggers;
 
 /// <summary>
 /// Déclencheur par bouton de joystick/HOTAS via DirectInput 8 : lecture de l'état matériel en mode
@@ -19,8 +19,8 @@ public class DirectInputJoystickService : IJoystickTriggerService
     public event EventHandler? Triggered;
     public event EventHandler? StatusChanged;
 
-    private ScanTriggerStatus _status = ScanTriggerStatus.Disabled;
-    public ScanTriggerStatus Status
+    private TriggerStatus _status = TriggerStatus.Disabled;
+    public TriggerStatus Status
     {
         get => _status;
         private set
@@ -36,14 +36,14 @@ public class DirectInputJoystickService : IJoystickTriggerService
         _logger = logger;
     }
 
-    public bool TryApply(ScanTriggerSettings settings, out string? error)
+    public bool TryApply(TriggerSettings settings, out string? error)
     {
         Stop();
         error = null;
 
-        if (!settings.Enabled || settings.Kind != ScanTriggerKind.Joystick || settings.Joystick == null)
+        if (!settings.Enabled || settings.Kind != TriggerKind.Joystick || settings.Joystick == null)
         {
-            Status = ScanTriggerStatus.Disabled;
+            Status = TriggerStatus.Disabled;
             return true;
         }
 
@@ -64,7 +64,7 @@ public class DirectInputJoystickService : IJoystickTriggerService
         _thread = null;
         _cts?.Dispose();
         _cts = null;
-        Status = ScanTriggerStatus.Disabled;
+        Status = TriggerStatus.Disabled;
     }
 
     private void RunPollLoop(JoystickBinding binding, CancellationToken token)
@@ -86,12 +86,12 @@ public class DirectInputJoystickService : IJoystickTriggerService
                     device = TryOpenDevice(directInput, binding.InstanceGuid);
                     if (device == null)
                     {
-                        Status = ScanTriggerStatus.DeviceNotConnected;
+                        Status = TriggerStatus.DeviceNotConnected;
                         if (token.WaitHandle.WaitOne(ScanConstants.JoystickReenumerateIntervalMs)) break;
                         continue;
                     }
 
-                    Status = ScanTriggerStatus.Active;
+                    Status = TriggerStatus.Active;
                     lastPressed = false;
                     consecutiveFailures = 0;
                     _logger.LogInformation("Joystick « {Name} » connecté, bouton {Button} surveillé.", binding.ProductName, binding.Button + 1);
@@ -137,7 +137,7 @@ public class DirectInputJoystickService : IJoystickTriggerService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Erreur fatale du thread joystick.");
-            Status = ScanTriggerStatus.Error;
+            Status = TriggerStatus.Error;
         }
         finally
         {

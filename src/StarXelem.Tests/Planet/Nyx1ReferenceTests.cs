@@ -8,7 +8,8 @@ namespace StarXelem.Tests.Planet;
 /// Compare la lecture de Nyx I dans le p4k à l'échantillon produit par les scripts Python de la simulation
 /// (<c>Planet/Reference</c>, voir <c>ref_terrain.py</c>). Ignorés sans p4k.
 /// </summary>
-public class Nyx1ReferenceTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
+[Collection(Nyx1Collection.Name)]
+public class Nyx1ReferenceTests(Nyx1Fixture fx)
 {
     private void RequireP4k() => Assert.SkipUnless(fx.Available, fx.SkipReason);
 

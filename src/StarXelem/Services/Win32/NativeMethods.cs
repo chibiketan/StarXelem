@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace StarXelem.Services.Scan.Win32;
+namespace StarXelem.Services.Win32;
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct RECT
@@ -98,7 +98,7 @@ internal struct RAWINPUTKEYBOARD
 
 internal delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
-internal static class NativeMethods
+internal static partial class NativeMethods
 {
     public const uint WM_HOTKEY = 0x0312;
     public const uint WM_QUIT = 0x0012;
@@ -157,13 +157,16 @@ internal static class NativeMethods
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", EntryPoint = "GetMessageW")]
     public static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
 
     [DllImport("user32.dll")]
     public static extern bool PostThreadMessage(uint idThread, uint msg, UIntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
+    public static extern bool TranslateMessage(ref MSG lpMsg);
+
+    [DllImport("user32.dll", EntryPoint = "DispatchMessageW")]
     public static extern IntPtr DispatchMessage(ref MSG lpMsg);
 
     [DllImport("user32.dll")]

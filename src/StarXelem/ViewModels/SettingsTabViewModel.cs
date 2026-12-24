@@ -9,6 +9,7 @@ using StarXelem.Services;
 using StarXelem.Services.Planet.Overlay;
 using StarXelem.Services.Position.Screen;
 using StarXelem.Services.Scan;
+using StarXelem.Services.Triggers;
 using StarXelem.ViewModels.Popup;
 using FluentAvalonia.UI.Controls;
 
@@ -19,7 +20,6 @@ namespace StarXelem.ViewModels;
 /// </summary>
 public partial class SettingsTabViewModel : PageViewModelBase
 {
-    private const string ApiKeySettingName = "ApiKey";
     private readonly ISettingsService _settingsService;
     private readonly IGrpcDataCache _dataCache;
     private readonly IScanSignatureOrchestrator _scanOrchestrator;
@@ -53,7 +53,7 @@ public partial class SettingsTabViewModel : PageViewModelBase
 
     /// <summary>Déclencheur en cours d'édition (clavier ou joystick). <c>Enabled</c> est porté séparément par <see cref="ScanEnabled"/>.</summary>
     [ObservableProperty]
-    private ScanTriggerSettings _scanTrigger = ScanTriggerSettings.Default;
+    private TriggerSettings _scanTrigger = TriggerSettings.Default;
 
     [ObservableProperty]
     private string? _scanError;
@@ -69,7 +69,7 @@ public partial class SettingsTabViewModel : PageViewModelBase
 
     /// <summary>Déclencheur de l'overlay de la carte en cours d'édition.</summary>
     [ObservableProperty]
-    private ScanTriggerSettings _mapOverlayTrigger = ScanTriggerSettings.MapOverlayDefault;
+    private TriggerSettings _mapOverlayTrigger = TriggerSettings.MapOverlayDefault;
 
     [ObservableProperty]
     private string? _mapOverlayError;
@@ -162,15 +162,15 @@ public partial class SettingsTabViewModel : PageViewModelBase
 
     private void UpdateTriggerStatus()
     {
-        IsTriggerDeviceMissing = _scanOrchestrator.TriggerStatus == ScanTriggerStatus.DeviceNotConnected;
-        IsMapOverlayDeviceMissing = _mapOverlay.TriggerStatus == ScanTriggerStatus.DeviceNotConnected;
+        IsTriggerDeviceMissing = _scanOrchestrator.TriggerStatus == TriggerStatus.DeviceNotConnected;
+        IsMapOverlayDeviceMissing = _mapOverlay.TriggerStatus == TriggerStatus.DeviceNotConnected;
     }
 
     protected override async Task OnShowAsync()
     {
         try
         {
-            var savedKey = await _settingsService.GetAsync(ApiKeySettingName);
+            var savedKey = await _settingsService.GetAsync(SettingNames.ApiKey);
             ApiKey = savedKey ?? string.Empty;
         }
         catch (Exception ex)
@@ -180,10 +180,10 @@ public partial class SettingsTabViewModel : PageViewModelBase
 
         try
         {
-            var scanSettings = await ScanTriggerSettings.LoadAsync(_settingsService).ConfigureAwait(false);
+            var scanSettings = await TriggerSettings.LoadAsync(_settingsService).ConfigureAwait(false);
             ScanEnabled = scanSettings.Enabled;
             ScanTrigger = scanSettings;
-            var overlaySettings = await ScanTriggerSettings.LoadAsync(_settingsService, TriggerSettingKeys.MapOverlay, ScanTriggerSettings.MapOverlayDefault).ConfigureAwait(false);
+            var overlaySettings = await TriggerSettings.LoadAsync(_settingsService, TriggerSettingKeys.MapOverlay, TriggerSettings.MapOverlayDefault).ConfigureAwait(false);
             MapOverlayEnabled = overlaySettings.Enabled;
             MapOverlayTrigger = overlaySettings;
             // raccourci refusé au démarrage (déjà pris par une autre application) : rien d'autre ne le signale
@@ -201,7 +201,7 @@ public partial class SettingsTabViewModel : PageViewModelBase
     {
         try
         {
-            await _settingsService.SetAsync(ApiKeySettingName, ApiKey);
+            await _settingsService.SetAsync(SettingNames.ApiKey, ApiKey);
             Saved = true;
             await Task.Delay(2000);
             Saved = false;
@@ -263,68 +263,53 @@ public partial class SettingsTabViewModel : PageViewModelBase
     }
 
     [RelayCommand]
-    private async Task SaveScanHotkeyAsync()
-    {
-        ScanError = null;
-
-        var settings = ScanTrigger with { Enabled = ScanEnabled };
-        ScanError = await CheckTriggerAsync(settings, TriggerSettingKeys.MapOverlay, ScanTriggerSettings.MapOverlayDefault, "de l'overlay de la carte");
-        if (ScanError != null)
-        {
-            return;
-        }
-
-        var (success, error) = await _scanOrchestrator.ApplySettingsAsync(settings).ConfigureAwait(false);
-        await Dispatcher.UIThread.InvokeAsync(UpdateTriggerStatus);
-
-        if (!success)
-        {
-            ScanError = error;
-            return;
-        }
-
-        ScanSaved = true;
-        await Task.Delay(2000).ConfigureAwait(false);
-        ScanSaved = false;
-    }
+    private Task SaveScanHotkeyAsync() => SaveTriggerAsync(ScanTrigger with { Enabled = ScanEnabled },
+        settings => CheckTriggerAsync(settings, TriggerSettingKeys.MapOverlay, TriggerSettings.MapOverlayDefault, "de l'overlay de la carte"),
+        _scanOrchestrator.ApplySettingsAsync, error => ScanError = error, saved => ScanSaved = saved);
 
     [RelayCommand]
-    private async Task SaveMapOverlayTriggerAsync()
+    private Task SaveMapOverlayTriggerAsync() => SaveTriggerAsync(MapOverlayTrigger with { Enabled = MapOverlayEnabled },
+        settings => CheckTriggerAsync(settings, TriggerSettingKeys.Scan, TriggerSettings.Default, "du scan de signature"),
+        _mapOverlay.ApplySettingsAsync, error => MapOverlayError = error, saved => MapOverlaySaved = saved);
+
+    /// <summary>Vérifie, enregistre et installe un déclencheur, puis affiche l'erreur ou « enregistré » pendant 2 s.</summary>
+    private async Task SaveTriggerAsync(TriggerSettings settings, Func<TriggerSettings, Task<string?>> check,
+        Func<TriggerSettings, Task<(bool Success, string? Error)>> apply, Action<string?> showError, Action<bool> showSaved)
     {
-        var settings = MapOverlayTrigger with { Enabled = MapOverlayEnabled };
-        MapOverlayError = await CheckTriggerAsync(settings, TriggerSettingKeys.Scan, ScanTriggerSettings.Default, "du scan de signature");
-        if (MapOverlayError != null)
+        showError(null);
+        if (await check(settings) is { } refusal)
         {
+            showError(refusal);
             return;
         }
 
-        var (success, error) = await _mapOverlay.ApplySettingsAsync(settings).ConfigureAwait(false);
+        var (success, error) = await apply(settings).ConfigureAwait(false);
         await Dispatcher.UIThread.InvokeAsync(UpdateTriggerStatus);
         if (!success)
         {
-            MapOverlayError = error;
+            showError(error);
             return;
         }
 
-        MapOverlaySaved = true;
+        showSaved(true);
         await Task.Delay(2000).ConfigureAwait(false);
-        MapOverlaySaved = false;
+        showSaved(false);
     }
 
     /// <summary>Raison de refuser un déclencheur, ou <c>null</c> ; il ne doit pas être celui de l'autre fonction.</summary>
-    private async Task<string?> CheckTriggerAsync(ScanTriggerSettings settings, TriggerSettingKeys otherKeys, ScanTriggerSettings otherDefault, string otherName)
+    private async Task<string?> CheckTriggerAsync(TriggerSettings settings, TriggerSettingKeys otherKeys, TriggerSettings otherDefault, string otherName)
     {
-        if (settings.Kind == ScanTriggerKind.Keyboard && settings.Modifiers == KeyModifiers.None)
+        if (settings.Kind == TriggerKind.Keyboard && settings.Modifiers == KeyModifiers.None)
         {
             return "Choisissez au moins un modificateur (Ctrl, Alt ou Shift).";
         }
 
-        if (settings.Kind == ScanTriggerKind.Joystick && settings.Joystick == null)
+        if (settings.Kind == TriggerKind.Joystick && settings.Joystick == null)
         {
             return "Aucun bouton de joystick sélectionné.";
         }
 
-        var other = await ScanTriggerSettings.LoadAsync(_settingsService, otherKeys, otherDefault);
+        var other = await TriggerSettings.LoadAsync(_settingsService, otherKeys, otherDefault);
         return settings.ConflictsWith(other) ? $"Ce déclencheur est déjà celui {otherName} : choisissez-en un autre." : null;
     }
 

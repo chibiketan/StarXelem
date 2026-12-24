@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
-using StarXelem.Services.Scan.Win32;
+using StarXelem.Services.Win32;
 
-namespace StarXelem.Services.Scan;
+namespace StarXelem.Services.Triggers;
 
 /// <summary>
 /// Écoute passive des appuis de touches quand une autre application est au premier plan (Raw Input, <c>RIDEV_INPUTSINK</c>).
@@ -17,8 +17,7 @@ internal static class RawKeyboardListener
 {
     private static readonly Lock Gate = new();
     private static readonly List<Action<uint>> Handlers = [];
-    private static Thread? _thread;
-    private static uint _threadId;
+    private static MessageLoopThread? _loop;
 
     /// <summary>
     /// Appelle <paramref name="onKeyDown"/> avec le code virtuel de chaque touche qui s'enfonce (sans la répétition automatique), sur le
@@ -29,7 +28,7 @@ internal static class RawKeyboardListener
     {
         lock (Gate)
         {
-            if (_thread is null && !Start())
+            if (_loop is null && !Start())
             {
                 return null;
             }
@@ -44,73 +43,55 @@ internal static class RawKeyboardListener
         {
             if (Handlers.Remove(onKeyDown) && Handlers.Count == 0)
             {
-                NativeMethods.PostThreadMessage(_threadId, NativeMethods.WM_QUIT, UIntPtr.Zero, IntPtr.Zero);
-                _thread = null;
+                // sans attendre : la boucle prend aussi ce verrou pour lire la liste des abonnés
+                _loop?.Stop(wait: false);
+                _loop = null;
             }
         }
     }
 
     private static bool Start()
     {
-        using var ready = new ManualResetEventSlim(false);
-        var started = false;
-        var thread = new Thread(() => Run(ok =>
-        {
-            started = ok;
-            ready.Set();
-        })) { IsBackground = true, Name = "StarXelem.RawKeyboard" };
-        thread.Start();
-        ready.Wait();
-        if (started)
-        {
-            _thread = thread;
-        }
-        return started;
+        // propres à cette boucle : la précédente peut finir de s'arrêter pendant que celle-ci démarre
+        var window = IntPtr.Zero;
+        var down = new HashSet<uint>();
+        return MessageLoopThread.TryStart("StarXelem.RawKeyboard", () => CreateListenerWindow(out window), msg => OnMessage(msg, down),
+            () => NativeMethods.DestroyWindow(window), out _loop, out _);
     }
 
-    private static void Run(Action<bool> ready)
+    /// <summary>Crée la fenêtre invisible, réservée aux messages, que <c>RIDEV_INPUTSINK</c> exige, et y inscrit le clavier.</summary>
+    private static string? CreateListenerWindow(out IntPtr window)
     {
-        // fenêtre invisible, réservée aux messages : RIDEV_INPUTSINK en exige une
-        var window = NativeMethods.CreateWindowEx(0, "STATIC", null, 0, 0, 0, 0, 0, NativeMethods.HWND_MESSAGE, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        window = NativeMethods.CreateWindowEx(0, "STATIC", null, 0, 0, 0, 0, 0, NativeMethods.HWND_MESSAGE, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
         if (window == IntPtr.Zero)
         {
-            ready(false);
+            return "Fenêtre de messages refusée par Windows.";
+        }
+        var device = new RAWINPUTDEVICE
+        {
+            usUsagePage = NativeMethods.HID_USAGE_PAGE_GENERIC, usUsage = NativeMethods.HID_USAGE_KEYBOARD, dwFlags = NativeMethods.RIDEV_INPUTSINK, hwndTarget = window,
+        };
+        if (NativeMethods.RegisterRawInputDevices([device], 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>()))
+        {
+            return null;
+        }
+        NativeMethods.DestroyWindow(window);
+        return "Écoute du clavier refusée par Windows.";
+    }
+
+    private static void OnMessage(MSG msg, HashSet<uint> down)
+    {
+        if (msg.message != NativeMethods.WM_INPUT || ReadKey(msg.lParam) is not var (key, isDown))
+        {
             return;
         }
-        try
+        if (!isDown)
         {
-            var device = new RAWINPUTDEVICE
-            {
-                usUsagePage = NativeMethods.HID_USAGE_PAGE_GENERIC, usUsage = NativeMethods.HID_USAGE_KEYBOARD, dwFlags = NativeMethods.RIDEV_INPUTSINK, hwndTarget = window,
-            };
-            if (!NativeMethods.RegisterRawInputDevices([device], 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>()))
-            {
-                ready(false);
-                return;
-            }
-            _threadId = NativeMethods.GetCurrentThreadId();
-            ready(true);
-
-            var down = new HashSet<uint>();
-            while (NativeMethods.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
-            {
-                if (msg.message == NativeMethods.WM_INPUT && ReadKey(msg.lParam) is var (key, isDown))
-                {
-                    if (!isDown)
-                    {
-                        down.Remove(key);
-                    }
-                    else if (down.Add(key))
-                    {
-                        Notify(key);
-                    }
-                }
-                NativeMethods.DispatchMessage(ref msg); // libère les données de WM_INPUT
-            }
+            down.Remove(key);
         }
-        finally
+        else if (down.Add(key))
         {
-            NativeMethods.DestroyWindow(window);
+            Notify(key);
         }
     }
 

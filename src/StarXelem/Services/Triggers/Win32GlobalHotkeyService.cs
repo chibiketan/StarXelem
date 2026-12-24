@@ -1,9 +1,9 @@
 using System.Runtime.InteropServices;
 using Avalonia.Input;
 using Microsoft.Extensions.Logging;
-using StarXelem.Services.Scan.Win32;
+using StarXelem.Services.Win32;
 
-namespace StarXelem.Services.Scan;
+namespace StarXelem.Services.Triggers;
 
 /// <summary>
 /// Enregistre un raccourci clavier global via <c>RegisterHotKey</c> Win32, sur un thread dédié muni de sa
@@ -19,18 +19,14 @@ public class Win32GlobalHotkeyService : IGlobalHotkeyService
     private const int HotkeyId = 0xB00C; // arbitraire, unique au sein du process
 
     private readonly ILogger<Win32GlobalHotkeyService> _logger;
-    private Thread? _thread;
-    private uint _threadId;
-    private readonly ManualResetEventSlim _registered = new(false);
-    private bool _lastRegisterResult;
-    private string? _lastRegisterError;
+    private MessageLoopThread? _loop;
     private IDisposable? _rawKeyboard;
 
     public event EventHandler? Triggered;
     public event EventHandler? StatusChanged;
 
-    private ScanTriggerStatus _status = ScanTriggerStatus.Disabled;
-    public ScanTriggerStatus Status
+    private TriggerStatus _status = TriggerStatus.Disabled;
+    public TriggerStatus Status
     {
         get => _status;
         private set
@@ -46,14 +42,14 @@ public class Win32GlobalHotkeyService : IGlobalHotkeyService
         _logger = logger;
     }
 
-    public bool TryApply(ScanTriggerSettings settings, out string? error)
+    public bool TryApply(TriggerSettings settings, out string? error)
     {
         Stop();
         error = null;
 
-        if (!settings.Enabled || settings.Kind != ScanTriggerKind.Keyboard)
+        if (!settings.Enabled || settings.Kind != TriggerKind.Keyboard)
         {
-            Status = ScanTriggerStatus.Disabled;
+            Status = TriggerStatus.Disabled;
             return true;
         }
 
@@ -70,79 +66,54 @@ public class Win32GlobalHotkeyService : IGlobalHotkeyService
             return false;
         }
 
-        _registered.Reset();
-        _thread = new Thread(() => RunMessageLoop(mods, vk)) { IsBackground = true, Name = "StarXelem.Hotkey" };
-        _thread.Start();
-
-        // Attend que le thread ait tenté RegisterHotKey (ou échoué à démarrer sa boucle) avant de répondre.
-        if (!_registered.Wait(TimeSpan.FromSeconds(5)))
+        if (!MessageLoopThread.TryStart("StarXelem.Hotkey", () => Register(mods, vk), OnMessage, () => NativeMethods.UnregisterHotKey(IntPtr.Zero, HotkeyId), out _loop, out error))
         {
-            error = "Le service de raccourci n'a pas répondu à temps.";
-            Status = ScanTriggerStatus.Error;
+            error ??= "Le service de raccourci n'a pas répondu à temps.";
+            Status = TriggerStatus.Error;
             return false;
         }
 
-        error = _lastRegisterError;
-        if (_lastRegisterResult)
+        _rawKeyboard = RawKeyboardListener.Subscribe(key =>
         {
-            _rawKeyboard = RawKeyboardListener.Subscribe(key =>
+            if (key == vk && PressedModifiers() == mods)
             {
-                if (key == vk && PressedModifiers() == mods)
-                {
-                    RaiseTriggered();
-                }
-            });
-            if (_rawKeyboard is null)
-            {
-                _logger.LogWarning("Écoute du clavier indisponible : le raccourci peut rester sans effet quand le jeu est au premier plan");
+                RaiseTriggered();
             }
+        });
+        if (_rawKeyboard is null)
+        {
+            _logger.LogWarning("Écoute du clavier indisponible : le raccourci peut rester sans effet quand le jeu est au premier plan");
         }
-        Status = _lastRegisterResult ? ScanTriggerStatus.Active : ScanTriggerStatus.Error;
-        return _lastRegisterResult;
+        Status = TriggerStatus.Active;
+        return true;
     }
 
     public void Stop()
     {
-        if (_thread == null) return;
-
         _rawKeyboard?.Dispose();
         _rawKeyboard = null;
-        NativeMethods.PostThreadMessage(_threadId, NativeMethods.WM_QUIT, UIntPtr.Zero, IntPtr.Zero);
-        _thread.Join(TimeSpan.FromSeconds(2));
-        _thread = null;
-        Status = ScanTriggerStatus.Disabled;
+        _loop?.Stop();
+        _loop = null;
+        Status = TriggerStatus.Disabled;
     }
 
-    private void RunMessageLoop(uint mods, uint vk)
+    /// <summary>Inscrit le raccourci sur le fil de la boucle, qui en recevra les messages.</summary>
+    private string? Register(uint mods, uint vk)
     {
-        _threadId = NativeMethods.GetCurrentThreadId();
-        _lastRegisterError = null;
-
-        _lastRegisterResult = NativeMethods.RegisterHotKey(IntPtr.Zero, HotkeyId, mods | NativeMethods.MOD_NOREPEAT, vk);
-        if (!_lastRegisterResult)
+        if (NativeMethods.RegisterHotKey(IntPtr.Zero, HotkeyId, mods | NativeMethods.MOD_NOREPEAT, vk))
         {
-            var err = Marshal.GetLastPInvokeError();
-            _lastRegisterError = "Ce raccourci est déjà utilisé par une autre application (code Windows " + err + ").";
-            _logger.LogWarning("RegisterHotKey a échoué : {Error}", _lastRegisterError);
-            _registered.Set();
-            return;
+            return null;
         }
+        var error = $"Ce raccourci est déjà utilisé par une autre application (code Windows {Marshal.GetLastPInvokeError()}).";
+        _logger.LogWarning("RegisterHotKey a échoué : {Error}", error);
+        return error;
+    }
 
-        _registered.Set();
-
-        try
+    private void OnMessage(MSG msg)
+    {
+        if (msg.message == NativeMethods.WM_HOTKEY)
         {
-            while (NativeMethods.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
-            {
-                if (msg.message == NativeMethods.WM_HOTKEY)
-                {
-                    RaiseTriggered();
-                }
-            }
-        }
-        finally
-        {
-            NativeMethods.UnregisterHotKey(IntPtr.Zero, HotkeyId);
+            RaiseTriggered();
         }
     }
 
@@ -179,9 +150,5 @@ public class Win32GlobalHotkeyService : IGlobalHotkeyService
         return flags;
     }
 
-    public void Dispose()
-    {
-        Stop();
-        _registered.Dispose();
-    }
+    public void Dispose() => Stop();
 }

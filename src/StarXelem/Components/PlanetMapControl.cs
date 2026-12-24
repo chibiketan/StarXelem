@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using SkiaSharp;
+using StarXelem.Extensions;
 using StarXelem.Services.Planet;
 using StarXelem.Services.Planet.Map;
 using StarXelem.Services.Position;
@@ -403,7 +404,7 @@ public sealed class PlanetMapControl : Control
         var bestD = double.MaxValue;
         foreach (var (x, y, radius, mark) in _drawnRocks)
         {
-            var d = Math.Sqrt((x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y));
+            var d = Point.Distance(p, new Point(x, y));
             if (d < Math.Max(radius, 5) + 2 && d < bestD)
             {
                 bestD = d;
@@ -421,7 +422,7 @@ public sealed class PlanetMapControl : Control
             {
                 continue;
             }
-            var d = Math.Sqrt((x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y));
+            var d = Point.Distance(p, new Point(x, y));
             if (d < bestD)
             {
                 bestD = d;
@@ -446,7 +447,7 @@ public sealed class PlanetMapControl : Control
             {
                 continue;
             }
-            var d = Math.Sqrt((x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y));
+            var d = Point.Distance(p, new Point(x, y));
             if (d < bestD)
             {
                 bestD = d;
@@ -458,8 +459,7 @@ public sealed class PlanetMapControl : Control
 
     private bool ProjectPlace(PlanetMapPlace place, out double x, out double y)
     {
-        var r = Math.Sqrt(place.X * place.X + place.Y * place.Y + place.Z * place.Z);
-        return _view.Project(new UnitVector(place.X / r, place.Y / r, place.Z / r), out x, out y)
+        return ProjectPosition(place.X, place.Y, place.Z, out x, out y)
                && x > -50 && y > -50 && x < _view.Width + 50 && y < _view.Height + 50;
     }
 
@@ -481,7 +481,7 @@ public sealed class PlanetMapControl : Control
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         var size = new PixelSize(Math.Max(1, (int)(w * scale)), Math.Max(1, (int)(h * scale)));
         var state = new ImageState(size, scale, w, h, _view.Radius, _view.CenterLatitude, _view.CenterLongitude, _view.MetersPerPixel, Tiles, Marks, Rocks, ApplyRule,
-            ToSk(Brush("Sx.BackgroundBrush")), ToSk(Brush("Sx.TextBrush")));
+            ToSk(this.FindBrush("Sx.BackgroundBrush")), ToSk(this.FindBrush("Sx.TextBrush")));
         if (_bitmap is null || state != _imageState)
         {
             RedrawBitmap(size, scale);
@@ -512,7 +512,7 @@ public sealed class PlanetMapControl : Control
         var info = new SKImageInfo(fb.Size.Width, fb.Size.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var surface = SKSurface.Create(info, fb.Address, fb.RowBytes);
         var canvas = surface.Canvas;
-        canvas.Clear(ToSk(Brush("Sx.BackgroundBrush")));
+        canvas.Clear(ToSk(this.FindBrush("Sx.BackgroundBrush")));
         canvas.Scale((float)scale);
         DrawBackground(canvas);
         DrawGrid(canvas);
@@ -629,7 +629,7 @@ public sealed class PlanetMapControl : Control
                 lon0 ??= lon;
                 lon = lon0.Value + PlanetMapView.Wrap(lon - lon0.Value);
                 positions[j * (nx + 1) + i] = new SKPoint((float)sx, (float)sy);
-                texs[j * (nx + 1) + i] = new SKPoint((float)(PlanetTerrain.Frac(lon / 360) * image.Width), (float)((90 - lat) / 180 * image.Height));
+                texs[j * (nx + 1) + i] = new SKPoint((float)(PlanetMath.Frac(lon / 360) * image.Width), (float)((90 - lat) / 180 * image.Height));
             }
         }
         // un quadrilatère qui chevauche le méridien 0 de l'image aurait des coordonnées de texture qui sautent : il est dessiné à part
@@ -672,7 +672,7 @@ public sealed class PlanetMapControl : Control
                 {
                     continue;
                 }
-                var (face, u, v) = PlanetMapTiles.FromVector(p, _view.Radius);
+                var (face, u, v) = p.ToCube(_view.Radius);
                 set.Add(PlanetMapTiles.KeyAt(face, u, v, level, _view.Radius));
             }
         }
@@ -693,7 +693,7 @@ public sealed class PlanetMapControl : Control
         {
             for (var i = 0; i <= n; i++)
             {
-                var p = CubeToSphere(key.Face, u0 + size * i / n, v0 + size * j / n, r);
+                var p = UnitVector.FromCube(key.Face, u0 + size * i / n, v0 + size * j / n, r);
                 if (!_view.Project(p, out var sx, out var sy))
                 {
                     return;
@@ -722,17 +722,6 @@ public sealed class PlanetMapControl : Control
         using var vertices = SKVertices.CreateCopy(SKVertexMode.Triangles, positions, texs, null, indices);
         canvas.DrawVertices(vertices, SKBlendMode.Modulate, paint);
         paint.Shader = null;
-    }
-
-    private static UnitVector CubeToSphere(int face, double u, double v, double radius)
-    {
-        var s = face % 2 == 0 ? radius : -radius;
-        var a = face / 2;
-        var x = a == 0 ? s : u;
-        var y = a == 0 ? u : a == 1 ? s : v;
-        var z = a == 2 ? s : v;
-        var n = Math.Sqrt(x * x + y * y + z * z);
-        return new UnitVector(x / n, y / n, z / n);
     }
 
     /// <summary>Amas : points de densité de loin ou quand ils sont trop nombreux, ronds de la couleur du minerai sinon.</summary>
@@ -769,7 +758,7 @@ public sealed class PlanetMapControl : Control
             }
             return;
         }
-        using var stroke = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.5f, Color = ToSk(Brush("Sx.BackgroundBrush")) };
+        using var stroke = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.5f, Color = ToSk(this.FindBrush("Sx.BackgroundBrush")) };
         if (IsDetailView)
         {
             DrawRocks(canvas, paint, stroke);
@@ -877,7 +866,7 @@ public sealed class PlanetMapControl : Control
             ay = _view.Height / 2;
         }
         var step = GridStep(_view.MetersPerPixel) / _view.MetersPerPixel;
-        var color = ToSk(Brush("Sx.TextBrush"));
+        var color = ToSk(this.FindBrush("Sx.TextBrush"));
         using var minor = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1, Color = color.WithAlpha(28) };
         using var major = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1, Color = color.WithAlpha(70) };
         for (var i = (long)Math.Ceiling(-ax / step); ax + i * step <= _view.Width; i++)
@@ -899,7 +888,7 @@ public sealed class PlanetMapControl : Control
         {
             return;
         }
-        var brush = Brush("Sx.OnAccentBrush");
+        var brush = this.FindBrush("Sx.OnAccentBrush");
         var typeface = Typeface(FontWeight.Bold);
         foreach (var (x, y, mark) in _drawnMarks)
         {
@@ -919,10 +908,10 @@ public sealed class PlanetMapControl : Control
         {
             return;
         }
-        var fill = Brush("Sx.SurfaceBrush");
-        var info = Brush("Sx.InfoBrush");
+        var fill = this.FindBrush("Sx.SurfaceBrush");
+        var info = this.FindBrush("Sx.InfoBrush");
         var pen = new Pen(info, 1.5);
-        var muted = Brush("Sx.SecondaryBrush");
+        var muted = this.FindBrush("Sx.SecondaryBrush");
         var hiddenPen = new Pen(muted, 1.3);
         var noSheetPen = new Pen(muted, 1.3, new DashStyle([2, 2], 0));
         var labels = _view.IsAzimuthal;
@@ -949,15 +938,14 @@ public sealed class PlanetMapControl : Control
 
     private bool ProjectPosition(double px, double py, double pz, out double x, out double y)
     {
-        var r = Math.Sqrt(px * px + py * py + pz * pz);
         x = y = 0;
-        return r > 1 && _view.Project(new UnitVector(px / r, py / r, pz / r), out x, out y);
+        return PlanetMath.Length(px, py, pz) > 1 && _view.Project(UnitVector.FromPosition(px, py, pz), out x, out y);
     }
 
     /// <summary>Joueur (rond Info) et positions précédentes (trace).</summary>
     private void DrawTrailAndPlayer(DrawingContext context)
     {
-        var info = Brush("Sx.InfoBrush");
+        var info = this.FindBrush("Sx.InfoBrush");
         if (Trail is { Count: > 0 } trail)
         {
             var linePen = new Pen(info, 1.5);
@@ -996,7 +984,7 @@ public sealed class PlanetMapControl : Control
         }
         if (Player is { } player && ProjectPosition(player.X, player.Y, player.Z, out var px, out var py))
         {
-            context.DrawEllipse(info, new Pen(Brush("Sx.TextBrush"), 2), new Point(px, py), 6, 6);
+            context.DrawEllipse(info, new Pen(this.FindBrush("Sx.TextBrush"), 2), new Point(px, py), 6, 6);
         }
     }
 
@@ -1007,13 +995,13 @@ public sealed class PlanetMapControl : Control
         {
             return;
         }
-        var accent = Brush("Sx.AccentBrush");
+        var accent = this.FindBrush("Sx.AccentBrush");
         if (Player is { } player && ProjectPosition(player.X, player.Y, player.Z, out var px, out var py))
         {
             context.DrawLine(new Pen(accent, 2, new DashStyle([3, 3], 0)), new Point(px, py), new Point(tx, ty));
-            var d = PlanetMapGeo.Distance(player.X, player.Y, player.Z, target.X, target.Y, target.Z);
+            var d = PlanetMath.Distance(player.X, player.Y, player.Z, target.X, target.Y, target.Z);
             var cap = PlanetMapGeo.Heading(player.X, player.Y, player.Z, target.X, target.Y, target.Z);
-            var text = $"{FormatKm(d)} · {Math.Round(cap) % 360:0}°";
+            var text = $"{PlanetMapFormat.Distance(d)} · {PlanetMapFormat.Heading(cap)}";
             var ft = LabelText(text);
             var at = TargetLabelPosition(new Point(px, py), new Point(tx, ty), ft.Width, ft.Height);
             DrawLabel(context, text, at.X, at.Y);
@@ -1043,8 +1031,7 @@ public sealed class PlanetMapControl : Control
             {
                 if (ReferenceEquals(m, mark))
                 {
-                    var rocks = mark.Rocks > 1 ? $"{mark.Rocks} rochers prévus" : "1 rocher prévu";
-                    DrawLabel(context, $"{MineralLabel?.Invoke(mark.Cluster.Mineral) ?? mark.Cluster.Mineral} · {rocks}", x + CircleRadius + 6, y);
+                    DrawLabel(context, $"{MineralLabel?.Invoke(mark.Cluster.Mineral) ?? mark.Cluster.Mineral} · {PlanetMapFormat.PlannedRocks(mark.Rocks)}", x + CircleRadius + 6, y);
                     return;
                 }
             }
@@ -1058,19 +1045,14 @@ public sealed class PlanetMapControl : Control
     /// <summary>Nom affiché d'un minerai à partir de sa clé (infobulle des amas).</summary>
     public Func<string, string>? MineralLabel { get; set; }
 
-    internal static string FormatKm(double meters) =>
-        meters >= 100_000 ? $"{(meters / 1000).ToString("N0", CultureInfo.CurrentCulture)} km"
-        : meters >= 1000 ? $"{(meters / 1000).ToString("N2", CultureInfo.CurrentCulture)} km"
-        : $"{meters.ToString("N0", CultureInfo.CurrentCulture)} m";
-
     private FormattedText LabelText(string text) =>
-        new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface(FontWeight.SemiBold), 12, Brush("Sx.TextBrush"));
+        new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface(FontWeight.SemiBold), 12, this.FindBrush("Sx.TextBrush"));
 
     private void DrawLabel(DrawingContext context, string text, double x, double y)
     {
         var ft = LabelText(text);
         var rect = new Rect(x - 4, y - ft.Height / 2 - 2, ft.Width + 8, ft.Height + 4);
-        context.DrawRectangle(Brush("Sx.OverlaySurfaceBrush"), null, rect);
+        context.DrawRectangle(this.FindBrush("Sx.OverlaySurfaceBrush"), null, rect);
         context.DrawText(ft, new Point(x, y - ft.Height / 2));
     }
 
@@ -1080,11 +1062,11 @@ public sealed class PlanetMapControl : Control
         string text;
         if (_view.MetersPerPixel >= _view.MaxMetersPerPixel * .999 && !_view.IsAzimuthal)
         {
-            text = $"Planète entière · {FormatDistance(2 * Math.PI * _view.Radius)} de tour à l'équateur";
+            text = $"Planète entière · {PlanetMapFormat.ViewWidth(2 * Math.PI * _view.Radius)} de tour à l'équateur";
         }
         else
         {
-            text = $"Vue {FormatDistance(_view.ViewWidthMeters)}";
+            text = $"Vue {PlanetMapFormat.ViewWidth(_view.ViewWidthMeters)}";
             if (IsDetailView)
             {
                 text += $" · carreaux de {GridStep(_view.MetersPerPixel).ToString("0.##", CultureInfo.CurrentCulture)} m";
@@ -1092,36 +1074,26 @@ public sealed class PlanetMapControl : Control
             if (_cursor is { } c && _view.Unproject(c.X, c.Y) is { } p)
             {
                 var (lat, lon) = PlanetMapView.ToLatLon(p.X, p.Y, p.Z);
-                text += $" · curseur {FormatAngle(lat)} / {FormatAngle(lon)}";
+                text += $" · curseur {PlanetMapFormat.LatLon(lat, lon)}";
                 if (Tiles?.Data.Terrain is { } terrain)
                 {
-                    text += $" · {Math.Round(terrain.Altitude(p)).ToString("N0", CultureInfo.CurrentCulture)} m";
+                    text += $" · {PlanetMapFormat.Integer(Math.Round(terrain.Altitude(p)))} m";
                 }
             }
         }
         var mono = Application.Current?.FindResource("Sx.FontMono") as FontFamily ?? FontFamily.Default;
-        var ft = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(mono), 11, Brush("Sx.SecondaryBrush"));
+        var ft = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(mono), 11, this.FindBrush("Sx.SecondaryBrush"));
         var x = Bounds.Width - 14 - ft.Width - 16;
         var y = Bounds.Height - 14 - ft.Height - 8;
-        context.DrawRectangle(Brush("Sx.OverlaySurfaceBrush"), null, new Rect(x, y, ft.Width + 16, ft.Height + 8));
+        context.DrawRectangle(this.FindBrush("Sx.OverlaySurfaceBrush"), null, new Rect(x, y, ft.Width + 16, ft.Height + 8));
         context.DrawText(ft, new Point(x + 8, y + 4));
     }
-
-    private static string FormatDistance(double meters) =>
-        meters >= 10_000 ? $"{(meters / 1000).ToString("N0", CultureInfo.CurrentCulture)} km"
-        : meters >= 1000 ? $"{(meters / 1000).ToString("N1", CultureInfo.CurrentCulture)} km"
-        : $"{meters.ToString("N0", CultureInfo.CurrentCulture)} m";
-
-    private static string FormatAngle(double deg) => deg.ToString("0.00", CultureInfo.CurrentCulture).Replace('-', '−') + "°";
 
     private Typeface Typeface(FontWeight weight)
     {
         var family = Application.Current?.FindResource("Sx.FontSans") as FontFamily ?? FontFamily.Default;
         return new Typeface(family, FontStyle.Normal, weight);
     }
-
-    private IBrush Brush(string key) =>
-        this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush ? brush : Brushes.Gray;
 
     private static SKColor ToSk(IBrush brush) =>
         brush is ISolidColorBrush s ? new SKColor(s.Color.R, s.Color.G, s.Color.B, s.Color.A) : SKColors.Black;

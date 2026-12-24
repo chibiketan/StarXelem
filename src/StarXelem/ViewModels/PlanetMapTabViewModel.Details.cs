@@ -60,21 +60,6 @@ public partial class PlanetMapTabViewModel
         }
     }
 
-    /// <summary>Option <c>--map-player</c> : passe au service une copie <c>/showlocation</c> fabriquée, sans toucher au presse-papiers.</summary>
-    public void SimulatePlayer(string text)
-    {
-        var v = text.Split(',').Select(t => double.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-        if (v.Length != 4 || _position.Frame is not { } frame)
-        {
-            _logger.LogWarning("Position simulée ignorée : quatre nombres attendus, et le repère de la planète doit être chargé");
-            return;
-        }
-        double lat = v[0] * Math.PI / 180, lon = v[1] * Math.PI / 180, r = Radius + v[2];
-        var pcUtc = DateTime.UtcNow.AddSeconds(-v[3]);
-        var root = frame.ToRoot(r * Math.Cos(lat) * Math.Cos(lon), r * Math.Cos(lat) * Math.Sin(lon), r * Math.Sin(lat), _ntp.Correct(pcUtc));
-        _position.Process(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Coordinates: x:{root.X:F6} y:{root.Y:F6} z:{root.Z:F6}"), pcUtc);
-    }
-
     /// <summary>« Voir sur la carte » de l'écran Minage : ce minerai seul, sur la planète entière ; les filtres sont gardés.</summary>
     public void ShowMineral(string key)
     {

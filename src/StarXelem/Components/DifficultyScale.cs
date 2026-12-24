@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using StarXelem.Extensions;
 
 namespace StarXelem.Components;
 
@@ -62,7 +63,7 @@ public class DifficultyScale : Control
             var segmentWidth = unit * Weights[i];
             using (context.PushOpacity(i == ActiveIndex ? 1 : DimOpacity))
             {
-                context.DrawRectangle(Brush(SegmentBrushes[i]), null, new RoundedRect(new Rect(x, SegmentTop, segmentWidth, SegmentHeight), 2));
+                context.DrawRectangle(this.FindBrush(SegmentBrushes[i]), null, new RoundedRect(new Rect(x, SegmentTop, segmentWidth, SegmentHeight), 2));
             }
             x += segmentWidth + Gap;
         }
@@ -70,10 +71,7 @@ public class DifficultyScale : Control
         if (ActiveIndex >= 0)
         {
             var markerX = Math.Clamp(Position, 0, 1) * width;
-            context.FillRectangle(Brush("Sx.TextBrush"), new Rect(Math.Clamp(markerX - 1, 0, Math.Max(0, width - 2)), 0, 2, MarkerHeight));
+            context.FillRectangle(this.FindBrush("Sx.TextBrush"), new Rect(Math.Clamp(markerX - 1, 0, Math.Max(0, width - 2)), 0, 2, MarkerHeight));
         }
     }
-
-    private IBrush Brush(string key) =>
-        this.TryFindResource(key, ActualThemeVariant, out var resource) && resource is IBrush brush ? brush : Brushes.Gray;
 }

@@ -1,10 +1,10 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
-using StarBreaker.Common;
-using StarBreaker.DataCoreGenerated;
 using StarXelem.Models;
 using StarXelem.Services;
+using StarXelem.Services.Mining;
 using StarXelem.Services.Planet;
+using StarXelem.Services.Planet.Map;
 
 namespace StarXelem.Tests.Planet;
 
@@ -18,21 +18,47 @@ public sealed class Nyx1Fixture : IAsyncLifetime
 
     public string SkipReason { get; private set; } = "Aucun Data.p4k trouvé (variable STARXELEM_P4K ou installation de Star Citizen).";
 
-    public PlanetAle Ale { get; private set; } = null!;
+    /// <summary>Planète lue par le même code que l'application.</summary>
+    public PlanetMapData Map { get; private set; } = null!;
 
-    public PlanetTerrainData Data { get; private set; } = null!;
+    public PlanetTerrain Terrain => Map.Terrain;
 
-    public PlanetTerrain Terrain { get; private set; } = null!;
+    public PlanetTerrainData Data => Map.Terrain.Data;
 
-    public PlanetGeoCatalog Catalog { get; private set; } = null!;
+    public PlanetAle Ale => Map.Terrain.Data.Ale;
 
-    public List<PlanetPoi> Pois { get; private set; } = [];
+    public PlanetGeoCatalog Catalog => Map.Catalog;
+
+    public IReadOnlyList<PlanetPoi> Pois => Map.Places;
 
     /// <summary>Repère tournant de Nyx I lu dans le p4k (centre, axe, période), avec l'angle de départ mesuré en jeu.</summary>
-    public PlanetFrame Frame { get; private set; } = null!;
+    public PlanetFrame Frame => Map.Frame;
 
     /// <summary>Service du p4k ouvert (lecture des entités du DataCore).</summary>
     public P4kService P4k { get; private set; } = null!;
+
+    /// <summary>Distributions de la planète et leurs seuils.</summary>
+    public IReadOnlyList<PlanetDistributionDraw> Draws { get; private set; } = [];
+
+    /// <summary>Étiquettes de biome.</summary>
+    public PlanetBiomeTags Tags { get; private set; } = null!;
+
+    /// <summary>Cellules gagnantes sans les distributions à étiquette, comme les scripts Python. Calculées une fois pour tous les tests.</summary>
+    public PlanetCellWinnersResult WinnersWithoutTags => _winnersWithoutTags.Value;
+
+    /// <summary>Cellules gagnantes avec les étiquettes de biome, comme le service de calcul (sans elles, la glacosite n'a aucune cellule).</summary>
+    public PlanetCellWinnersResult Winners => _winners.Value;
+
+    private readonly Lazy<PlanetCellWinnersResult> _winnersWithoutTags;
+    private readonly Lazy<PlanetCellWinnersResult> _winners;
+
+    public Nyx1Fixture()
+    {
+        _winnersWithoutTags = new(() => ComputeWinners(null));
+        _winners = new(() => ComputeWinners(Tags));
+    }
+
+    private PlanetCellWinnersResult ComputeWinners(PlanetBiomeTags? tags) => PlanetCellWinners.Compute(Terrain, Draws, Catalog.ResourceZones(Ale), tags);
 
     public async ValueTask InitializeAsync()
     {
@@ -53,27 +79,11 @@ public sealed class Nyx1Fixture : IAsyncLifetime
         service.SelectedP4KFile = model ?? new P4kFileModel { ChannelName = "Custom", Path = path };
         await service.OpenP4k(path, new Progress<double>(), new Progress<double>());
 
-        var source = new PlanetFileSource(service.RawP4kFile);
-        var planet = PlanetId.Nyx1;
-        Ale = PlanetTerrainLoader.ReadAle(source, planet);
-        Data = PlanetTerrainLoader.Load(source, planet, Ale);
-        Catalog = PlanetGeoCatalog.Load(source);
-        Frame = PlanetFrame.ReadNyx1(source);
-
-        var raw = PlanetPoiReader.Read(source, planet, Ale.TerrainRadius);
-        var presets = new Dictionary<string, PlanetStarMapPreset?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var g in raw.Select(p => p.StarMapRecordGuid).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            var r = await service.GetRecordWithSpecificDepth(new CigGuid(g), 1);
-            presets[g] = r?.Data is StarMapPreset sp
-                ? new PlanetStarMapPreset(r.RecordName[(r.RecordName.IndexOf('.') + 1)..], sp.visibilitySettings?.hideInStarmap ?? true)
-                : null;
-        }
-        Pois = PlanetPoiReader.ResolvePresets(raw, g => presets.GetValueOrDefault(g));
-
-        var (a, b) = PlanetTerrainLoader.FitLandFromPlaces(Data, Pois.Select(p => (p.X, p.Y, p.Z)), Ale.TerrainRadius);
-        Data.Land = PlanetTerrainLoader.ComputeLand(Data, a, b);
-        Terrain = new PlanetTerrain(Data);
+        var extractor = new MineralSignatureExtractor(service, NullLogger<MineralSignatureExtractor>.Instance);
+        var version = PlanetGameVersions.From(service.SelectedP4KFile) ?? new PlanetGameVersion("test", "test");
+        Map = await new PlanetMapDataLoader(service, extractor, NullLogger.Instance).LoadAsync(version, CancellationToken.None);
+        Draws = PlanetDistributionThresholds.Compute(Data, Catalog);
+        Tags = new PlanetBiomeTags(Terrain, Catalog);
         Available = true;
     }
 

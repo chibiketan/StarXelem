@@ -734,44 +734,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (targetPage is PlanetMapTabViewModel planetMap)
                 {
                     await WaitForP4kReadyAsync();
-                    var limit = DateTime.UtcNow.AddSeconds(120);
-                    while (!planetMap.IsReadyForScreenshot && DateTime.UtcNow < limit)
-                    {
-                        await Task.Delay(250).ConfigureAwait(false);
-                    }
-                    var parts = AppConfig.MapView?.Split(',');
-                    if (parts is { Length: 3 }
-                        && double.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lat)
-                        && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lon)
-                        && double.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var km))
-                    {
-                        await Dispatcher.UIThread.InvokeAsync(() => planetMap.CenterRequest = new PlanetMapCenterRequest(lat, lon, km * 1000));
-                        // les tuiles se calculent en arrière-plan (ou se relisent dans le cache)
-                        await Task.Delay(15000).ConfigureAwait(false);
-                    }
-                    if (AppConfig.MapLayers is { Length: > 0 } layers)
-                    {
-                        await Dispatcher.UIThread.InvokeAsync(() => planetMap.CheckLayers(layers.Split(',', StringSplitOptions.TrimEntries)));
-                        await Task.Delay(3000).ConfigureAwait(false);
-                    }
-                    if (AppConfig.MapSelect)
-                    {
-                        await Dispatcher.UIThread.InvokeAsync(planetMap.SelectClusterNearCenter);
-                        await Task.Delay(1000).ConfigureAwait(false);
-                    }
-                    if (AppConfig.MapPlayer is { } player)
-                    {
-                        await Dispatcher.UIThread.InvokeAsync(() => planetMap.SimulatePlayer(player));
-                    }
-                    if (AppConfig.MapOverlay)
-                    {
-                        await Dispatcher.UIThread.InvokeAsync(() =>
-                        {
-                            planetMap.ToggleTargetCommand.Execute(null);
-                            planetMap.ToggleOverlayCommand.Execute(null);
-                        });
-                    }
-                    await Task.Delay(500).ConfigureAwait(false);
+                    await App.Current.Services.GetRequiredService<PlanetMapScreenshotScenario>().RunAsync(planetMap);
                 }
             }
             else

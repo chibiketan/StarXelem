@@ -1,5 +1,5 @@
 using Avalonia.Controls;
-using StarXelem.Services.Scan.Win32;
+using StarXelem.Services.Win32;
 
 namespace StarXelem.Views.Overlay;
 

@@ -4,7 +4,7 @@ Revue du 2026-12-24, sur le commit `6663080` : 146 fichiers, environ 17 900 lign
 
 ## Suite donnée (2026-12-24)
 
-Les **lots A et B** sont faits, dans la PR 24. Les lots C et D restent à faire. Les numéros de ligne cités plus bas sont ceux du commit relu.
+Les **lots A et B** sont faits, dans la PR 24. Le **lot C** est fait ensuite, sur la branche `refactor/carte-lot-c`. Le lot D reste à faire. Les numéros de ligne cités plus bas sont ceux du commit relu.
 
 - **Calcul des rochers : 56 s au lieu d'environ 4 min 50**, planète entière, 19 minerais. Les 1 616 867 amas sont identiques à ceux de l'ancien calcul, sur toutes les colonnes.
 - **Carte :** l'image n'est refaite que si la vue, les couches ou les amas changent. Survol de la planète entière avec les 19 minerais (829 125 amas) : 7 ms par mouvement, contre 685 ms pour refaire l'image.
@@ -12,6 +12,16 @@ Les **lots A et B** sont faits, dans la PR 24. Les lots C et D restent à faire.
 - **Essayé dans une fenêtre simulée, hors du projet :** 1.4 (glissement interrompu, carte et curseur) et 1.5 (poignées confondues).
 - **Relu dans le code seulement :** 1.2, 1.3, 1.6, 1.7 et 1.8.
 - **Écarts avec ce que je proposais :** noms `MediumTileSize`, `BiomeTileSize` et `TilePixels` (5.4) ; `RotationHours` et `SplatHeight` gardés, car la sonde les affiche (6.2) ; les lignes de plus de 200 caractères de `SettingsTabView.axaml` restent, car ce sont des textes affichés (5.7).
+
+### Lot C
+
+- **Résultats identiques :** planète entière recalculée avec l'ancien et le nouveau code, 1 616 867 amas, 1 794 lieux et 19 minerais comparés sur toutes les colonnes, aucun écart.
+- **Calcul (3.1, 3.3 à 3.5, 4.3, 4.5, 5.5) :** `PlanetMapFormat`, `LocalFrame`, `PlanetGrid`, `PlanetMath`, `PlanetBareRockRule` ; un fichier par type dans les trois fichiers cités.
+- **Base et méthodes longues (3.7, 4.6) :** lectures et ajouts de `PlanetMapStore` par deux aides ; `RunAsync`, `PlanetCellWinners.Run`, `UpdatePanel` et `PlanetOverlayState.Build` découpés en étapes.
+- **Déclencheurs et Windows (3.2, 3.8) :** `Services/Triggers/` (`GlobalTrigger`) et `Services/Win32/` (`MessageLoopThread`, une seule boucle de messages au lieu de trois). Les noms des réglages enregistrés ne changent pas.
+- **Vues et rangement (3.9, 4.4, 4.7) :** contrôle `IconLabel`, aide `FindBrush`, `PlanetMapScreenshotScenario`, `SettingNames`, modèle des caractères dans `Resources/`.
+- **Tests (6.3) :** la planète est lue une seule fois, par le code de l'application (`PlanetMapDataLoader`), et les cellules gagnantes sont partagées : 27 s au lieu de 43 s. Deux tests nouveaux sur l'écoute du presse-papiers et les raccourcis.
+- **Petits changements visibles :** l'âge de la position dans le bandeau de la carte est arrondi à la minute inférieure, comme dans l'overlay ; un dénivelé de −0,3 m s'affiche « +0 » et non « −0 ».
 
 ## En bref
 

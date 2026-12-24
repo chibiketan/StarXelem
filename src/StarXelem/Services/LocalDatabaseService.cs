@@ -116,7 +116,7 @@ public partial class LocalDatabaseService : ILocalDatabaseService
     public async Task<bool> NeedsRebuildCheckAsync()
     {
         string? currentP4kVersion = _p4kService.SelectedP4KFile?.Manifest?.Data?.RequestedP4ChangeNum;
-        string? storedP4kVersion = await _settingsService.GetAsync("P4KVersion").ConfigureAwait(false);
+        string? storedP4kVersion = await _settingsService.GetAsync(SettingNames.P4kVersion).ConfigureAwait(false);
         string? storedDbVersion = await _settingsService.GetAsync(DatabaseVersionSettingName).ConfigureAwait(false);
         bool dbVersionMismatch = !int.TryParse(storedDbVersion, out int parsedDbVersion) || parsedDbVersion != DatabaseConstants.DatabaseVersion;
         return !File.Exists(_factory.DbPath) || currentP4kVersion != storedP4kVersion || dbVersionMismatch;
@@ -136,14 +136,14 @@ public partial class LocalDatabaseService : ILocalDatabaseService
             return;
         }
 
-        string? storedP4kVersion = await _settingsService.GetAsync("P4KVersion").ConfigureAwait(false);
+        string? storedP4kVersion = await _settingsService.GetAsync(SettingNames.P4kVersion).ConfigureAwait(false);
         _logger.LogInformation("Database rebuild needed. Stored P4K: {Stored}, Current P4K: {Current}", storedP4kVersion, _p4kService.SelectedP4KFile?.Manifest?.Data?.RequestedP4ChangeNum);
         await RebuildDbAsync(progress).ConfigureAwait(false);
         
         string? currentP4kVersion = _p4kService.SelectedP4KFile?.Manifest?.Data?.RequestedP4ChangeNum;
         if (!string.IsNullOrEmpty(currentP4kVersion))
         {
-            await _settingsService.SetAsync("P4KVersion", currentP4kVersion).ConfigureAwait(false);
+            await _settingsService.SetAsync(SettingNames.P4kVersion, currentP4kVersion).ConfigureAwait(false);
         }
     }
 

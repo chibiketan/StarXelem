@@ -1,6 +1,6 @@
 using Avalonia.Input;
 
-namespace StarXelem.Services.Scan;
+namespace StarXelem.Services.Triggers;
 
 /// <summary>Table de conversion des touches <see cref="Key"/> Avalonia prises en charge par le raccourci global vers leur code Virtual-Key Win32.</summary>
 public static class HotkeyKeyMapping

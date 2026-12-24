@@ -1,4 +1,4 @@
-namespace StarXelem.Services.Scan;
+namespace StarXelem.Services.Triggers;
 
 /// <summary>Implémentation inerte utilisée en mode design (Avalonia <c>Design.IsDesignMode</c>).</summary>
 public class DesignGlobalHotkeyService : IGlobalHotkeyService
@@ -6,9 +6,9 @@ public class DesignGlobalHotkeyService : IGlobalHotkeyService
     public event EventHandler? Triggered { add { } remove { } }
     public event EventHandler? StatusChanged { add { } remove { } }
 
-    public ScanTriggerStatus Status => ScanTriggerStatus.Disabled;
+    public TriggerStatus Status => TriggerStatus.Disabled;
 
-    public bool TryApply(ScanTriggerSettings settings, out string? error)
+    public bool TryApply(TriggerSettings settings, out string? error)
     {
         error = null;
         return true;

@@ -196,28 +196,6 @@ public partial class PlanetMapTabViewModel
         SlopeMax < SlopeMaxBound ? SlopeMax : null,
         CertaintyChips.Where(c => c.IsSelected).Select(c => Enum.Parse<PlanetRuleCertainty>(c.Key!)).ToHashSet());
 
-    /// <summary>Coche les minerais donnés (capture d'écran du CLI, « Voir sur la carte »).</summary>
-    public void CheckLayers(IEnumerable<string> keys)
-    {
-        var set = keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in LayerGroups.SelectMany(g => g.Items).Where(i => set.Contains(i.Key)))
-        {
-            item.IsChecked = true;
-        }
-    }
-
-    /// <summary>Ouvre la fiche de l'amas affiché le plus proche du centre demandé (capture d'écran du CLI).</summary>
-    public void SelectClusterNearCenter()
-    {
-        if (CenterRequest is not { } center || Marks.Count == 0)
-        {
-            return;
-        }
-        var c = PlanetMapView.ToVector(center.Latitude, center.Longitude);
-        var best = Marks.MaxBy(m => m.Point.X * c.X + m.Point.Y * c.Y + m.Point.Z * c.Z);
-        OnMapItemClicked(best);
-    }
-
     [RelayCommand]
     private void UncheckAll()
     {
@@ -403,8 +381,7 @@ public partial class PlanetMapTabViewModel
                         {
                             continue;
                         }
-                        var r = Math.Sqrt(c.X * c.X + c.Y * c.Y + c.Z * c.Z);
-                        list.Add(new PlanetMapMark(new UnitVector(c.X / r, c.Y / r, c.Z / r), color, filter.RocksOf(c), c));
+                        list.Add(new PlanetMapMark(UnitVector.FromPosition(c.X, c.Y, c.Z), color, filter.RocksOf(c), c));
                     }
                 }
                 return list;

@@ -1,58 +1,30 @@
 using System.Text;
 using Avalonia.Input;
 
-namespace StarXelem.Services.Scan;
-
-public enum ScanTriggerKind
-{
-    Keyboard,
-    Joystick,
-}
-
-/// <summary>Bouton d'un joystick/HOTAS identifié par l'instance DirectInput de l'appareil (stable sur une machine donnée).</summary>
-public sealed record JoystickBinding(Guid InstanceGuid, string ProductName, int Button)
-{
-    public string ToDisplayString() => $"🕹 {ProductName} — Bouton {Button + 1}";
-}
-
-/// <summary>Noms des réglages d'un déclencheur : le scan de signature et l'overlay de la carte ont chacun le leur.</summary>
-public sealed record TriggerSettingKeys(string Prefix)
-{
-    public static TriggerSettingKeys Scan { get; } = new("Scan");
-
-    public static TriggerSettingKeys MapOverlay { get; } = new("MapOverlay");
-
-    public string Enabled => Prefix + "HotkeyEnabled";
-    public string Key => Prefix + "HotkeyKey";
-    public string Modifiers => Prefix + "HotkeyModifiers";
-    public string Kind => Prefix + "TriggerKind";
-    public string JoystickInstanceGuid => Prefix + "JoystickInstanceGuid";
-    public string JoystickProductName => Prefix + "JoystickProductName";
-    public string JoystickButton => Prefix + "JoystickButton";
-}
+namespace StarXelem.Services.Triggers;
 
 /// <summary>
 /// Déclencheur global (scan de signature ou overlay de la carte) : une combinaison clavier <b>ou</b> un bouton de joystick, jamais les deux.
 /// Les paramètres clavier existants sont conservés tels quels ; l'absence de clé <c>ScanTriggerKind</c> en
-/// registre équivaut à <see cref="ScanTriggerKind.Keyboard"/> (aucune migration nécessaire).
+/// registre équivaut à <see cref="TriggerKind.Keyboard"/> (aucune migration nécessaire).
 /// </summary>
-public sealed record ScanTriggerSettings(bool Enabled, ScanTriggerKind Kind, Key Key, KeyModifiers Modifiers, JoystickBinding? Joystick)
+public sealed record TriggerSettings(bool Enabled, TriggerKind Kind, Key Key, KeyModifiers Modifiers, JoystickBinding? Joystick)
 {
-    public static ScanTriggerSettings Default => new(true, ScanTriggerKind.Keyboard, Key.F9, KeyModifiers.Control, null);
+    public static TriggerSettings Default => new(true, TriggerKind.Keyboard, Key.F9, KeyModifiers.Control, null);
 
     /// <summary>Overlay de la carte de Nyx I : Alt+F7 (Alt+F9 est pris par l'overlay NVIDIA).</summary>
-    public static ScanTriggerSettings MapOverlayDefault => Default with { Key = Key.F7, Modifiers = KeyModifiers.Alt };
+    public static TriggerSettings MapOverlayDefault => Default with { Key = Key.F7, Modifiers = KeyModifiers.Alt };
 
     /// <summary>Les deux déclencheurs sont actifs et répondent à la même combinaison ou au même bouton.</summary>
-    public bool ConflictsWith(ScanTriggerSettings other) =>
+    public bool ConflictsWith(TriggerSettings other) =>
         Enabled && other.Enabled && Kind == other.Kind
-        && (Kind == ScanTriggerKind.Joystick
+        && (Kind == TriggerKind.Joystick
             ? Joystick is { } a && other.Joystick is { } b && a.InstanceGuid == b.InstanceGuid && a.Button == b.Button
             : Key == other.Key && Modifiers == other.Modifiers);
 
     public string ToDisplayString()
     {
-        if (Kind == ScanTriggerKind.Joystick)
+        if (Kind == TriggerKind.Joystick)
         {
             return Joystick?.ToDisplayString() ?? "(aucun bouton)";
         }
@@ -65,7 +37,7 @@ public sealed record ScanTriggerSettings(bool Enabled, ScanTriggerKind Kind, Key
         return sb.ToString();
     }
 
-    public static async Task<ScanTriggerSettings> LoadAsync(ISettingsService settings, TriggerSettingKeys? keys = null, ScanTriggerSettings? fallback = null)
+    public static async Task<TriggerSettings> LoadAsync(ISettingsService settings, TriggerSettingKeys? keys = null, TriggerSettings? fallback = null)
     {
         keys ??= TriggerSettingKeys.Scan;
         fallback ??= Default;
@@ -82,7 +54,7 @@ public sealed record ScanTriggerSettings(bool Enabled, ScanTriggerKind Kind, Key
             var enabled = enabledRaw == null || bool.Parse(enabledRaw);
             var key = !string.IsNullOrEmpty(keyRaw) && Enum.TryParse<Key>(keyRaw, out var parsedKey) ? parsedKey : fallback.Key;
             var modifiers = !string.IsNullOrEmpty(modifiersRaw) && Enum.TryParse<KeyModifiers>(modifiersRaw, out var parsedModifiers) ? parsedModifiers : fallback.Modifiers;
-            var kind = !string.IsNullOrEmpty(kindRaw) && Enum.TryParse<ScanTriggerKind>(kindRaw, out var parsedKind) ? parsedKind : ScanTriggerKind.Keyboard;
+            var kind = !string.IsNullOrEmpty(kindRaw) && Enum.TryParse<TriggerKind>(kindRaw, out var parsedKind) ? parsedKind : TriggerKind.Keyboard;
 
             JoystickBinding? joystick = null;
             if (Guid.TryParse(guidRaw, out var guid) && int.TryParse(buttonRaw, out var button) && button >= 0)
@@ -90,12 +62,12 @@ public sealed record ScanTriggerSettings(bool Enabled, ScanTriggerKind Kind, Key
                 joystick = new JoystickBinding(guid, productRaw ?? "Joystick", button);
             }
 
-            if (kind == ScanTriggerKind.Joystick && joystick == null)
+            if (kind == TriggerKind.Joystick && joystick == null)
             {
-                kind = ScanTriggerKind.Keyboard;
+                kind = TriggerKind.Keyboard;
             }
 
-            return new ScanTriggerSettings(enabled, kind, key, modifiers, joystick);
+            return new TriggerSettings(enabled, kind, key, modifiers, joystick);
         }
         catch
         {

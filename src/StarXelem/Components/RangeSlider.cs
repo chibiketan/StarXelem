@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
+using StarXelem.Extensions;
 
 namespace StarXelem.Components;
 
@@ -82,13 +83,13 @@ public sealed class RangeSlider : Control
     public override void Render(DrawingContext context)
     {
         var y = Bounds.Height / 2;
-        var line = Brush("Sx.LineBrush");
-        var accent = Brush("Sx.AccentBrush");
+        var line = this.FindBrush("Sx.LineBrush");
+        var accent = this.FindBrush("Sx.AccentBrush");
         context.DrawLine(new Pen(line, 3, lineCap: PenLineCap.Round), new Point(Left, y), new Point(Left + TrackWidth, y));
         var x0 = ToX(LowerValue);
         var x1 = ToX(UpperValue);
         context.DrawLine(new Pen(accent, 3, lineCap: PenLineCap.Round), new Point(x0, y), new Point(x1, y));
-        var ring = new Pen(Brush("Sx.SurfaceBrush"), 2);
+        var ring = new Pen(this.FindBrush("Sx.SurfaceBrush"), 2);
         context.DrawEllipse(accent, ring, new Point(x0, y), ThumbRadius, ThumbRadius);
         context.DrawEllipse(accent, ring, new Point(x1, y), ThumbRadius, ThumbRadius);
     }
@@ -156,9 +157,6 @@ public sealed class RangeSlider : Control
             }
         }
     }
-
-    private IBrush Brush(string key) =>
-        this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush ? brush : Brushes.Gray;
 
     /// <summary>Poignée tenue par la souris.</summary>
     private enum Thumb

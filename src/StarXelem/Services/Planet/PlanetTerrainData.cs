@@ -283,13 +283,13 @@ public static class PlanetTerrainLoader
         double n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
         foreach (var (x, y, z) in places)
         {
-            var r = Math.Sqrt(x * x + y * y + z * z);
+            var r = PlanetMath.Length(x, y, z);
             var alt = r - radius;
             if (alt <= 50)
             {
                 continue;
             }
-            var (u, v) = PlanetTerrain.GameUv(new UnitVector(x / r, y / r, z / r));
+            var (u, v) = PlanetTerrain.GameUv(UnitVector.FromPosition(x, y, z));
             var py = Math.Clamp((int)(v * PlanetTerrainData.GlobalHeight), 0, PlanetTerrainData.GlobalHeight - 1);
             var px = (int)(u * PlanetTerrainData.GlobalWidth) % PlanetTerrainData.GlobalWidth;
             double e = data.GlobalElevation[py * PlanetTerrainData.GlobalWidth + px];

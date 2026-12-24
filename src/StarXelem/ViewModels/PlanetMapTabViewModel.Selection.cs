@@ -207,7 +207,7 @@ public partial class PlanetMapTabViewModel
             var other = ApplyRule ? c.Rocks : c.RocksWithRule;
             var name = MineralName(c.Mineral);
             CardCaption = $"{name} · {KindLabel(MiningKindOf(c.Mineral))}";
-            CardTitle = n == 1 ? "1 rocher prévu" : $"{n} rochers prévus";
+            CardTitle = PlanetMapFormat.PlannedRocks(n);
             ConfidenceBadge = c.Confidence switch
             {
                 PlanetRockConfidence.Strong => "Confiance forte",
@@ -241,7 +241,7 @@ public partial class PlanetMapTabViewModel
             }
             ScuValue = scuMax > 0 ? $"{FormatScu(scuMin)}–{FormatScu(scuMax)}" : "—";
             SlopeValue = $"{Math.Round(c.SlopeDeg):0}°";
-            SlopeDetail = $"Altitude {Math.Round(c.Altitude).ToString("N0", CultureInfo.CurrentCulture)} m";
+            SlopeDetail = $"Altitude {PlanetMapFormat.Integer(Math.Round(c.Altitude))} m";
             OtherRuleText = ApplyRule
                 ? $"Sans la règle de la roche nue : {Rocks(other)}."
                 : $"Avec la règle de la roche nue : {Rocks(other)}.";
@@ -250,7 +250,7 @@ public partial class PlanetMapTabViewModel
         }
         else if (SelectedPlace is { } p)
         {
-            var alt = Math.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z) - Radius;
+            var alt = PlanetMath.Length(p.X, p.Y, p.Z) - Radius;
             CardCaption = p.IsHub ? "Hub de la mobiGlas" : p.Kind.Length > 0 ? "Lieu caché" : "Lieu sans fiche";
             CardTitle = p.Name;
             FillPoint(p.X, p.Y, p.Z, alt, player);
@@ -270,13 +270,11 @@ public partial class PlanetMapTabViewModel
         }
         else
         {
-            var d = PlanetMapGeo.Distance(player.X, player.Y, player.Z, x, y, z);
+            var d = PlanetMath.Distance(player.X, player.Y, player.Z, x, y, z);
             var cap = PlanetMapGeo.Heading(player.X, player.Y, player.Z, x, y, z);
-            (FromYouValue, FromYouUnit) = d >= 1000 ? ((d / 1000).ToString(d >= 100_000 ? "N0" : "N2", CultureInfo.CurrentCulture), "km")
-                : (d.ToString("N0", CultureInfo.CurrentCulture), "m");
-            FromYouLabel = $"Depuis vous · cap {Math.Round(cap) % 360:0}°";
-            var dz = altitude - (player.DistanceToCenter - Radius);
-            FromYouDetail = $"Dénivelé {(dz >= 0 ? "+" : "−")}{Math.Abs(Math.Round(dz)).ToString("N0", CultureInfo.CurrentCulture)} m";
+            (FromYouValue, FromYouUnit) = PlanetMapFormat.DistanceParts(d);
+            FromYouLabel = $"Depuis vous · cap {PlanetMapFormat.Heading(cap)}";
+            FromYouDetail = $"Dénivelé {PlanetMapFormat.AltitudeGap(altitude - (player.DistanceToCenter - Radius))}";
         }
         var hub = PlanetMapGeo.Nearest(Places, x, y, z, p => p.IsHub);
         if (hub is null)
@@ -286,18 +284,16 @@ public partial class PlanetMapTabViewModel
         }
         else
         {
-            var d = PlanetMapGeo.Distance(x, y, z, hub.X, hub.Y, hub.Z);
+            var d = PlanetMath.Distance(x, y, z, hub.X, hub.Y, hub.Z);
             // cap à suivre en partant du hub, pour rejoindre le point
             var cap = PlanetMapGeo.Heading(hub.X, hub.Y, hub.Z, x, y, z);
             NearestHubName = hub.Name;
-            NearestHubDistance = $"{(d / 1000).ToString(d >= 100_000 ? "N0" : "N1", CultureInfo.CurrentCulture)} km · {Math.Round(cap) % 360:0}°";
+            NearestHubDistance = $"{PlanetMapFormat.Kilometers(d, 1)} km · {PlanetMapFormat.Heading(cap)}";
         }
-        PositionText = string.Join(" / ", new[] { x, y, z }.Select(v => Signed((v / 1000).ToString("0.0000", CultureInfo.CurrentCulture))));
+        PositionText = PlanetMapFormat.Position(x, y, z);
         var (lat, lon) = PlanetMapView.ToLatLon(x, y, z);
-        LatLonText = $"{Signed(lat.ToString("0.00", CultureInfo.CurrentCulture))}° / {Signed(lon.ToString("0.00", CultureInfo.CurrentCulture))}°";
+        LatLonText = PlanetMapFormat.LatLon(lat, lon);
     }
-
-    private static string Signed(string text) => text.Replace('-', '−');
 
     private static string Rocks(int n) => n == 1 ? "1 rocher" : $"{n} rochers";
 
@@ -365,7 +361,7 @@ public partial class PlanetMapTabViewModel
         UpdatePositionBanner();
         // une lecture par seconde : la fiche n'est refaite que si le joueur a bougé
         if (Player is not { Source: PlayerPositionSource.Screen } p || _selectionPlayer is not { } last
-            || PlanetMapGeo.Distance(p.X, p.Y, p.Z, last.X, last.Y, last.Z) >= SelectionStep)
+            || PlanetMath.Distance(p.X, p.Y, p.Z, last.X, last.Y, last.Z) >= SelectionStep)
         {
             _selectionPlayer = Player;
             UpdateSelection();
@@ -409,10 +405,10 @@ public partial class PlanetMapTabViewModel
         IsPositionOld = age > PlayerPosition.OldAfter;
         if (p.Source == PlayerPositionSource.Screen)
         {
-            PositionBanner = $"Position lue à l'écran il y a {FormatDuration(age < TimeSpan.Zero ? TimeSpan.Zero : age)}";
+            PositionBanner = $"Position lue à l'écran il y a {PlanetMapFormat.Age(age)}";
             return;
         }
-        PositionBanner = $"Position d'il y a {FormatDuration(age < TimeSpan.Zero ? TimeSpan.Zero : age)} · {clock}";
+        PositionBanner = $"Position d'il y a {PlanetMapFormat.Age(age)} · {clock}";
     }
 
     /// <summary>« Écoute /showlocation » : écoute du presse-papiers, sur clic seulement.</summary>

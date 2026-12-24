@@ -110,19 +110,18 @@ public static class PlanetDistributionThresholds
         var probs = set.SizeProbabilities.Take(16).ToArray();
         var n = probs.Length;
         var assets = set.ScatteredAssets.Select(a => catalog.Assets.GetValueOrDefault(a)).OfType<PlanetGeoAsset>().ToList();
-        int SizeClass(PlanetGeoAsset a) => Math.Min(Math.Max((int)((float)n * (float)a.AggregateSize), 0), n - 1);
 
         var count = new int[n];
         foreach (var a in assets.Where(a => !a.GroundCover))
         {
-            count[SizeClass(a)]++;
+            count[PlanetMath.SizeClass(n, a.AggregateSize)]++;
         }
 
         var total = 0.0;
         foreach (var a in assets)
         {
             var size = a.Size;
-            var k = SizeClass(a);
+            var k = PlanetMath.SizeClass(n, a.AggregateSize);
             if (!(d.AssetSizeMin <= size && size <= d.AssetSizeMax) || excluded(a) || count[k] == 0)
             {
                 continue;
@@ -148,13 +147,7 @@ public static class PlanetDistributionThresholds
     private static double Influence(double x, double a, double b)
     {
         var m = (a + b) / 2;
-        var v = m != a ? Smooth((x - a) / (m - a)) * Smooth((x - b) / (m - b)) : 0;
+        var v = m != a ? PlanetMath.Smooth((x - a) / (m - a)) * PlanetMath.Smooth((x - b) / (m - b)) : 0;
         return v > 0 ? Math.Pow(v, .5) : 0;
-    }
-
-    private static double Smooth(double t)
-    {
-        t = Math.Min(Math.Max(t, 0.0), 1.0);
-        return t * t * (3 - 2 * t);
     }
 }
