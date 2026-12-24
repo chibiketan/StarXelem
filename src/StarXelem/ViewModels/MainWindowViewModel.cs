@@ -20,6 +20,7 @@ using Microsoft.Extensions.Logging;
 using StarXelem.Models;
 using StarXelem.Services;
 using StarXelem.Services.Mining;
+using StarXelem.Services.Planet.Map;
 using StarXelem.ViewModels.Popup;
 using CommunityToolkit.Mvvm.Messaging;
 
@@ -207,6 +208,7 @@ public partial class MainWindowViewModel : ViewModelBase
             App.Current.Services.GetRequiredService<ExtractionTabViewModel>(),
             App.Current.Services.GetRequiredService<ReputationTabViewModel>(),
             App.Current.Services.GetRequiredService<MiningTabViewModel>(),
+            App.Current.Services.GetRequiredService<PlanetMapTabViewModel>(),
             App.Current.Services.GetRequiredService<SettingsTabViewModel>()
         ];
         
@@ -247,6 +249,14 @@ public partial class MainWindowViewModel : ViewModelBase
             var miningPage = recipient._pages.OfType<MiningTabViewModel>().First();
             recipient.CurrentPage = miningPage;
             miningPage.ShowResource(message.ResourceRef);
+        });
+
+        // « Voir sur la carte » depuis une ressource de l'écran Minage
+        WeakReferenceMessenger.Default.Register<MainWindowViewModel, OpenPlanetMapMessage>(this, (recipient, message) =>
+        {
+            var mapPage = recipient._pages.OfType<PlanetMapTabViewModel>().First();
+            recipient.CurrentPage = mapPage;
+            mapPage.ShowMineral(message.MineralKey);
         });
 
         // Chargement des objets demandé depuis l'écran Blueprints, pour confronter les matériaux possédés aux blueprints
@@ -719,6 +729,50 @@ public partial class MainWindowViewModel : ViewModelBase
                         
                     }
                 }
+
+                // Carte : la capture attend la lecture du p4k et le fond de la planète entière
+                if (targetPage is PlanetMapTabViewModel planetMap)
+                {
+                    await WaitForP4kReadyAsync();
+                    var limit = DateTime.UtcNow.AddSeconds(120);
+                    while (!planetMap.IsReadyForScreenshot && DateTime.UtcNow < limit)
+                    {
+                        await Task.Delay(250).ConfigureAwait(false);
+                    }
+                    var parts = AppConfig.MapView?.Split(',');
+                    if (parts is { Length: 3 }
+                        && double.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lat)
+                        && double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lon)
+                        && double.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var km))
+                    {
+                        await Dispatcher.UIThread.InvokeAsync(() => planetMap.CenterRequest = new PlanetMapCenterRequest(lat, lon, km * 1000));
+                        // les tuiles se calculent en arrière-plan (ou se relisent dans le cache)
+                        await Task.Delay(15000).ConfigureAwait(false);
+                    }
+                    if (AppConfig.MapLayers is { Length: > 0 } layers)
+                    {
+                        await Dispatcher.UIThread.InvokeAsync(() => planetMap.CheckLayers(layers.Split(',', StringSplitOptions.TrimEntries)));
+                        await Task.Delay(3000).ConfigureAwait(false);
+                    }
+                    if (AppConfig.MapSelect)
+                    {
+                        await Dispatcher.UIThread.InvokeAsync(planetMap.SelectClusterNearCenter);
+                        await Task.Delay(1000).ConfigureAwait(false);
+                    }
+                    if (AppConfig.MapPlayer is { } player)
+                    {
+                        await Dispatcher.UIThread.InvokeAsync(() => planetMap.SimulatePlayer(player));
+                    }
+                    if (AppConfig.MapOverlay)
+                    {
+                        await Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            planetMap.ToggleTargetCommand.Execute(null);
+                            planetMap.ToggleOverlayCommand.Execute(null);
+                        });
+                    }
+                    await Task.Delay(500).ConfigureAwait(false);
+                }
             }
             else
             {
@@ -936,6 +990,7 @@ public partial class MainWindowViewModel : ViewModelBase
             "extractions" => _pages.FirstOrDefault(p => p is ExtractionTabViewModel),
             "reputations" => _pages.FirstOrDefault(p => p is ReputationTabViewModel),
             "minage" => _pages.FirstOrDefault(p => p is MiningTabViewModel),
+            "carte" => _pages.FirstOrDefault(p => p is PlanetMapTabViewModel),
             "settings" => _pages.FirstOrDefault(p => p is SettingsTabViewModel),
             _ => null
         };

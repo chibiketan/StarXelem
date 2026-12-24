@@ -52,6 +52,80 @@ Sur une capture fournie par l'utilisateur, la valeur affichée était `80,000`, 
 
 L'overlay de scan (cf. `Documents/Plans/2026-09-07-scan-signature-overlay.md`) affiche toutes les interprétations possibles pour une signature donnée.
 
+## Nyx I (Planet Tech V5)
+
+Sur Nyx I, les rochers de vaisseau sont d'autres entités (`…_v5`), dont la signature vaut environ la moitié de la valeur habituelle. La table garde les
+deux valeurs : la colonne `Planet` contient « Nyx I » pour la seconde, et elle est vide pour toutes les autres. La règle est dans
+`MineralSignatureSelection.Select` (`Services/Mining/IMineralSignatureExtractor.cs`). Les rochers à la main et au véhicule de Nyx I ont la même signature
+qu'ailleurs (3000 et 4000) : ils n'ont pas de seconde ligne.
+
+Le résultat du scan ajoute « · Nyx I » au nom du minéral pour ces lignes. Le scan ne sait pas sur quelle planète se trouve le joueur : il montre donc toutes
+les interprétations.
+
+| Minéral | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Savrilium | 1600 | 3200 | 4800 | 6400 | 8000 | 9600 | 11200 | 12800 | 14400 | 16000 |
+| Beryl | 1770 | 3540 | 5310 | 7080 | 8850 | 10620 | 12390 | 14160 | 15930 | 17700 |
+| Gold | 1782 | 3564 | 5346 | 7128 | 8910 | 10692 | 12474 | 14256 | 16038 | 17820 |
+| Bexalite | 1800 | 3600 | 5400 | 7200 | 9000 | 10800 | 12600 | 14400 | 16200 | 18000 |
+| Laranite | 1912 | 3824 | 5736 | 7648 | 9560 | 11472 | 13384 | 15296 | 17208 | 19120 |
+| Aslarite | 1920 | 3840 | 5760 | 7680 | 9600 | 11520 | 13440 | 15360 | 17280 | 19200 |
+| Titanium | 1927 | 3854 | 5781 | 7708 | 9635 | 11562 | 13489 | 15416 | 17343 | 19270 |
+| Agricium | 1942 | 3884 | 5826 | 7768 | 9710 | 11652 | 13594 | 15536 | 17478 | 19420 |
+| Torite | 1950 | 3900 | 5850 | 7800 | 9750 | 11700 | 13650 | 15600 | 17550 | 19500 |
+| Hephaestanite | 2090 | 4180 | 6270 | 8360 | 10450 | 12540 | 14630 | 16720 | 18810 | 20900 |
+| Tin | 2098 | 4196 | 6294 | 8392 | 10490 | 12588 | 14686 | 16784 | 18882 | 20980 |
+| Quartz | 2105 | 4210 | 6315 | 8420 | 10525 | 12630 | 14735 | 16840 | 18945 | 21050 |
+| Copper | 2120 | 4240 | 6360 | 8480 | 10600 | 12720 | 14840 | 16960 | 19080 | 21200 |
+| Aluminum | 2142 | 4284 | 6426 | 8568 | 10710 | 12852 | 14994 | 17136 | 19278 | 21420 |
+
+Valeurs partagées avec une autre interprétation :
+
+| Signature | Sur Nyx I | Ailleurs |
+|---|---|---|
+| 3200 | 2× Savrilium | 1× Savrilium |
+| 3540 | 2× Beryl | 1× Beryl |
+| 3600 | 2× Bexalite | 1× Bexalite |
+| 3840 | 2× Aslarite | 1× Aslarite |
+| 3900 | 2× Torite | 1× Torite |
+| 4180 | 2× Hephaestanite | 1× Hephaestanite |
+| 4210 | 2× Quartz | 1× Quartz |
+| 4240 | 2× Copper | 1× Copper |
+| 6400 | 4× Savrilium | 2× Savrilium |
+| 7080 | 4× Beryl | 2× Beryl |
+| 7200 | 4× Bexalite | 2× Bexalite |
+| 7680 | 4× Aslarite | 2× Aslarite |
+| 7800 | 4× Torite | 2× Torite |
+| 8360 | 4× Hephaestanite | 2× Hephaestanite |
+| 8420 | 4× Quartz | 2× Quartz |
+| 8480 | 4× Copper | 2× Copper |
+| 9600 | 6× Savrilium, 5× Aslarite | 3× Savrilium |
+| 10620 | 6× Beryl | 3× Beryl |
+| 10710 | 5× Aluminum | 3× Borase |
+| 10800 | 6× Bexalite | 3× Bexalite |
+| 11520 | 6× Aslarite | 3× Aslarite |
+| 11700 | 6× Torite | 3× Torite |
+| 12540 | 6× Hephaestanite | 3× Hephaestanite |
+| 12630 | 6× Quartz | 3× Quartz |
+| 12720 | 6× Copper | 3× Copper |
+| 12800 | 8× Savrilium | 4× Savrilium |
+| 14160 | 8× Beryl | 4× Beryl |
+| 14400 | 9× Savrilium, 8× Bexalite | 4× Bexalite |
+| 15360 | 8× Aslarite | 4× Aslarite |
+| 15600 | 8× Torite | 4× Torite |
+| 16000 | 10× Savrilium | 5× Savrilium |
+| 16720 | 8× Hephaestanite | 4× Hephaestanite |
+| 16840 | 8× Quartz | 4× Quartz |
+| 16960 | 8× Copper | 4× Copper |
+| 17700 | 10× Beryl | 5× Beryl |
+| 18000 | 10× Bexalite | 5× Bexalite |
+| 19200 | 10× Aslarite | 6× Savrilium, 5× Aslarite |
+| 19500 | 10× Torite | 5× Torite |
+| 20900 | 10× Hephaestanite | 5× Hephaestanite |
+| 21050 | 10× Quartz | 5× Quartz |
+| 21200 | 10× Copper | 5× Copper |
+| 21420 | 10× Aluminum | 6× Borase |
+
 ## Minage à la main (FPS) et au véhicule terrestre (GroundVehicle)
 
 Contrairement au minage vaisseau/surface, ces deux contextes utilisent une **signature générique par

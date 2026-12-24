@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using StarXelem.Services.Mining;
 using StarXelem.ViewModels.Mining;
@@ -11,9 +13,13 @@ public partial class MiningTabViewModel
 {
     private readonly HashSet<string> _selectedSystems = new(StringComparer.Ordinal);
     private ILookup<string, MiningArea> _areasByPreset = Array.Empty<MiningArea>().ToLookup(area => area.PresetId);
+    private IReadOnlyDictionary<string, string> _nyx1Minerals = new Dictionary<string, string>();
     private string? _pendingResourceRef;
 
-    [ObservableProperty] private MiningResourceOption? _selectedResource;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMapLink))]
+    private MiningResourceOption? _selectedResource;
+
     [ObservableProperty] private bool _includeSecondary;
     [ObservableProperty] private bool _hasLocations;
 
@@ -23,9 +29,22 @@ public partial class MiningTabViewModel
 
     private static string ResourceKey(MiningElement element) => element.ResourceRef ?? element.Id;
 
+    /// <summary>La ressource choisie se trouve sur Nyx I : « Voir sur la carte ».</summary>
+    public bool HasMapLink => SelectedResource is { } resource && _nyx1Minerals.ContainsKey(resource.Key);
+
+    [RelayCommand]
+    private void OpenPlanetMap()
+    {
+        if (SelectedResource is { } resource && _nyx1Minerals.TryGetValue(resource.Key, out var mineral))
+        {
+            WeakReferenceMessenger.Default.Send(new OpenPlanetMapMessage(mineral));
+        }
+    }
+
     /// <summary>Ressources des rochers listés, par nom.</summary>
     private void BuildResourceOptions()
     {
+        _nyx1Minerals = MiningCatalogFilter.Nyx1Minerals(_catalog);
         _areasByPreset = _catalog.Areas.ToLookup(area => area.PresetId, StringComparer.OrdinalIgnoreCase);
         var resources = RockOptions
             .SelectMany(option => option.Rock.Parts)
@@ -36,6 +55,7 @@ public partial class MiningTabViewModel
         var selectedKey = SelectedResource?.Key;
         Replace(ResourceOptions, resources);
         SelectedResource = ResourceOptions.FirstOrDefault(option => string.Equals(option.Key, selectedKey, StringComparison.OrdinalIgnoreCase));
+        OnPropertyChanged(nameof(HasMapLink));
     }
 
     /// <summary>

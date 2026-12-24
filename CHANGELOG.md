@@ -1,3 +1,21 @@
+## [0.5.0]
+Version SC : 5.0.0
+
+### Ajouté
+- Écran « Carte de Nyx I » : position calculée des rochers à miner en surface, pour 19 minerais, avec relief, lieux et hubs
+- Ces positions sont des prévisions : un amas peut manquer, surtout en confiance faible ; certains amas de sadaryx sont vides en jeu, et la dolivine dépend de l'herbe, estimée d'après le climat
+- Calcul fait sur ton PC à partir du Data.p4k, une fois par version du jeu (une à quelques minutes)
+- Filtres par minerai, nombre et taille des rochers, pente et confiance ; fiche de chaque amas avec ses coordonnées et le hub le plus proche ; de près, les rochers un par un
+- Ta position sur la carte : copie de /showlocation, ou lecture à l'écran de r_DisplayInfo (activable, rythme réglable)
+- Overlay de guidage par-dessus le jeu (Alt+F7, modifiable) : distance et cap de la cible, estimation entre deux relevés
+- Cap du vaisseau si « Game Telemetry » est activé dans le jeu
+- Écran Minage : « Voir sur la carte » pour une ressource présente sur Nyx I
+- Scan : signatures propres à Nyx I, signalées par « · Nyx I »
+
+### Corrigé
+- Les raccourcis clavier fonctionnent aussi quand le jeu a le focus
+- StarXelem ne plante plus quand on relance le jeu
+
 ## [0.4.2]
 Version SC : 5.0.0
 

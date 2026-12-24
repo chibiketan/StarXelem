@@ -22,14 +22,6 @@ public static class ScanConstants
     /// <summary>Nombre de voisins en base proposés quand la signature lue est inconnue.</summary>
     public const int UnknownSignatureNeighbours = 2;
 
-    public const string SettingHotkeyEnabled = "ScanHotkeyEnabled";
-    public const string SettingHotkeyKey = "ScanHotkeyKey";
-    public const string SettingHotkeyModifiers = "ScanHotkeyModifiers";
-    public const string SettingTriggerKind = "ScanTriggerKind";
-    public const string SettingJoystickInstanceGuid = "ScanJoystickInstanceGuid";
-    public const string SettingJoystickProductName = "ScanJoystickProductName";
-    public const string SettingJoystickButton = "ScanJoystickButton";
-
     /// <summary>Période de lecture de l'état du joystick (DirectInput) sur le thread de déclenchement.</summary>
     public const int JoystickPollIntervalMs = 50;
     /// <summary>Période de ré-énumération des joysticks tant que l'appareil configuré n'est pas branché.</summary>

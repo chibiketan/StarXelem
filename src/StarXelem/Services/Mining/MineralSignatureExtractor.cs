@@ -29,8 +29,15 @@ public class MineralSignatureExtractor : IMineralSignatureExtractor
 
     public async Task<IReadOnlyList<MineralBaseSignature>> ExtractAsync(CancellationToken cancellationToken = default)
     {
-        var results = new List<MineralBaseSignature>();
-        var seenKeys = new HashSet<(string Key, MiningKind Kind)>();
+        // Un même minéral peut exister à la fois en FPS et en GroundVehicle (ex. Carinite), et sur Nyx I, avec des signatures différentes.
+        var results = MineralSignatureSelection.Select(await ExtractRocksAsync(cancellationToken).ConfigureAwait(false));
+        _logger.LogInformation("Found {Count} minerals with radar signatures", results.Count);
+        return results;
+    }
+
+    public async Task<IReadOnlyList<MineableRockSignature>> ExtractRocksAsync(CancellationToken cancellationToken = default)
+    {
+        var results = new List<MineableRockSignature>();
 
         await foreach (var entityDefinition in _p4kService.GetAllEntityClassDefinition(0).ConfigureAwait(false))
         {
@@ -109,18 +116,15 @@ public class MineralSignatureExtractor : IMineralSignatureExtractor
                 .Select(w => w.Trim('@', '(', ')').ToLowerInvariant())
                 .Where(w => !ExcludedWords.Contains(w)));
 
-            // Garde la première signature trouvée par (minéral, contexte de minage) : un même minéral peut
-            // exister à la fois en FPS et en GroundVehicle (ex. Carinite), avec des signatures différentes.
-            if (string.IsNullOrEmpty(mineralKeyName) || !seenKeys.Add((mineralKeyName, kind)))
+            if (string.IsNullOrEmpty(mineralKeyName))
                 continue;
 
             var rarityMatch = RarityRegex.Match(recordName);
             var rarity = rarityMatch.Success ? rarityMatch.Groups[1].Value : string.Empty;
 
-            results.Add(new MineralBaseSignature(mineralKeyName, localizedName, rarity, signatureValue, kind));
+            results.Add(new MineableRockSignature(recordName, new MineralBaseSignature(mineralKeyName, localizedName, rarity, signatureValue, kind)));
         }
 
-        _logger.LogInformation("Found {Count} minerals with radar signatures", results.Count);
         return results;
     }
 }

@@ -10,6 +10,25 @@ static class AppConfig
 {
     public static string? ScreenName { get; set; }
     public static string? ScreenshotPath { get; set; }
+    /// <summary>Écran carte : vue « latitude,longitude,largeur en km » à afficher avant la capture (point décimal).</summary>
+    public static string? MapView { get; set; }
+    /// <summary>Écran carte : minerais à cocher avant la capture (clés séparées par des virgules, ex. « savrilium,torite »).</summary>
+    public static string? MapLayers { get; set; }
+    /// <summary>Écran carte : ouvre la fiche de l'amas affiché le plus proche du centre de la vue avant la capture.</summary>
+    public static bool MapSelect { get; set; }
+    /// <summary>Écran carte : base des rochers à utiliser à la place de %LOCALAPPDATA%\StarXelem\planets.db (essais, captures).</summary>
+    public static string? MapDatabasePath { get; set; }
+    /// <summary>Écran carte : position du joueur simulée « latitude,longitude,altitude en m,âge en s » (essais, captures).</summary>
+    public static string? MapPlayer { get; set; }
+    /// <summary>Overlay de la carte : cap du vaisseau simulé, à la place de la télémétrie du jeu (essais, captures).</summary>
+    public static double? MapHeading { get; set; }
+    /// <summary>Overlay de la carte : vitesse simulée en m/s, avec <c>--map-heading</c> (essais, captures).</summary>
+    public static double? MapSpeed { get; set; }
+    /// <summary>Écran carte : cible la sélection de <c>--map-select</c> et ouvre l'overlay avant la capture.</summary>
+    public static bool MapOverlay { get; set; }
+
+    /// <summary><c>--map-read-screen</c> : lit la position à l'écran pour cette session, sans changer le réglage enregistré.</summary>
+    public static bool MapReadScreen { get; set; }
     public static bool AutoClose { get; set; }
     /// <summary>Lance un vrai chargement de l'écran Objets, comme un clic sur Charger.</summary>
     public static bool LoadItems { get; set; }
@@ -51,6 +70,46 @@ static class AppConfig
             if (arg == "--screen" && i + 1 < args.Length)
             {
                 ScreenName = args[++i].ToLowerInvariant();
+            }
+            else if (arg == "--map-view" && i + 1 < args.Length)
+            {
+                MapView = args[++i];
+            }
+            else if (arg == "--map-layers" && i + 1 < args.Length)
+            {
+                MapLayers = args[++i];
+            }
+            else if (arg == "--map-player" && i + 1 < args.Length)
+            {
+                MapPlayer = args[++i];
+            }
+            else if (arg == "--map-heading" && i + 1 < args.Length && double.TryParse(args[i + 1], System.Globalization.NumberStyles.Float,
+                         System.Globalization.CultureInfo.InvariantCulture, out var mapHeading))
+            {
+                MapHeading = mapHeading;
+                i++;
+            }
+            else if (arg == "--map-speed" && i + 1 < args.Length && double.TryParse(args[i + 1], System.Globalization.NumberStyles.Float,
+                         System.Globalization.CultureInfo.InvariantCulture, out var mapSpeed))
+            {
+                MapSpeed = mapSpeed;
+                i++;
+            }
+            else if (arg == "--map-overlay")
+            {
+                MapOverlay = true;
+            }
+            else if (arg == "--map-read-screen")
+            {
+                MapReadScreen = true;
+            }
+            else if (arg == "--map-select")
+            {
+                MapSelect = true;
+            }
+            else if (arg == "--map-db" && i + 1 < args.Length)
+            {
+                MapDatabasePath = Path.GetFullPath(args[++i]);
             }
             else if (arg == "--screenshot" && i + 1 < args.Length)
             {

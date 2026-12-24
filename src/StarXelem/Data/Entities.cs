@@ -731,6 +731,9 @@ public class MineralSignatureEntity
     [Required]
     public string MiningType { get; set; } = string.Empty;
 
+    /// <summary>Seule planète où cette signature s'applique (« Nyx I »), vide partout ailleurs.</summary>
+    public string Planet { get; set; } = string.Empty;
+
     /// <summary>Signature d'un rocher isolé, lue dans le p4k.</summary>
     public int BaseSignature { get; set; }
 

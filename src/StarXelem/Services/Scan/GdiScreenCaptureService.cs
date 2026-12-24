@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Avalonia;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
 using StarXelem.Constants;
@@ -52,14 +53,40 @@ public class GdiScreenCaptureService : IScreenCaptureService
         }, ct);
     }
 
-    private (IntPtr Hwnd, int X, int Y, int Width, int Height) FindCaptureTarget()
+    public Task<GameRegionCapture?> CaptureGameRegionAsync(Func<PixelSize, PixelRect> region, CancellationToken ct = default)
+    {
+        return Task.Run(() =>
+        {
+            if (FindGameClient() is not { } client)
+            {
+                return null;
+            }
+            var size = new PixelSize(client.Width, client.Height);
+            var part = region(size);
+            var area = new PixelRect(client.X + part.X, client.Y + part.Y, part.Width, part.Height);
+            var frame = Capture(area.X, area.Y, area.Width, area.Height);
+            return frame is null ? null : new GameRegionCapture(frame.Bitmap, area, size);
+        }, ct);
+    }
+
+    /// <summary>Zone client de la fenêtre du jeu, en pixels de l'écran, ou <c>null</c> si elle est absente ou réduite.</summary>
+    private (IntPtr Hwnd, int X, int Y, int Width, int Height)? FindGameClient()
     {
         var hwnd = FindGameWindow();
-        if (hwnd != IntPtr.Zero && !NativeMethods.IsIconic(hwnd) && NativeMethods.GetClientRect(hwnd, out var clientRect) && clientRect.Width > 0 && clientRect.Height > 0)
+        if (hwnd == IntPtr.Zero || NativeMethods.IsIconic(hwnd) || !NativeMethods.GetClientRect(hwnd, out var clientRect) || clientRect.Width <= 0 || clientRect.Height <= 0)
         {
-            var topLeft = new POINT { X = 0, Y = 0 };
-            NativeMethods.ClientToScreen(hwnd, ref topLeft);
-            return (hwnd, topLeft.X, topLeft.Y, clientRect.Width, clientRect.Height);
+            return null;
+        }
+        var topLeft = new POINT { X = 0, Y = 0 };
+        NativeMethods.ClientToScreen(hwnd, ref topLeft);
+        return (hwnd, topLeft.X, topLeft.Y, clientRect.Width, clientRect.Height);
+    }
+
+    private (IntPtr Hwnd, int X, int Y, int Width, int Height) FindCaptureTarget()
+    {
+        if (FindGameClient() is { } client)
+        {
+            return client;
         }
 
         // Fallback : pas de fenêtre Star Citizen trouvée. On capture le moniteur sous le curseur (nettement
@@ -88,7 +115,15 @@ public class GdiScreenCaptureService : IScreenCaptureService
     /// </summary>
     private IntPtr FindGameWindow()
     {
-        var pids = new HashSet<uint>(Process.GetProcessesByName(ScanConstants.StarCitizenProcessName).Select(p => (uint)p.Id));
+        var pids = new HashSet<uint>();
+        foreach (var process in Process.GetProcessesByName(ScanConstants.StarCitizenProcessName))
+        {
+            // libéré tout de suite : la lecture de la position passe ici chaque seconde
+            using (process)
+            {
+                pids.Add((uint)process.Id);
+            }
+        }
         if (pids.Count == 0) return IntPtr.Zero;
 
         var best = IntPtr.Zero;

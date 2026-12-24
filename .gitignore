@@ -219,3 +219,7 @@ src/StarXelem/.agents-data/
 src/.python-version
 src/extract_missions.ps1
 src/litellm_config.yaml
+
+# Références des tests de Nyx I : données tirées du jeu, à ne pas publier
+src/StarXelem.Tests/Planet/Reference/*.csv
+src/StarXelem.Tests/Planet/Reference/*.json

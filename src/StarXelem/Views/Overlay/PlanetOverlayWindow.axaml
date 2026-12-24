@@ -1,0 +1,116 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:StarXelem.ViewModels.Overlay"
+        xmlns:comp="using:StarXelem.Components"
+        mc:Ignorable="d"
+        x:Class="StarXelem.Views.Overlay.PlanetOverlayWindow"
+        x:DataType="vm:PlanetOverlayViewModel"
+        Title="Overlay de la carte de Nyx I"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True"
+        ShowActivated="False"
+        CanResize="False"
+        Focusable="False"
+        Cursor="SizeAll"
+        Width="300"
+        SizeToContent="Height">
+
+    <!-- Forme O1 de la maquette (Documents/2026-12-21-maquettes-carte-nyx1.html, § 4) : onglet portant la distance, puis compas, sens à
+         tourner, caps, distance parcourue et âge de la position. -->
+    <Window.Styles>
+        <Style Selector="comp|NotchedBorder.tab">
+            <Setter Property="Background" Value="{DynamicResource Sx.AccentBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.tab.warn">
+            <Setter Property="Background" Value="{DynamicResource Sx.WarningBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.tab.neutral">
+            <Setter Property="Background" Value="{DynamicResource Sx.NeutralBrush}" />
+        </Style>
+        <Style Selector="TextBlock.key">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.value">
+            <Setter Property="FontFamily" Value="{DynamicResource Sx.FontMono}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.MutedBrush}" />
+        </Style>
+        <Style Selector="TextBlock.note.warn">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.WarningBrush}" />
+        </Style>
+        <Style Selector="Path.arrow">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.AccentBrush}" />
+            <Setter Property="StrokeThickness" Value="2.2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Stretch" Value="None" />
+        </Style>
+    </Window.Styles>
+
+    <ThemeVariantScope RequestedThemeVariant="Dark">
+        <StackPanel TextElement.FontFamily="{DynamicResource Sx.FontSans}">
+            <comp:NotchedBorder Classes="tab" Classes.warn="{Binding IsWarning}" Classes.neutral="{Binding IsNeutral}"
+                                CutSize="9" Padding="12,5" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding TabValueText}" FontFamily="{DynamicResource Sx.FontMono}" FontSize="16" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Sx.OnAccentBrush}" />
+                    <TextBlock Text="{Binding State.TabUnit}" IsVisible="{Binding HasUnit}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Sx.OnAccentBrush}" />
+                    <TextBlock Text="estimé" IsVisible="{Binding State.IsEstimated}" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Sx.OnAccentBrush}" />
+                </StackPanel>
+            </comp:NotchedBorder>
+
+            <comp:NotchedBorder CutSize="9" Margin="0,-1,0,0" Padding="13,11" StrokeThickness="1"
+                                Background="{DynamicResource Sx.OverlaySurfaceBrush}" BorderBrush="{DynamicResource Sx.LineBrush}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding State.Name}" IsVisible="{Binding HasName}" FontSize="14" FontWeight="Medium" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Sx.TextBrush}" />
+
+                    <comp:CompassBar Height="34" Margin="0,2,0,0" IsVisible="{Binding HasCompass}"
+                                     Heading="{Binding State.VehicleHeading}" Target="{Binding State.TargetHeading}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasCompass}">
+                        <Panel>
+                            <Path Classes="arrow" Data="M5 18V12a4 4 0 0 1 4-4h10M15 4l4 4-4 4" IsVisible="{Binding IsTurnRight}" />
+                            <Path Classes="arrow" Data="M19 18V12a4 4 0 0 0-4-4H5M9 4L5 8l4 4" IsVisible="{Binding IsTurnLeft}" />
+                            <Path Classes="arrow" Data="M12 20V5M6 11l6-6 6 6" IsVisible="{Binding IsAhead}" />
+                        </Panel>
+                        <TextBlock Text="{Binding State.TurnText}" FontSize="14" FontWeight="Medium" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Sx.AccentBrush}" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="Auto,12,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="2" IsVisible="{Binding HasGuidance}">
+                        <TextBlock Classes="key" Text="Cap cible" />
+                        <TextBlock Grid.Column="2" Classes="value" Text="{Binding TargetHeadingText}" />
+                        <TextBlock Grid.Row="1" Classes="key" Text="Cap vaisseau" IsVisible="{Binding HasCompass}" />
+                        <TextBlock Grid.Row="1" Grid.Column="2" Classes="value" Text="{Binding VehicleHeadingText}" IsVisible="{Binding HasCompass}" />
+                        <TextBlock Grid.Row="2" Classes="key" Text="Dénivelé" />
+                        <TextBlock Grid.Row="2" Grid.Column="2" Classes="value" Text="{Binding State.ElevationText}" />
+                        <TextBlock Grid.Row="3" Classes="key" Text="Parcouru" IsVisible="{Binding HasTravelled}" />
+                        <TextBlock Grid.Row="3" Grid.Column="2" Classes="value" Text="{Binding State.TravelledText}" IsVisible="{Binding HasTravelled}" />
+                    </Grid>
+
+                    <TextBlock Classes="note" Classes.warn="{Binding IsWarning}" Text="{Binding State.Note}" />
+                    <TextBlock Classes="note warn" IsVisible="{Binding IsHidingReadArea}"
+                               Text="L'overlay cache la position lue à l'écran : faites-le glisser ailleurs." />
+                    <TextBlock Classes="note warn" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                </StackPanel>
+            </comp:NotchedBorder>
+        </StackPanel>
+    </ThemeVariantScope>
+</Window>

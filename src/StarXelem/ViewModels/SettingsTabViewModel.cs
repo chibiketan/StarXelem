@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Input;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -5,6 +6,8 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using StarXelem.Services;
+using StarXelem.Services.Planet.Overlay;
+using StarXelem.Services.Position.Screen;
 using StarXelem.Services.Scan;
 using StarXelem.ViewModels.Popup;
 using FluentAvalonia.UI.Controls;
@@ -23,6 +26,8 @@ public partial class SettingsTabViewModel : PageViewModelBase
     private readonly ISignatureReaderService _readerService;
     private readonly IOverlayNotificationService _overlayService;
     private readonly IJoystickTriggerService _joystickService;
+    private readonly IPlanetOverlayService _mapOverlay;
+    private readonly IScreenPositionService _screenPosition;
     private readonly ILogger<SettingsTabViewModel> _logger;
 
     [ObservableProperty]
@@ -59,6 +64,36 @@ public partial class SettingsTabViewModel : PageViewModelBase
     [ObservableProperty]
     private bool _isTriggerDeviceMissing;
 
+    [ObservableProperty]
+    private bool _mapOverlayEnabled = true;
+
+    /// <summary>Déclencheur de l'overlay de la carte en cours d'édition.</summary>
+    [ObservableProperty]
+    private ScanTriggerSettings _mapOverlayTrigger = ScanTriggerSettings.MapOverlayDefault;
+
+    [ObservableProperty]
+    private string? _mapOverlayError;
+
+    [ObservableProperty]
+    private bool _mapOverlaySaved;
+
+    [ObservableProperty]
+    private bool _isMapOverlayDeviceMissing;
+
+    /// <summary>Rythmes proposés pour la lecture de la position à l'écran ; appliqués et enregistrés au clic.</summary>
+    public IReadOnlyList<FilterChipViewModel> ScreenIntervals { get; }
+
+    private void SetScreenInterval(string? key) => _ = _screenPosition.SetIntervalAsync(int.Parse(key!, CultureInfo.InvariantCulture));
+
+    private void UpdateScreenInterval()
+    {
+        var current = ((int)_screenPosition.Interval.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        foreach (var chip in ScreenIntervals)
+        {
+            chip.IsSelected = chip.Key == current;
+        }
+    }
+
     public bool IsReaderAvailable => _readerService.IsAvailable;
     public string? ReaderUnavailableReason => _readerService.UnavailableReason;
 
@@ -82,6 +117,8 @@ public partial class SettingsTabViewModel : PageViewModelBase
         ISignatureReaderService readerService,
         IOverlayNotificationService overlayService,
         IJoystickTriggerService joystickService,
+        IPlanetOverlayService mapOverlay,
+        IScreenPositionService screenPosition,
         ILogger<SettingsTabViewModel> logger)
     {
         _settingsService = settingsService;
@@ -90,11 +127,28 @@ public partial class SettingsTabViewModel : PageViewModelBase
         _readerService = readerService;
         _overlayService = overlayService;
         _joystickService = joystickService;
+        _mapOverlay = mapOverlay;
+        _screenPosition = screenPosition;
+        ScreenIntervals = IScreenPositionService.IntervalChoices
+            .Select(s => new FilterChipViewModel(s.ToString(CultureInfo.InvariantCulture), $"{s} s", key => SetScreenInterval(key)))
+            .ToList();
+        UpdateScreenInterval();
+        _screenPosition.StateChanged += (_, _) => Dispatcher.UIThread.Post(UpdateScreenInterval);
         _logger = logger;
 
         JoystickCaptureProvider = ct => _joystickService.CaptureNextButtonAsync(ct);
-        PauseTriggerAction = _scanOrchestrator.PauseTriggers;
-        ResumeTriggerAction = _scanOrchestrator.ResumeTriggers;
+        // les deux déclencheurs : la combinaison de l'un doit pouvoir être saisie dans le champ de l'autre
+        PauseTriggerAction = () =>
+        {
+            _scanOrchestrator.PauseTriggers();
+            _mapOverlay.PauseTriggers();
+        };
+        ResumeTriggerAction = () =>
+        {
+            _scanOrchestrator.ResumeTriggers();
+            _mapOverlay.ResumeTriggers();
+        };
+        _mapOverlay.TriggerStatusChanged += (_, _) => Dispatcher.UIThread.Post(UpdateTriggerStatus);
         _scanOrchestrator.TriggerStatusChanged += (_, _) => Dispatcher.UIThread.Post(UpdateTriggerStatus);
         // La lecture devient possible une fois le Data.p4k chargé (icône de l'épingle) : l'avertissement suit.
         _readerService.AvailabilityChanged += (_, _) => Dispatcher.UIThread.Post(UpdateReaderAvailability);
@@ -109,6 +163,7 @@ public partial class SettingsTabViewModel : PageViewModelBase
     private void UpdateTriggerStatus()
     {
         IsTriggerDeviceMissing = _scanOrchestrator.TriggerStatus == ScanTriggerStatus.DeviceNotConnected;
+        IsMapOverlayDeviceMissing = _mapOverlay.TriggerStatus == ScanTriggerStatus.DeviceNotConnected;
     }
 
     protected override async Task OnShowAsync()
@@ -128,6 +183,11 @@ public partial class SettingsTabViewModel : PageViewModelBase
             var scanSettings = await ScanTriggerSettings.LoadAsync(_settingsService).ConfigureAwait(false);
             ScanEnabled = scanSettings.Enabled;
             ScanTrigger = scanSettings;
+            var overlaySettings = await ScanTriggerSettings.LoadAsync(_settingsService, TriggerSettingKeys.MapOverlay, ScanTriggerSettings.MapOverlayDefault).ConfigureAwait(false);
+            MapOverlayEnabled = overlaySettings.Enabled;
+            MapOverlayTrigger = overlaySettings;
+            // raccourci refusé au démarrage (déjà pris par une autre application) : rien d'autre ne le signale
+            MapOverlayError = _mapOverlay.TriggerError;
             await Dispatcher.UIThread.InvokeAsync(UpdateTriggerStatus);
         }
         catch (Exception ex)
@@ -208,16 +268,9 @@ public partial class SettingsTabViewModel : PageViewModelBase
         ScanError = null;
 
         var settings = ScanTrigger with { Enabled = ScanEnabled };
-
-        if (settings.Kind == ScanTriggerKind.Keyboard && settings.Modifiers == KeyModifiers.None)
+        ScanError = await CheckTriggerAsync(settings, TriggerSettingKeys.MapOverlay, ScanTriggerSettings.MapOverlayDefault, "de l'overlay de la carte");
+        if (ScanError != null)
         {
-            ScanError = "Choisissez au moins un modificateur (Ctrl, Alt ou Shift).";
-            return;
-        }
-
-        if (settings.Kind == ScanTriggerKind.Joystick && settings.Joystick == null)
-        {
-            ScanError = "Aucun bouton de joystick sélectionné.";
             return;
         }
 
@@ -233,6 +286,46 @@ public partial class SettingsTabViewModel : PageViewModelBase
         ScanSaved = true;
         await Task.Delay(2000).ConfigureAwait(false);
         ScanSaved = false;
+    }
+
+    [RelayCommand]
+    private async Task SaveMapOverlayTriggerAsync()
+    {
+        var settings = MapOverlayTrigger with { Enabled = MapOverlayEnabled };
+        MapOverlayError = await CheckTriggerAsync(settings, TriggerSettingKeys.Scan, ScanTriggerSettings.Default, "du scan de signature");
+        if (MapOverlayError != null)
+        {
+            return;
+        }
+
+        var (success, error) = await _mapOverlay.ApplySettingsAsync(settings).ConfigureAwait(false);
+        await Dispatcher.UIThread.InvokeAsync(UpdateTriggerStatus);
+        if (!success)
+        {
+            MapOverlayError = error;
+            return;
+        }
+
+        MapOverlaySaved = true;
+        await Task.Delay(2000).ConfigureAwait(false);
+        MapOverlaySaved = false;
+    }
+
+    /// <summary>Raison de refuser un déclencheur, ou <c>null</c> ; il ne doit pas être celui de l'autre fonction.</summary>
+    private async Task<string?> CheckTriggerAsync(ScanTriggerSettings settings, TriggerSettingKeys otherKeys, ScanTriggerSettings otherDefault, string otherName)
+    {
+        if (settings.Kind == ScanTriggerKind.Keyboard && settings.Modifiers == KeyModifiers.None)
+        {
+            return "Choisissez au moins un modificateur (Ctrl, Alt ou Shift).";
+        }
+
+        if (settings.Kind == ScanTriggerKind.Joystick && settings.Joystick == null)
+        {
+            return "Aucun bouton de joystick sélectionné.";
+        }
+
+        var other = await ScanTriggerSettings.LoadAsync(_settingsService, otherKeys, otherDefault);
+        return settings.ConflictsWith(other) ? $"Ce déclencheur est déjà celui {otherName} : choisissez-en un autre." : null;
     }
 
     [RelayCommand]

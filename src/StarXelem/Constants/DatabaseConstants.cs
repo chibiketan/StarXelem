@@ -14,5 +14,6 @@ public static class DatabaseConstants
     // 11 : tables du minage (éléments, compositions, rochers, têtes, modules, ports des vaisseaux, presets et lieux).
     // 12 : MiningLocations.StarMapChain (planète, lune ou point de Lagrange d'un lieu de minage, pour l'écran Minage).
     // 13 : MiningElements.RefinedResourceRef (ressource raffinée d'un minerai, pour ouvrir l'écran Minage depuis Blueprints).
-    public const int DatabaseVersion = 13;
+    // 14 : MineralSignatures.Planet (seconde signature des rochers de Nyx I, pour le scan).
+    public const int DatabaseVersion = 14;
 }

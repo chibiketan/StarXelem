@@ -24,7 +24,7 @@ public class OverlayNotificationService : IOverlayNotificationService
 
     public Task ShowAsync(SignatureMatch match)
     {
-        var items = match.Rows.Select(r => new SignatureOverlayItem($"{r.ClusterSize}×", r.MineralName)).ToList();
+        var items = match.Rows.Select(r => new SignatureOverlayItem($"{r.ClusterSize}×", MineralLabel(r))).ToList();
         // Minage à la main (FPS) ou au véhicule terrestre : la signature est générique par catégorie et ne distingue
         // pas le minéral exact. La légende le dit en toutes lettres, pour éviter toute confiance excessive.
         var categories = match.Rows
@@ -40,7 +40,7 @@ public class OverlayNotificationService : IOverlayNotificationService
     public Task ShowUnknownAsync(SignatureCandidate candidate, IReadOnlyList<MineralSignatureEntity> neighbours)
     {
         var items = neighbours
-            .Select(n => new SignatureOverlayItem($"{n.ClusterSize}×", n.MineralName, FormatSignature(n.Signature)))
+            .Select(n => new SignatureOverlayItem($"{n.ClusterSize}×", MineralLabel(n), FormatSignature(n.Signature)))
             .ToList();
         return ShowInternalAsync(SignatureOverlayViewModel.ForUnknown(FormatSignature(candidate.Value), items), Below(candidate));
     }
@@ -55,6 +55,9 @@ public class OverlayNotificationService : IOverlayNotificationService
     private static string FormatSignature(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
     private static PixelPoint Below(SignatureCandidate candidate) => new(candidate.ScreenBounds.X, candidate.ScreenBounds.Bottom + 4);
+
+    /// <summary>Nom du minéral, suivi de la planète quand la signature ne vaut que là (« Savrilium (Ore) · Nyx I »).</summary>
+    internal static string MineralLabel(MineralSignatureEntity row) => row.Planet.Length == 0 ? row.MineralName : $"{row.MineralName} · {row.Planet}";
 
     private static string? CategoryLabel(string miningType) => miningType switch
     {

@@ -28,7 +28,8 @@ public class StarCitizenClientWatcher : IDisposable
 
     private void OnChanged(object sender, FileSystemEventArgs e)
     {
-        var loginData = JsonSerializer.Deserialize<LoginData>(File.ReadAllText(e.FullPath));
+        // Appelé hors de toute tâche : une exception non interceptée ici arrêterait l'application.
+        var loginData = TryRead(e.FullPath);
 
         if (loginData == null)
             return;
@@ -36,26 +37,44 @@ public class StarCitizenClientWatcher : IDisposable
         LoginDataChanged?.Invoke(this, loginData);
     }
 
+    /// <summary>
+    /// Lit le fichier sans gêner le jeu. Renvoie <c>null</c> s'il est absent, vide ou en cours d'écriture :
+    /// une nouvelle notification suit quand le jeu finit de l'écrire.
+    /// </summary>
+    private static LoginData? TryRead(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return JsonSerializer.Deserialize<LoginData>(stream);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
     public async Task<LoginData> WaitForLoginData()
     {
-        var targetFile = Directory.GetFiles(_watcher.Path, "loginData.json", SearchOption.AllDirectories).FirstOrDefault();
-        if (targetFile != null && File.Exists(targetFile))
-        {
-            try
-            {
-                var loginData = JsonSerializer.Deserialize<LoginData>(await File.ReadAllTextAsync(targetFile));
-                if (loginData != null)
-                    return loginData;
-            }
-            catch
-            {
-                //this is fine, the file is probably empty or something
-            }
-        }
+        var tcs = new TaskCompletionSource<LoginData>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var tcs = new TaskCompletionSource<LoginData>();
-        LoginDataChanged += (_, data) => tcs.SetResult(data);
-        return await tcs.Task;
+        // Le jeu réécrit le fichier à chaque lancement : seule la première notification termine l'attente.
+        void OnLoginData(object? sender, LoginData data) => tcs.TrySetResult(data);
+
+        // Abonnement avant la lecture, pour ne pas manquer une écriture faite entre les deux.
+        LoginDataChanged += OnLoginData;
+        try
+        {
+            var targetFile = Directory.GetFiles(_watcher.Path, "loginData.json", SearchOption.AllDirectories).FirstOrDefault();
+            if (targetFile != null && TryRead(targetFile) is { } loginData)
+                return loginData;
+
+            return await tcs.Task;
+        }
+        finally
+        {
+            LoginDataChanged -= OnLoginData;
+        }
     }
 
     public void Dispose()

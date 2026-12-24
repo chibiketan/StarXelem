@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <!-- xUnit v3 : un projet de tests est un exécutable -->
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+        <PackageReference Include="xunit.v3" Version="4.0.4" />
+        <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Xunit" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\StarXelem\StarXelem.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Reference Include="StarBreaker.Common">
+            <HintPath>..\..\libs\StarBreaker.Common.dll</HintPath>
+        </Reference>
+        <Reference Include="StarBreaker.DataCore">
+            <HintPath>..\..\libs\StarBreaker.DataCore.dll</HintPath>
+        </Reference>
+        <Reference Include="StarBreaker.DataCore.Generated">
+            <HintPath>..\..\libs\StarBreaker.DataCore.Generated.dll</HintPath>
+        </Reference>
+        <Reference Include="StarBreaker.Extraction">
+            <HintPath>..\..\libs\StarBreaker.Extraction.dll</HintPath>
+        </Reference>
+        <Reference Include="StarBreaker.CryXmlB">
+            <HintPath>..\..\libs\StarBreaker.CryXmlB.dll</HintPath>
+        </Reference>
+        <Reference Include="Google.Protobuf">
+            <HintPath>..\..\libs\Google.Protobuf.dll</HintPath>
+        </Reference>
+        <Reference Include="StarBreaker.Grpc">
+            <HintPath>..\..\libs\StarBreaker.Grpc.dll</HintPath>
+        </Reference>
+        <Reference Include="StarBreaker.P4k">
+            <HintPath>..\..\libs\StarBreaker.P4k.dll</HintPath>
+        </Reference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Références de Nyx I : tirées des données du jeu, donc gardées en local (.gitignore) ; les tests qui les lisent sont ignorés sans elles -->
+        <None Include="Planet\Reference\*.csv;Planet\Reference\*.json;Planet\DisplayInfo\*" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+</Project>

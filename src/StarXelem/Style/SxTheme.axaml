@@ -27,6 +27,26 @@
         <SolidColorBrush x:Key="Sx.NeutralSoftBrush" Color="#24A4ACBA" />
         <SolidColorBrush x:Key="Sx.DangerBrush" Color="#FFF2666A" />
         <SolidColorBrush x:Key="Sx.DangerSoftBrush" Color="#24F2666A" />
+        <!-- Couleur de chaque minerai sur la carte de Nyx I (clé du minerai, toujours affichée avec son nom) -->
+        <Color x:Key="Sx.Mineral.savrilium">#FF6CB6FF</Color>
+        <Color x:Key="Sx.Mineral.beryl">#FF7FD3E6</Color>
+        <Color x:Key="Sx.Mineral.gold">#FFF3DF7A</Color>
+        <Color x:Key="Sx.Mineral.bexalite">#FFC9A2FF</Color>
+        <Color x:Key="Sx.Mineral.laranite">#FFF08A4B</Color>
+        <Color x:Key="Sx.Mineral.aslarite">#FFFF8FB1</Color>
+        <Color x:Key="Sx.Mineral.titanium">#FFB9C2D0</Color>
+        <Color x:Key="Sx.Mineral.agricium">#FFF2666A</Color>
+        <Color x:Key="Sx.Mineral.torite">#FF4FD1A5</Color>
+        <Color x:Key="Sx.Mineral.hephaestanite">#FFE07BE0</Color>
+        <Color x:Key="Sx.Mineral.tin">#FF8FA8C8</Color>
+        <Color x:Key="Sx.Mineral.quartz">#FFE6E9EF</Color>
+        <Color x:Key="Sx.Mineral.copper">#FFD9895B</Color>
+        <Color x:Key="Sx.Mineral.aluminum">#FF7CC4B0</Color>
+        <Color x:Key="Sx.Mineral.aphorite">#FFA0E86F</Color>
+        <Color x:Key="Sx.Mineral.dolivine">#FFFF9FD1</Color>
+        <Color x:Key="Sx.Mineral.sadaryx">#FFB3A6FF</Color>
+        <Color x:Key="Sx.Mineral.glacosite">#FF9EEBFF</Color>
+        <Color x:Key="Sx.Mineral.feynmaline">#FFFFC37A</Color>
         <FontFamily x:Key="Sx.FontSans">fonts:Inter#Inter, $Default</FontFamily>
         <FontFamily x:Key="Sx.FontMono">Cascadia Mono, Consolas, monospace</FontFamily>
         <StreamGeometry x:Key="Sx.SearchIcon">M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3</StreamGeometry>

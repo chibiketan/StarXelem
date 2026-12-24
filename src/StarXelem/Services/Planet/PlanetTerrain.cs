@@ -1,0 +1,475 @@
+namespace StarXelem.Services.Planet;
+
+/// <summary>Point unitaire (direction depuis le centre de la planète).</summary>
+public readonly record struct UnitVector(double X, double Y, double Z);
+
+/// <summary>
+/// Échantillonnage d'une position : coordonnées sur la carte globale, quatre voisins pondérés (lissage quintique) et coordonnées
+/// des textures d'écosystème (projection équirectangulaire <c>a</c> et stéréographique <c>b</c>, mélangées selon <c>t</c>).
+/// </summary>
+public readonly struct TerrainContext
+{
+    public double U { get; init; }
+    public double V { get; init; }
+    public int Iv0 { get; init; }
+    public int Iv1 { get; init; }
+    public int Iu0 { get; init; }
+    public int Iu1 { get; init; }
+    public double Wx { get; init; }
+    public double Wy { get; init; }
+    public double T { get; init; }
+    public double A0 { get; init; }
+    public double A1 { get; init; }
+    public double B0 { get; init; }
+    public double B1 { get; init; }
+}
+
+/// <summary>
+/// Calcul du terrain d'une planète V5 en un point : taille d'affleurement, épaisseur du sol, altitude, pente, couche intermédiaire.
+/// </summary>
+/// <remarks>Les calculs restent en double, sauf <see cref="Hash3"/> qui suit le shader du jeu en simple précision.</remarks>
+public sealed class PlanetTerrain
+{
+    /// <summary>Répétition de la couche intermédiaire sur la projection stéréographique.</summary>
+    private const double MediumRepeat = 31250.0;
+
+    /// <summary>Poids des huit textures <c>soil_01_*</c> par jeu de sol (sable, argile) : plat ×4, moyen ×2, raide ×2.</summary>
+    private static readonly double[][] MediumWeights = [[10, .75, .5, .25, 1, 1, 1, 1], [6, 2, 1, 1.5, 1, 1, 1, 1]];
+
+    private static readonly int[] CategoryStart = [0, 4, 6];
+    private static readonly int[] CategoryCount = [4, 2, 2];
+
+    private readonly PlanetTerrainData _d;
+    private readonly double _radius;
+    private readonly double _fractal;
+    private readonly double _scaleH;
+    private readonly double[,][] _cumulative;
+
+    public PlanetTerrain(PlanetTerrainData data)
+    {
+        _d = data;
+        _radius = data.Ale.TerrainRadius;
+        _fractal = data.Ale.FractalScale;
+        _scaleH = data.Ale.ScaleH;
+        MediumTileSize = _radius / (1 << 14);
+
+        // seuils cumulés de chaque catégorie de pente, 9 pour les emplacements inutilisés
+        _cumulative = new double[MediumWeights.Length, 3][];
+        for (var s = 0; s < MediumWeights.Length; s++)
+        {
+            for (var cat = 0; cat < 3; cat++)
+            {
+                var w = MediumWeights[s].AsSpan(CategoryStart[cat], CategoryCount[cat]);
+                var sum = 0.0;
+                foreach (var x in w)
+                {
+                    sum += x;
+                }
+                var cu = new double[4];
+                var acc = 0.0;
+                for (var j = 0; j < 4; j++)
+                {
+                    if (j < w.Length)
+                    {
+                        acc += w[j];
+                        cu[j] = acc / sum;
+                    }
+                    else
+                    {
+                        cu[j] = 9;
+                    }
+                }
+                _cumulative[s, cat] = cu;
+            }
+        }
+    }
+
+    public PlanetTerrainData Data => _d;
+
+    public double Radius => _radius;
+
+    /// <summary>Côté d'une tuile de la couche intermédiaire, en mètres : R / 2¹⁴, soit 61 m sur Nyx I.</summary>
+    public double MediumTileSize { get; }
+
+    // ------------------------------------------------------------------ géométrie
+
+    /// <summary>Point de la face <paramref name="face"/> du cube : (±R, u, v), (u, ±R, v) ou (u, v, ±R), ramené sur la sphère unité.</summary>
+    public UnitVector CubeToSphere(int face, double u, double v)
+    {
+        var s = face % 2 == 0 ? _radius : -_radius;
+        var a = face / 2;
+        var x = a == 0 ? s : u;
+        var y = a == 0 ? u : a == 1 ? s : v;
+        var z = a == 2 ? s : v;
+        var n = Math.Sqrt(x * x + y * y + z * z);
+        return new UnitVector(x / n, y / n, z / n);
+    }
+
+    /// <summary>
+    /// Pixel des cartes de géologie et de sol (2048 × 1024) : <c>(y, x)</c>. Le jeu prend le pixel le plus proche (<c>0x1428f4910</c>,
+    /// <c>0x142ac8290</c> : reste ≥ 0,5 → pixel suivant), vérifié en jeu le 2026-12-23 sur un amas d'or.
+    /// </summary>
+    public static (int Y, int X) ZonePixel(UnitVector p)
+    {
+        var (u, v) = GameUv(p);
+        var x = (int)Math.Floor(u * PlanetTerrainData.ZoneWidth + .5) & (PlanetTerrainData.ZoneWidth - 1);
+        var y = Math.Clamp((int)Math.Floor(v * PlanetTerrainData.ZoneHeight + .5), 0, PlanetTerrainData.ZoneHeight - 1);
+        return (y, x);
+    }
+
+    /// <summary>
+    /// Index dans la carte des terres (<see cref="PlanetTerrainData.Land"/>), au pixel inférieur : cette carte est calculée par StarXelem,
+    /// chaque pixel y couvre les 2 × 2 altitudes qui commencent à son coin.
+    /// </summary>
+    public static int LandIndex(UnitVector p)
+    {
+        var (u, v) = GameUv(p);
+        var x = (int)(u * PlanetTerrainData.ZoneWidth) & (PlanetTerrainData.ZoneWidth - 1);
+        var y = Math.Clamp((int)(v * PlanetTerrainData.ZoneHeight), 0, PlanetTerrainData.ZoneHeight - 1);
+        return y * PlanetTerrainData.ZoneWidth + x;
+    }
+
+    /// <summary>Index du pixel des cartes de géologie et de sol (<c>y * 2048 + x</c>).</summary>
+    public static int ZoneIndex(UnitVector p)
+    {
+        var (y, x) = ZonePixel(p);
+        return y * PlanetTerrainData.ZoneWidth + x;
+    }
+
+    /// <summary>Projection stéréographique.</summary>
+    public static (double X, double Y) Stereo(UnitVector p)
+    {
+        var z = Math.Abs(p.Z) + 1;
+        return (p.X / z * .5 + .5, p.Y / z * .5 + .5);
+    }
+
+    public static double Frac(double x) => x - Math.Floor(x);
+
+    /// <summary>
+    /// Coordonnées d'un point sur les cartes de la planète (longitude et latitude ramenées à 0-1), calculées comme le jeu
+    /// (<c>0x1429d5090</c>, LIVE 5.0.205.33738) : en simple précision, avec des polynômes à la place d'atan2 et d'asin.
+    /// </summary>
+    /// <remarks>
+    /// L'écart avec les formules exactes atteint 76 m du nord au sud. Il faut le reproduire : sous 23° de latitude, les textures
+    /// d'écosystème sont lues avec ces coordonnées, et les formules exactes donnaient environ 64 % d'amas faux.
+    /// </remarks>
+    public static (double U, double V) GameUv(UnitVector p)
+    {
+        var z = Math.Clamp((float)p.Z, -1f, 1f);
+        var a = Math.Abs(z);
+        var acos = MathF.Sqrt(1f - a) * (((0.0747737f - a * 0.0188236f) * a - 0.2125329f) * a + 1.5707964f);
+        var v = 0.5f - (1.5707964f - acos) * (z / (a + 1e-37f)) / 3.1415927f;
+
+        var x = (float)-p.X;
+        var y = (float)-p.Y;
+        var max = Math.Max(Math.Abs(x), Math.Abs(y));
+        var t = Math.Min(Math.Abs(x), Math.Abs(y)) * (max != 0 ? 1f / max : 1f);
+        var s = t * t;
+        var atan = ((((((s * 0.008006907f - 0.037442997f) * s + 0.0843541f) * s - 0.13512176f) * s + 0.1988732f) * s - 0.33327013f) * s + 0.9999994f) * t;
+        if (Math.Abs(x) < Math.Abs(y))
+        {
+            atan = 1.5707964f - atan;
+        }
+        if (x < 0)
+        {
+            atan = 3.1415927f - atan;
+        }
+        if (y < 0)
+        {
+            atan = -atan;
+        }
+        return (Frac(atan / 6.2831855f + 0.5f), v);
+    }
+
+    private static double Quintic(double t) => ((6 * t - 15) * t + 10) * t * t * t;
+
+    /// <summary>Contexte d'échantillonnage d'un point.</summary>
+    public TerrainContext Context(UnitVector p)
+    {
+        double x = p.X, y = p.Y, z = p.Z;
+        var (u, v) = GameUv(p);
+        var sx = x / (Math.Abs(z) + 1) * .5 + .5;
+        var sy = y / (Math.Abs(z) + 1) * .5 + .5;
+        var fx = u * 4096;
+        var fy = v * 2048;
+        var iu = (int)Math.Floor(fx);
+        var iv = Math.Clamp((int)Math.Floor(fy), 0, 2047);
+        var wx = Quintic(fx - iu);
+        var wy = Quintic(Math.Clamp(fy - iv, 0, 1));
+        iu &= 4095;
+        var f = _fractal;
+        return new TerrainContext
+        {
+            U = u,
+            V = v,
+            Iv0 = iv,
+            Iv1 = Math.Min(iv + 1, 2047),
+            Iu0 = iu,
+            Iu1 = (iu + 1) & 4095,
+            Wx = wx,
+            Wy = wy,
+            T = Math.Clamp(10 * z * z - 1.5, 0, 1),
+            A0 = Frac(Math.Abs(2 * u * 4096 / (2 * f))),
+            A1 = Frac(Math.Abs(v * 2048 / f)),
+            B0 = Frac(Math.Abs(sx * 1.11 * 4096 / (2 * f))),
+            B1 = Frac(Math.Abs(sy * 1.11 * 2048 / f)),
+        };
+    }
+
+    // ------------------------------------------------------------------ textures d'écosystème
+
+    private interface ITex
+    {
+        double Get(int eco, int index);
+    }
+
+    private readonly struct ByteTex(byte[][] t) : ITex
+    {
+        public double Get(int eco, int index) => t[eco][index];
+    }
+
+    private readonly struct UShortTex(ushort[][] t) : ITex
+    {
+        public double Get(int eco, int index) => t[eco][index];
+    }
+
+    /// <summary>Lecture bilinéaire répétée, avec poids arrondis au 1/256 si <paramref name="dec"/> ≠ 0.</summary>
+    private static double Sample<TTex>(TTex tex, int n, int e, double uu, double vv, double dec) where TTex : ITex
+    {
+        var x = uu * n - dec;
+        var y = vv * n - dec;
+        var ix = (int)Math.Floor(x);
+        var iy = (int)Math.Floor(y);
+        var fx = x - ix;
+        var fy = y - iy;
+        if (dec != 0)
+        {
+            fx = Math.Round(fx * 256) / 256;
+            fy = Math.Round(fy * 256) / 256;
+        }
+        var m = n - 1;
+        ix &= m;
+        iy &= m;
+        var jx = (ix + 1) & m;
+        var jy = (iy + 1) & m;
+        return (tex.Get(e, iy * n + ix) * (1 - fx) + tex.Get(e, iy * n + jx) * fx) * (1 - fy)
+               + (tex.Get(e, jy * n + ix) * (1 - fx) + tex.Get(e, jy * n + jx) * fx) * fy;
+    }
+
+    /// <summary>Mélange des quatre écosystèmes voisins.</summary>
+    private double Blend<TTex>(TTex tex, int n, in TerrainContext c, double dec) where TTex : ITex
+    {
+        var r = 0.0;
+        r = r + Corner(tex, n, c, c.Iv0, c.Iu0, (1 - c.Wy) * (1 - c.Wx), dec);
+        r = r + Corner(tex, n, c, c.Iv0, c.Iu1, (1 - c.Wy) * c.Wx, dec);
+        r = r + Corner(tex, n, c, c.Iv1, c.Iu0, c.Wy * (1 - c.Wx), dec);
+        r = r + Corner(tex, n, c, c.Iv1, c.Iu1, c.Wy * c.Wx, dec);
+        return r;
+    }
+
+    private double Corner<TTex>(TTex tex, int n, in TerrainContext c, int iv, int iu, double w, double dec) where TTex : ITex
+    {
+        var k = iv * _d.Ale.SplatWidth + iu;
+        int e = _d.Ale.EcoIndex[k];
+        int o = _d.Ale.RandomOffset[k];
+        var ox = (o & 15) / 16.0;
+        var oy = (o >> 4) / 16.0;
+        return w * ((1 - c.T) * Sample(tex, n, e, c.A0 + ox, c.A1 + oy, dec) + c.T * Sample(tex, n, e, c.B0 + ox, c.B1 + oy, dec));
+    }
+
+    /// <summary>Taille d'affleurement de la roche, de 0 à 1.</summary>
+    public double Aggregate(in TerrainContext c) => Blend(new ByteTex(_d.EcoAggregate), _d.EcoDataSize, c, .5) / 255;
+
+    /// <summary>Sol local brut (<c>melange(B, c, .5)</c>), de 0 à 255.</summary>
+    public double LocalSoilRaw(in TerrainContext c) => Blend(new ByteTex(_d.EcoSoil), _d.EcoDataSize, c, .5);
+
+    /// <summary>Quantité de sol globale, de 0 à 1.</summary>
+    public double GlobalSoil(in TerrainContext c)
+    {
+        const int w = PlanetTerrainData.ZoneWidth;
+        const int h = PlanetTerrainData.ZoneHeight;
+        var t = _d.SoilAmount;
+        var x = c.U * w - .5;
+        var y = c.V * h - .5;
+        var ix = (int)Math.Floor(x);
+        var iy = (int)Math.Floor(y);
+        var fx = x - ix;
+        var fy = y - iy;
+        double Q(int a, int b) => t[Math.Clamp(a, 0, h - 1) * w + (((b % w) + w) % w)];
+        return ((Q(iy, ix) * (1 - fx) + Q(iy, ix + 1) * fx) * (1 - fy) + (Q(iy + 1, ix) * (1 - fx) + Q(iy + 1, ix + 1) * fx) * fy) / 255;
+    }
+
+    /// <summary>Épaisseur du sol, en mètres (de 0 à 2).</summary>
+    public double SoilDepth(in TerrainContext c) => Math.Clamp(2 * (LocalSoilRaw(c) / 255 - .5) + GlobalSoil(c), 0, 1) * 2.0;
+
+    /// <summary>Altitude locale de l'écosystème, en mètres (±1 000).</summary>
+    public double LocalAltitude(in TerrainContext c) => (Blend(new UShortTex(_d.EcoElevation), _d.EcoElevationSize, c, 0) / 65535 - .5) * 2000;
+
+    /// <summary>Altitude de la carte globale, en mètres.</summary>
+    public double GlobalAltitude(in TerrainContext c)
+    {
+        var el = _d.GlobalElevation;
+        var x = c.U * 4096;
+        var y = c.V * 2048;
+        var ix = (int)Math.Floor(x);
+        var iy = Math.Clamp((int)Math.Floor(y), 0, 2047);
+        var fx = x - ix;
+        var fy = y - iy;
+        double Q(int a, int b) => el[Math.Min(a, 2047) * 4096 + (b & 4095)];
+        return (((Q(iy, ix) * (1 - fx) + Q(iy, ix + 1) * fx) * (1 - fy) + (Q(iy + 1, ix) * (1 - fx) + Q(iy + 1, ix + 1) * fx) * fy) / 65535 - .5) * _scaleH;
+    }
+
+    /// <summary>Altitude totale, en mètres.</summary>
+    public double Altitude(UnitVector p)
+    {
+        var c = Context(p);
+        return GlobalAltitude(c) + LocalAltitude(c);
+    }
+
+    /// <summary>
+    /// Pente : 1 − cos(angle), par différences centrées à ±<paramref name="e"/> mètres sur la face du cube.
+    /// </summary>
+    public double Slope(int face, double u, double v, double e = 2.0)
+    {
+        var pu1 = CubeToSphere(face, u + e, v);
+        var pu0 = CubeToSphere(face, u - e, v);
+        var pv1 = CubeToSphere(face, u, v + e);
+        var pv0 = CubeToSphere(face, u, v - e);
+        var a = Altitude(pu1) - Altitude(pu0);
+        var b = Altitude(pv1) - Altitude(pv0);
+        var du = Dist(pu1, pu0) * _radius;
+        var dv = Dist(pv1, pv0) * _radius;
+        return 1 - 1 / Math.Sqrt(1 + (a / du) * (a / du) + (b / dv) * (b / dv));
+    }
+
+    private static double Dist(UnitVector a, UnitVector b)
+    {
+        double x = a.X - b.X, y = a.Y - b.Y, z = a.Z - b.Z;
+        return Math.Sqrt(x * x + y * y + z * z);
+    }
+
+    // ------------------------------------------------------------------ couche intermédiaire
+
+    /// <summary>Hachage du shader, en simple précision.</summary>
+    public static (double O1, double O2) Hash3(double x, double y)
+    {
+        static float F(float t) => t - MathF.Floor(t);
+        var xf = (float)x;
+        var yf = (float)y;
+        var a = F(xf * .1031f);
+        var b = F(yf * .103f);
+        var c = F(xf * .0973f);
+        const float k = 19.19f;
+        var q = (c + k) * b + (b + k) * a + (a + k) * c;
+        var o1 = (q + b + q + a) * (q + c);
+        var o2 = (q + c + q + a) * (q + b);
+        return (F(o1), F(o2));
+    }
+
+    /// <summary>Texture (0 à 7) et rotation (0 à 3) de la tuile <c>(ix, iy)</c> de la couche intermédiaire.</summary>
+    public (int Layer, int Rotation) Tile(int face, double ix, double iy) => Tile(face, ix, iy, MediumTileSize);
+
+    /// <summary>Comme <see cref="Tile(int, double, double)"/>, avec une taille de tuile donnée (variante « tuile 32 m » de la confiance).</summary>
+    public (int Layer, int Rotation) Tile(int face, double ix, double iy, double tm)
+    {
+        var q0 = CubeToSphere(face, ix * tm, iy * tm);
+        var q1 = CubeToSphere(face, (ix + 1) * tm, iy * tm);
+        var q2 = CubeToSphere(face, ix * tm, (iy + 1) * tm);
+        var hh0 = Altitude(q0);
+        var h0 = Math.Truncate(hh0);
+        var h1 = Math.Truncate(Altitude(q1));
+        var h2 = Math.Truncate(Altitude(q2));
+        var s0 = Stereo(q0);
+        var s1 = Stereo(q1);
+        var s2 = Stereo(q2);
+        double e1x = s1.X - s0.X, e1y = s1.Y - s0.Y, e2x = s2.X - s0.X, e2y = s2.Y - s0.Y;
+        var n1 = Math.Sqrt(e1x * e1x + e1y * e1y);
+        var n2 = Math.Sqrt(e2x * e2x + e2y * e2y);
+        e1x /= n1;
+        e1y /= n1;
+        e2x /= n2;
+        e2y /= n2;
+        double d1 = h1 - h0, d2 = h2 - h0;
+        var gx = e1x * d1 + e1y * d2;
+        var gy = e2x * d1 + e2y * d2;
+        var pt = Math.Max(Math.Abs(gx), Math.Abs(gy)) / tm;
+        var soil = hh0 < 0 ? -1 : _d.Soil[ZoneIndex(q0)];
+        var cat = pt <= .1 ? 0 : pt <= .25 ? 1 : 2;
+        var (o1, o2) = Hash3(Math.Truncate(Math.Truncate(ix + .1 * 1.0) / 3), Math.Truncate(Math.Truncate(iy + .1) / 3));
+        var m = Math.Abs(gx) < Math.Abs(gy) ? 1 : 0;
+        var t = (m == 1 ? gy : gx) <= 0 ? 1 : 0;
+        if (face >= 2)
+        {
+            t = 1 - t;
+        }
+        var rot = cat == 0 && soil >= 0 ? (int)Math.Floor(o2 * 3) : t * 2 - m + 1;
+        var set = soil < 0 ? 0 : _d.Ale.SoilIdToSoilTexSetIndex[Math.Max(soil, 0)];
+        var cu = _cumulative[set, cat];
+        var n = CategoryCount[cat];
+        var k = 0;
+        for (var j = 0; j < 4; j++)
+        {
+            if (cu[j] <= o1 && j < n - 1)
+            {
+                k++;
+            }
+        }
+        return (CategoryStart[cat] + k, rot);
+    }
+
+    /// <summary>Couche intermédiaire au point <c>(u, v)</c> de la face : somme pondérée des quatre tuiles voisines, moins 127,5.</summary>
+    public double MediumLayer(int face, double u, double v, UnitVector p) => MediumLayer(face, u, v, p, MediumTileSize);
+
+    /// <summary>Comme <see cref="MediumLayer(int, double, double, UnitVector)"/>, avec une taille de tuile donnée.</summary>
+    /// <param name="cache">Tuiles déjà lues par ce fil : à donner quand les points demandés sont voisins.</param>
+    public double MediumLayer(int face, double u, double v, UnitVector p, double tileSize, MediumTileCache? cache = null)
+    {
+        var (sx, sy) = Stereo(p);
+        var bu = Frac(.5 * MediumRepeat * sx);
+        var bv = Frac(.5 * MediumRepeat * sy);
+        var fx = u / tileSize;
+        var fy = v / tileSize;
+        var ix = Math.Floor(fx);
+        var iy = Math.Floor(fy);
+        fx -= ix;
+        fy -= iy;
+        var wx = fx * fx * (3 - 2 * fx);
+        var wy = fy * fy * (3 - 2 * fy);
+        var d = 0.0;
+        d += MediumCorner(face, ix, iy, bu, bv, (1 - wx) * (1 - wy), tileSize, cache);
+        d += MediumCorner(face, ix + 1, iy, bu, bv, wx * (1 - wy), tileSize, cache);
+        d += MediumCorner(face, ix, iy + 1, bu, bv, (1 - wx) * wy, tileSize, cache);
+        d += MediumCorner(face, ix + 1, iy + 1, bu, bv, wx * wy, tileSize, cache);
+        return d - 127.5;
+    }
+
+    private double MediumCorner(int face, double jx, double jy, double bu, double bv, double w, double tileSize, MediumTileCache? cache)
+    {
+        if (w == 0)
+        {
+            // point au coin exact d'une tuile (étiquettes de biome) : trois coins sur quatre ne comptent pas
+            return 0;
+        }
+        var (lay, rot) = cache?.Get(this, face, jx, jy, tileSize) ?? Tile(face, jx, jy, tileSize);
+        var (o1, o2) = Hash3(Math.Truncate(jx * .5), Math.Truncate(jy * .5));
+        var x = Frac(o1 * .5 + bu);
+        var y = Frac(o2 * .5 + bv);
+        var r0 = rot & 1;
+        var r1 = rot >> 1;
+        var s1 = (rot ^ r1) & 1;
+        var xx = (r0 != 0 ? y : x) * (s1 != 0 ? -1 : 1);
+        var yy = (r0 != 0 ? x : y) * (r1 != 0 ? -1 : 1);
+        xx = Frac(xx) * 1024 - .5;
+        yy = Frac(yy) * 1024 - .5;
+        var i = (int)Math.Floor(xx);
+        var j = (int)Math.Floor(yy);
+        var gx = Math.Round((xx - i) * 256) / 256;
+        var gy = Math.Round((yy - j) * 256) / 256;
+        var i1 = (i + 1) & 1023;
+        var j1 = (j + 1) & 1023;
+        i &= 1023;
+        j &= 1023;
+        var l = _d.MediumLayers[lay];
+        return w * ((l[j * 1024 + i] * (1 - gx) + l[j * 1024 + i1] * gx) * (1 - gy) + (l[j1 * 1024 + i] * (1 - gx) + l[j1 * 1024 + i1] * gx) * gy);
+    }
+}

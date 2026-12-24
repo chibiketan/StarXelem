@@ -3,12 +3,18 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using StarXelem.Constants;
 using StarXelem.Data;
+using StarXelem.Models;
 using StarXelem.Services;
 using StarXelem.Services.LocationService;
 using StarXelem.Services.Mining;
+using StarXelem.Services.Planet.Map;
+using StarXelem.Services.Planet.Overlay;
 using StarXelem.Services.ShipLoadout;
 using StarXelem.Services.Mining;
+using StarXelem.Services.Position;
+using StarXelem.Services.Position.Screen;
 using StarXelem.Services.Scan;
+using StarXelem.Services.Telemetry;
 using StarXelem.ViewModels;
 using StarXelem.ViewModels.Popup;
 
@@ -46,6 +52,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ItemsSyncPopupContentViewModel>();
         services.AddTransient<ReputationTabViewModel>();
         services.AddTransient<MiningTabViewModel>();
+        services.AddTransient<PlanetMapTabViewModel>();
 
         if (isDesignMode)
         {
@@ -64,6 +71,16 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<IGlobalHotkeyService, DesignGlobalHotkeyService>();
             services.AddSingleton<IJoystickTriggerService, DesignJoystickTriggerService>();
             services.AddSingleton<IScanSignatureOrchestrator, DesignScanSignatureOrchestrator>();
+            services.AddSingleton<INetworkTimeService, DesignNetworkTimeService>();
+            services.AddSingleton<IPlayerPositionService, DesignPlayerPositionService>();
+            services.AddSingleton<IScreenPositionService, DesignScreenPositionService>();
+            services.AddSingleton<IPlanetMapDataService, DesignPlanetMapDataService>();
+            services.AddSingleton<IPlanetMapStore, DesignPlanetMapStore>();
+            services.AddSingleton<IPlanetRockComputeService, DesignPlanetRockComputeService>();
+            services.AddSingleton<IGameTelemetryProfileService, DesignGameTelemetryProfileService>();
+            services.AddSingleton<ITelemetryStreamService, DesignTelemetryStreamService>();
+            services.AddSingleton<IVehicleMotionService>(_ => new FixedVehicleMotionService(269));
+            services.AddSingleton<IPlanetOverlayService, DesignPlanetOverlayService>();
         }
         else
         {
@@ -90,9 +107,26 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<IGlobalHotkeyService, Win32GlobalHotkeyService>();
             services.AddSingleton<IJoystickTriggerService, DirectInputJoystickService>();
             services.AddSingleton<IScanSignatureOrchestrator, ScanSignatureOrchestrator>();
+            services.AddSingleton<INetworkTimeService, SntpNetworkTimeService>();
+            services.AddSingleton<IPlayerPositionService, Win32ClipboardPositionService>();
+            services.AddSingleton<IScreenPositionService, ScreenPositionService>();
+            services.AddSingleton<IPlanetMapDataService, PlanetMapDataService>();
+            services.AddSingleton<IPlanetMapStore>(sp => AppConfig.MapDatabasePath is { } mapDb
+                ? new PlanetMapStore(sp.GetRequiredService<ILogger<PlanetMapStore>>(), mapDb)
+                : new PlanetMapStore(sp.GetRequiredService<ILogger<PlanetMapStore>>()));
+            services.AddSingleton<IPlanetRockComputeService, PlanetRockComputeService>();
+            // Overlay de la carte : le cap et la vitesse du vaisseau viennent de la télémétrie locale du jeu, quand le joueur l'a activée
+            services.AddSingleton<IGameTelemetryProfileService, GameTelemetryProfileService>();
+            services.AddSingleton<ITelemetryStreamService, TelemetryStreamService>();
+            services.AddSingleton<IVehicleMotionService>(sp => AppConfig.MapHeading is { } heading
+                ? new FixedVehicleMotionService(heading, AppConfig.MapSpeed)
+                : new VehicleMotionService(sp.GetRequiredService<ITelemetryStreamService>(), sp.GetRequiredService<ILogger<VehicleMotionService>>()));
+            services.AddSingleton<IPlanetOverlayService, PlanetOverlayService>();
         }
 
         // Les services indépendants du mode design
+        services.AddSingleton<IPlanetTargetService, PlanetTargetService>();
+        services.AddSingleton(sp => new PlayerPositionEstimator(sp.GetRequiredService<IPlayerPositionService>(), sp.GetRequiredService<IVehicleMotionService>()));
         services.AddSingleton<IBlueprintMappingService, BlueprintMappingService>();
         services.AddSingleton<IMissionMappingService, MissionMappingService>();
         services.AddSingleton<IReputationService, ReputationService>();

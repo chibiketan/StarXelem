@@ -234,6 +234,11 @@ public partial class ExtractionTabViewModel : PageViewModelBase
 
             foreach (var mineral in mineralBaseSignatures)
             {
+                // une seule valeur par minéral dans le fichier de langue : celle de Nyx I seulement s'il n'existe que là
+                if (mineral.Planet.Length > 0 && mineralSignatureMapLower.ContainsKey(mineral.MineralKey))
+                {
+                    continue;
+                }
                 mineralSignatureMap[mineral.MineralName] = mineral.BaseSignature;
                 mineralSignatureMapLower[mineral.MineralKey] = mineral.BaseSignature;
             }

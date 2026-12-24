@@ -816,7 +816,11 @@
                             <!-- Colonnes de part en taille partagée : une plage « 1,5 – 2,0 % » élargit la colonne de toutes les lignes et de l'en-tête. -->
                             <StackPanel Grid.IsSharedSizeScope="True">
                                 <TextBlock Classes="sx-title" Text="Où le trouver" />
-                                <TextBlock Classes="mx-label" Text="Ressource" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="mx-label" Text="Ressource" />
+                                    <Button Grid.Column="1" Classes="sx-link" VerticalAlignment="Bottom" IsVisible="{Binding HasMapLink}"
+                                            Command="{Binding OpenPlanetMapCommand}" ToolTip.Tip="Amas prévus sur Nyx I" Content="Voir sur la carte" />
+                                </Grid>
                                 <ComboBox Classes="mx" ItemsSource="{Binding ResourceOptions}" SelectedItem="{Binding SelectedResource}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate x:DataType="mining:MiningResourceOption">
