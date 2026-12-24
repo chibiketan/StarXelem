@@ -110,6 +110,19 @@ public sealed class PlanetBiomeTags
     }
 
     /// <summary>
+    /// Herbe possible dans la cellule <c>(cx, cy)</c> : assez de pluie au coin de sa tuile de 122 m. Ce n'est qu'une estimation des étiquettes Low Grass
+    /// et High Grass : la dispersion des plantes n'est pas simulée. Conforme aux relevés de dolivine : 13 et 36 cristaux vus en zone humide
+    /// (2026-12-20 et 2026-12-24), un amas prévu trouvé vide en zone sèche (2026-12-24).
+    /// </summary>
+    public bool IsGrassPossibleAtCell(int face, int cx, int cy)
+    {
+        var (u, v) = PlanetTerrain.GameUv(_terrain.CubeToSphere(face, (cx >> TileShift) * TileSize, (cy >> TileShift) * TileSize));
+        var x = (int)(u * PlanetTerrainData.GlobalWidth) & (PlanetTerrainData.GlobalWidth - 1);
+        var y = Math.Clamp((int)(v * PlanetTerrainData.GlobalHeight), 0, PlanetTerrainData.GlobalHeight - 1);
+        return _terrain.Data.GrassRainfall[y * PlanetTerrainData.GlobalWidth + x];
+    }
+
+    /// <summary>
     /// Poids du sol saturé en un point (<c>0x1429b3c40</c>) : B-spline quadratique 3 × 3 sur la carte des sols (2048 × 1024),
     /// centrée sur le pixel le plus proche.
     /// </summary>

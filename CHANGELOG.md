@@ -3,7 +3,7 @@ Version SC : 5.0.0
 
 ### Ajouté
 - Écran « Carte de Nyx I » : position calculée des rochers à miner en surface, pour 19 minerais, avec relief, lieux et hubs
-- Ces positions sont des prévisions : un amas peut manquer, surtout en confiance faible, et certains amas de sadaryx sont vides en jeu
+- Ces positions sont des prévisions : un amas peut manquer, surtout en confiance faible ; certains amas de sadaryx sont vides en jeu, et la dolivine dépend de l'herbe, estimée d'après le climat
 - Calcul fait sur ton PC à partir du Data.p4k, une fois par version du jeu (quelques minutes)
 - Filtres par minerai, nombre et taille des rochers, pente et confiance ; fiche de chaque amas avec ses coordonnées et le hub le plus proche ; de près, les rochers un par un
 - Ta position sur la carte : copie de /showlocation, ou lecture à l'écran de r_DisplayInfo (activable, rythme réglable)

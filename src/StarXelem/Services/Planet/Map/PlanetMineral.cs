@@ -13,7 +13,7 @@ public sealed record PlanetMineral(string Key, string ResourceGuid, IReadOnlyLis
     {
         ["gold"] = 9, ["bexalite"] = 9.5, ["titanium"] = 6.2, ["torite"] = 5.9, ["aslarite"] = 5.5, ["agricium"] = 6.5, ["laranite"] = 6.6,
         ["hephaestanite"] = 10, ["tin"] = 10.8, ["copper"] = 11.8, ["aluminum"] = 11.3, ["quartz"] = 11.7, ["savrilium"] = 2, ["glacosite"] = 62,
-        ["feynmaline"] = 62, ["aphorite"] = 1.2, ["dolivine"] = 0.1, ["sadaryx"] = 0.1, ["beryl"] = 0.6,
+        ["feynmaline"] = 62, ["aphorite"] = 1.2, ["dolivine"] = 50, ["sadaryx"] = 0.1, ["beryl"] = 0.6,
     };
 
     /// <summary>Durée relative de tous les minerais connus, tant que ceux de la version du jeu ne sont pas lus.</summary>

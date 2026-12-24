@@ -18,6 +18,9 @@ public partial class PlanetMapTabViewModel
     /// <summary>Minerai trouvé en jeu, mais dont des amas prévus étaient vides (défaut signalé au studio, STARC-227257) : bandeau d'avertissement.</summary>
     private const string UnreliableMineral = "sadaryx";
 
+    /// <summary>Minerai qui demande de l'herbe, estimée d'après la pluie seulement : bandeau d'avertissement.</summary>
+    private const string GrassMineral = "dolivine";
+
     private const double RocksMaxBound = 9;
     private const double SlopeMaxBound = 60;
 
@@ -49,6 +52,10 @@ public partial class PlanetMapTabViewModel
     /// <summary>Le sadaryx est coché : bandeau d'avertissement.</summary>
     [ObservableProperty]
     private bool _isSadaryxChecked;
+
+    /// <summary>La dolivine est cochée : bandeau d'avertissement.</summary>
+    [ObservableProperty]
+    private bool _isDolivineChecked;
 
     /// <summary>Aucun minerai coché, et pas de panneau de calcul : « Aucun minerai affiché ».</summary>
     [ObservableProperty]
@@ -378,6 +385,7 @@ public partial class PlanetMapTabViewModel
         var items = LayerGroups.SelectMany(g => g.Items).Where(i => i.IsChecked).ToList();
         LayersLabel = $"Couches · {items.Count}";
         IsSadaryxChecked = items.Any(i => string.Equals(i.Key, UnreliableMineral, StringComparison.OrdinalIgnoreCase));
+        IsDolivineChecked = items.Any(i => string.Equals(i.Key, GrassMineral, StringComparison.OrdinalIgnoreCase));
         UpdateEmptyHint();
         try
         {

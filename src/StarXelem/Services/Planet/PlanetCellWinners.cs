@@ -65,7 +65,8 @@ public sealed class PlanetCellSet
 /// Avec <c>tags</c>, les distributions à étiquette qui n'exigent que Loose Rock (n° 15, 16, 17 et 21 sur Nyx I) sont ajoutées :
 /// cellule sur terre dont la tuile de 122 m porte l'étiquette (<see cref="PlanetBiomeTags.IsLooseRockAtCell"/>). Elles entrent dans
 /// le départage comme les autres. Le sadaryx (eau stagnante, n° 20) aussi : <see cref="PlanetBiomeTags.IsStagnantWaterAtCell"/>.
-/// La végétation et les plantes (dont le pouchweed, n° 22) ne sont pas traitées, ni dans les cellules ni dans le départage.
+/// La dolivine (herbe basse et haute, n° 18 et 19) est gardée là où il pleut assez pour l'herbe : <see cref="PlanetBiomeTags.IsGrassPossibleAtCell"/>.
+/// Les autres étiquettes de végétation et les plantes (dont le pouchweed, n° 22) ne sont pas traitées, ni dans les cellules ni dans le départage.
 /// </remarks>
 public static class PlanetCellWinners
 {
@@ -77,6 +78,10 @@ public static class PlanetCellWinners
     /// <summary>Vrai pour un minerai (classe d'entité non nulle) qui n'exige que l'eau stagnante : le sadaryx (n° 20), pas le pouchweed (plante).</summary>
     public static bool IsStagnantWaterOnly(PlanetDistributionDraw draw) =>
         draw.IsTagSet && draw.Distribution.BiomeMask == (int)PlanetBiomeTag.StagnantWater && !draw.HasNullEntityClass;
+
+    /// <summary>Vrai pour un minerai qui n'exige que l'herbe basse ou que l'herbe haute : la dolivine (n° 18 et 19).</summary>
+    public static bool IsGrassOnly(PlanetDistributionDraw draw) =>
+        draw.IsTagSet && draw.Distribution.BiomeMask is (int)PlanetBiomeTag.LowGrass or (int)PlanetBiomeTag.HighGrass && !draw.HasNullEntityClass;
 
     /// <summary>
     /// Conditions de lieu d'une distribution dans une cellule : terre, puis géologie ou sol au centre de la cellule, ou étiquette de sa tuile.
@@ -98,7 +103,7 @@ public static class PlanetCellWinners
         }
         if (zone is null)
         {
-            return tags!.IsLooseRockAtCell(face, cx, cy);
+            return IsGrassOnly(draw) ? tags!.IsGrassPossibleAtCell(face, cx, cy) : tags!.IsLooseRockAtCell(face, cx, cy);
         }
         var idx = PlanetTerrain.ZoneIndex(center);
         var (map, sub) = zone.IsGeology ? (data.Geology, data.GeologySubZone) : (data.Soil, data.SoilSubZone);
@@ -170,7 +175,7 @@ public static class PlanetCellWinners
         {
             bands[i] = [];
         }
-        foreach (var draw in draws.Where(d => d.IsGeology || d.IsSoil || (tags is not null && (IsLooseRockOnly(d) || IsStagnantWaterOnly(d)))))
+        foreach (var draw in draws.Where(d => d.IsGeology || d.IsSoil || (tags is not null && (IsLooseRockOnly(d) || IsStagnantWaterOnly(d) || IsGrassOnly(d)))))
         {
             var zone = zones.FirstOrDefault(z => ReferenceEquals(z.Distribution, draw.Distribution));
             if (zone is null && !draw.IsTagSet)

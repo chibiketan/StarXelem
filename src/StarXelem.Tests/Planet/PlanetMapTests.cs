@@ -357,6 +357,39 @@ public class PlanetMineralTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
         Assert.Equal(clusters.Select(c => (c.Face, c.Cx, c.Cy, c.Rocks, c.RocksWithRule, c.Confidence)), filtered.Clusters.Select(c => (c.Face, c.Cx, c.Cy, c.Rocks, c.RocksWithRule, c.Confidence)));
     }
 
+    /// <summary>Dolivine : les deux amas vus en jeu sont dans la liste, celui de la zone sèche trouvé vide le 2026-12-24 n'y est pas.</summary>
+    [Fact]
+    public void Calcul_de_la_dolivine_par_l_ecran_carte()
+    {
+        Assert.SkipUnless(fx.Available, fx.SkipReason);
+
+        var draws = PlanetDistributionThresholds.Compute(fx.Data, fx.Catalog);
+        var res = Winners(draws);
+        var placement = new PlanetRockPlacement(fx.Terrain, fx.Catalog);
+        var dolivine = PlanetMineral.FromDraws(draws, fx.Catalog).Single(m => m.Key == "dolivine");
+        // seulement autour des trois points : la planète entière demande 50 s
+        (double X, double Y, double Z)[] points = [(-694892.4, -694944.0, -197908.9), (-194639.6, -548831.0, 813142.5), (-654880.6, -721858.1, -232583.2)];
+        var cellSize = 2 * fx.Terrain.Radius / PlanetCellDraw.CellsPerSide;
+        var cells = res.Cells.Where(placement.CellFilter(dolivine.Draws)).Where(c =>
+        {
+            var q = fx.Terrain.CubeToSphere(c.Face, (c.Cx + .5) * cellSize, (c.Cy + .5) * cellSize);
+            var r = fx.Terrain.Radius;
+            return points.Any(p => PlanetMapGeo.Distance(q.X * r, q.Y * r, q.Z * r, p.X, p.Y, p.Z) < 30_000);
+        }).ToArray();
+        var (_, clusters) = PlanetRockComputeService.ComputeMineral(placement, cells, dolivine, new PlanetGameVersion("test", "test"), CancellationToken.None);
+
+        PlanetMapCluster Near(double x, double y, double z) => clusters.MinBy(c => PlanetMapGeo.Distance(c.X, c.Y, c.Z, x, y, z))!;
+        double Gap(PlanetMapCluster c, double x, double y, double z) => PlanetMapGeo.Distance(c.X, c.Y, c.Z, x, y, z);
+
+        var seen = Near(-694892.4, -694944.0, -197908.9); // position du joueur, à 12 m du sol : 36 cristaux comptés
+        Assert.InRange(Gap(seen, -694892.4, -694944.0, -197908.9), 0, 25);
+        Assert.Equal(34, seen.RocksWithRule);
+        var first = Near(-194639.6, -548831.0, 813142.5); // position du joueur : 13 cristaux comptés
+        Assert.InRange(Gap(first, -194639.6, -548831.0, 813142.5), 0, 25);
+        Assert.Equal(15, first.RocksWithRule);
+        Assert.True(Gap(Near(-654880.6, -721858.1, -232583.2), -654880.6, -721858.1, -232583.2) > 1000);
+    }
+
     private static PlanetCellWinnersResult? _winners;
 
     /// <summary>Cellules gagnantes, avec les étiquettes de biome comme le service de calcul (sans elles, la glacosite n'a aucune cellule) ; une fois pour la classe.</summary>

@@ -300,7 +300,7 @@
                                                Target="{Binding Target}" Player="{Binding Player}" Trail="{Binding Trail}"
                                                Rocks="{Binding DetailRocks}" ApplyRule="{Binding ApplyRule}" />
 
-                        <!-- Bandeaux : position du joueur, copie refusée, sadaryx -->
+                        <!-- Bandeaux : position du joueur, copie refusée, sadaryx, dolivine -->
                         <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14" Spacing="6" MaxWidth="460">
                             <Border Classes="pm-info">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -321,6 +321,10 @@
                             <Border Classes="pm-info" Background="{DynamicResource Sx.WarningSoftBrush}" IsVisible="{Binding IsSadaryxChecked}">
                                 <TextBlock FontSize="12" Foreground="{DynamicResource Sx.WarningBrush}" TextWrapping="Wrap"
                                            Text="Sadaryx : trouvé en jeu, mais certains amas prévus peuvent être vides." />
+                            </Border>
+                            <Border Classes="pm-info" Background="{DynamicResource Sx.WarningSoftBrush}" IsVisible="{Binding IsDolivineChecked}">
+                                <TextBlock FontSize="12" Foreground="{DynamicResource Sx.WarningBrush}" TextWrapping="Wrap"
+                                           Text="Dolivine : elle pousse dans l'herbe, estimée ici d'après le climat. Certains amas prévus peuvent être vides." />
                             </Border>
                         </StackPanel>
 

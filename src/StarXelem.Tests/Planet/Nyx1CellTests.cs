@@ -80,6 +80,12 @@ public class Nyx1CellTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
         Assert.False(tags.IsStagnantWaterAtCell(5, -52284, -29469));
         // cellule du pouchweed vu en jeu (distribution 22, non stockée) : l'étiquette y est posée
         Assert.True(tags.IsStagnantWaterAtCell(4, -34858, -89497));
+
+        // herbe : dolivine vue en zone humide les 2026-12-20 (13 cristaux) et 2026-12-24 (36), amas prévu trouvé vide en zone sèche le 2026-12-24
+        Assert.Equal([18, 19], draws.Where(PlanetCellWinners.IsGrassOnly).Select(d => d.Index));
+        AssertCellNear(res, -194635.1, -548822.7, 813145.1, 19);
+        AssertCellNear(res, -694892.8, -694932.6, -197896.6, 19);
+        Assert.False(tags.IsGrassPossibleAtCell(3, -118911, -42232));
     }
 
     /// <summary>Une cellule de la distribution donnée à une cellule près du point (repère de la planète, en m).</summary>

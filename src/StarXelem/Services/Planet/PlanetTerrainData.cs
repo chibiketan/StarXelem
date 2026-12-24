@@ -77,6 +77,21 @@ public sealed class PlanetTerrainData
     /// <summary>Sous-zone du sol (0 à 63) : 6 bits bas de l'octet 1.</summary>
     public required byte[] SoilSubZone { get; init; }
 
+    /// <summary>
+    /// Pluie annuelle suffisante pour l'herbe (4096 × 2048) : premier canal de <c>_hum_temp.dds</c>, de 0 à <see cref="MaxAnnualRainfall"/> mm,
+    /// au moins <see cref="GrassMinAnnualRainfall"/>.
+    /// </summary>
+    public required bool[] GrassRainfall { get; init; }
+
+    /// <summary>Pluie annuelle minimale de l'herbe <c>grass_01</c>, en mm (<c>minAnnualRainfall</c> de son <c>.climasset</c>).</summary>
+    public const float GrassMinAnnualRainfall = 400;
+
+    /// <summary>
+    /// Pluie annuelle représentée par la valeur 255 de la carte, en mm. Échelle supposée : elle n'a pas été lue dans l'exe. Deux relevés en jeu la
+    /// soutiennent (2026-12-24) : 170 mm, presque pas d'herbe ; 1 040 mm, herbe dense.
+    /// </summary>
+    public const float MaxAnnualRainfall = 2500;
+
     /// <summary>Terres émergées (2048 × 1024), voir <see cref="PlanetTerrainLoader.ComputeLand"/>.</summary>
     public bool[] Land { get; set; } = [];
 
@@ -148,6 +163,8 @@ public static class PlanetTerrainLoader
         var p = planet.GlobalTexturePrefix;
         var globalElev = ReadUInt16(source.Read(p + "_elev.dds"), DdsHeader);
         var soilAmount = Bc4Decoder.DecodeBytes(source.Read(p + "_soil_amount.dds.6"), PlanetTerrainData.ZoneWidth, PlanetTerrainData.ZoneHeight, 16, 0);
+        var grass = Bc4Decoder.Decode(source.Read(p + "_hum_temp.dds.7"), PlanetTerrainData.GlobalWidth, PlanetTerrainData.GlobalHeight, 16, 0)
+            .Select(x => x / 255f * PlanetTerrainData.MaxAnnualRainfall >= PlanetTerrainData.GrassMinAnnualRainfall).ToArray();
         var raw = source.Read(p + "_geo_soil_type.dds");
         var n2 = PlanetTerrainData.ZoneWidth * PlanetTerrainData.ZoneHeight;
         var geo = new byte[n2];
@@ -188,6 +205,7 @@ public static class PlanetTerrainLoader
             EcoElevation = elev,
             GlobalElevation = globalElev,
             SoilAmount = soilAmount,
+            GrassRainfall = grass,
             Geology = geo,
             GeologySubZone = gs,
             Soil = so,
