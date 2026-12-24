@@ -5,7 +5,7 @@ using StarXelem.Services.Planet.Map;
 namespace StarXelem.Tests.Planet;
 
 /// <summary>
-/// Rochers du savrilium (étape 3) comparés à la liste calculée en Python avec la formule de latitude du jeu (<c>ref_rochers.py</c>,
+/// Rochers du savrilium comparés à la liste calculée en Python avec la formule de latitude du jeu (<c>ref_rochers.py</c>,
 /// <c>nyx1-ref-savrilium-amas.csv</c>), et rochers vus en jeu. Ignorés sans p4k.
 /// </summary>
 /// <remarks>
@@ -37,7 +37,7 @@ public class Nyx1RockTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
         var res = PlanetCellWinners.Compute(fx.Terrain, draws, fx.Catalog.ResourceZones(fx.Ale));
         var placement = new PlanetRockPlacement(fx.Terrain, fx.Catalog);
         var rocks = placement.Place(draws[14], res.Cells);
-        Assert.Equal(0, placement.UnsupportedModels);
+        Assert.Equal(0, placement.CountUnsupportedModels(draws[14].Distribution));
 
         var without = rocks.Where(r => r.WithoutRule).ToArray();
         var with = rocks.Where(r => r.WithRule).ToArray();
@@ -124,7 +124,7 @@ public class Nyx1RockTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
                 from b in Enumerable.Range(cy - 25, 51)
                 where PlanetCellDraw.U(unchecked(PlanetCellDraw.CellHash(a, b) + 29u * (uint)draw.Index)) < PlanetCellDraw.LocalThreshold(draw.Threshold, a, b, cellSize, radius)
                 where PlanetCellWinners.IsAllowedAt(fx.Terrain, draw, zone, tags, face, a, b)
-                select new PlanetWinningCell((byte)face, a, b, (byte)draw.Index, 1);
+                select new PlanetWinningCell((byte)face, a, b, (byte)draw.Index);
             found += placement.Place(draw, cells.ToArray()).Count(r =>
             {
                 var p = fx.Terrain.CubeToSphere(r.Face, r.U, r.V);

@@ -15,9 +15,6 @@ public interface INetworkTimeService : IDisposable
     /// <summary>Aller-retour de la dernière mesure réussie (l'incertitude vaut au plus la moitié).</summary>
     TimeSpan? RoundTrip { get; }
 
-    /// <summary>Heure (UTC, horloge du PC) de la dernière mesure réussie.</summary>
-    DateTime? LastSyncUtc { get; }
-
     /// <summary>Vrai si une mesure a réussi.</summary>
     bool IsSynchronized => Offset is not null;
 

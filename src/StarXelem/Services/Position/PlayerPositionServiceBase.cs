@@ -50,13 +50,13 @@ public abstract class PlayerPositionServiceBase : IPlayerPositionService
         var frame = Frame;
         if (frame is null)
         {
-            CopyRejected?.Invoke(this, "Le repère de la planète n'est pas encore chargé.");
+            RejectCopy("Le repère de la planète n'est pas encore chargé.");
             return null;
         }
         var distance = frame.DistanceToCenter(x, y, z);
         if (distance > IPlayerPositionService.MaxDistanceToCenter)
         {
-            CopyRejected?.Invoke(this, $"Position à {distance / 1000:N0} km du centre de la planète : le joueur n'est pas près de Nyx I.");
+            RejectCopy($"Position à {distance / 1000:N0} km du centre de la planète : le joueur n'est pas près de Nyx I.");
             return null;
         }
         var utc = _time.Correct(DateTime.SpecifyKind(pcUtc, DateTimeKind.Utc));
@@ -92,6 +92,8 @@ public abstract class PlayerPositionServiceBase : IPlayerPositionService
 
     private static double Distance(PlayerPosition a, PlayerPosition b) =>
         Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
+
+    protected void RejectCopy(string reason) => CopyRejected?.Invoke(this, reason);
 
     protected void OnListeningChanged() => ListeningChanged?.Invoke(this, EventArgs.Empty);
 

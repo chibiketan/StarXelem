@@ -12,7 +12,13 @@ public partial class PlanetMapTabView : UserControl
         InitializeComponent();
         Map.ItemClicked += (_, item) => (DataContext as PlanetMapTabViewModel)?.OnMapItemClicked(item);
         Map.VisibleCountChanged += (_, count) => (DataContext as PlanetMapTabViewModel)?.SetVisibleCount(count);
-        Map.RocksRequested += (_, clusters) => _ = (DataContext as PlanetMapTabViewModel)?.ShowRocksAsync(clusters);
+        Map.RocksRequested += async (_, clusters) =>
+        {
+            if (DataContext is PlanetMapTabViewModel vm && !await vm.ShowRocksAsync(clusters))
+            {
+                Map.ForgetRequestedRocks(clusters);
+            }
+        };
         Map.MineralLabel = key => (DataContext as PlanetMapTabViewModel)?.MineralLabel(key) ?? key;
     }
 

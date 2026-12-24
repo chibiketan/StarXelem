@@ -21,6 +21,8 @@ public sealed class ScreenPositionService : IScreenPositionService
     private const double MaxSpeed = 2_000;
     private const double JumpTolerance = 500;
 
+    private static readonly TimeSpan RenderSizeAge = TimeSpan.FromSeconds(10);
+
     private readonly IScreenCaptureService _capture;
     private readonly IGameTelemetryProfileService _profile;
     private readonly IPlayerPositionService _position;
@@ -31,6 +33,9 @@ public sealed class ScreenPositionService : IScreenPositionService
 
     private CancellationTokenSource? _cts;
 
+    /// <summary>Boucle de lecture en cours, ou qui finit de s'arrêter : la suivante l'attend, pour que deux lectures ne se croisent jamais.</summary>
+    private Task _loop = Task.CompletedTask;
+
     /// <summary>Échelle de la dernière lecture réussie, essayée en premier.</summary>
     private Vector? _lastScale;
     private (DisplayInfoReading Reading, long At)? _accepted;
@@ -39,7 +44,6 @@ public sealed class ScreenPositionService : IScreenPositionService
 
     /// <summary>Résolution réglée dans le jeu, relue de temps en temps seulement.</summary>
     private (PixelSize? Size, long At)? _renderSize;
-    private static readonly TimeSpan RenderSizeAge = TimeSpan.FromSeconds(10);
 
     public ScreenPositionService(IScreenCaptureService capture, IGameTelemetryProfileService profile, IPlayerPositionService position, ISettingsService settings,
         ILogger<ScreenPositionService> logger, TimeProvider? time = null)
@@ -119,8 +123,12 @@ public sealed class ScreenPositionService : IScreenPositionService
             _lastSuccessAt = _time.GetTimestamp();
             Status = ScreenReadStatus.Reading;
             _cts = new CancellationTokenSource();
-            var (token, interval) = (_cts.Token, Interval);
-            _ = Task.Run(() => RunAsync(interval, token), CancellationToken.None);
+            var (token, interval, previous) = (_cts.Token, Interval, _loop);
+            _loop = Task.Run(async () =>
+            {
+                await previous.ConfigureAwait(false);
+                await RunAsync(interval, token).ConfigureAwait(false);
+            }, CancellationToken.None);
         }
         else
         {
@@ -175,7 +183,13 @@ public sealed class ScreenPositionService : IScreenPositionService
             return;
         }
 
-        var reading = Read(region, renderSize);
+        var (reading, area) = Read(region, renderSize);
+        if (token.IsCancellationRequested)
+        {
+            // arrêtée pendant la lecture : ne rien publier après coup
+            return;
+        }
+        ReadArea = area;
         if (reading is not null && IsPlausible(reading))
         {
             _lastSuccessAt = _time.GetTimestamp();
@@ -212,25 +226,24 @@ public sealed class ScreenPositionService : IScreenPositionService
         return new PixelRect(client.Width - width, 0, width, height);
     }
 
-    private DisplayInfoReading? Read(GameRegionCapture region, PixelSize? renderSize)
+    /// <returns>Lecture, ou null si le texte est illisible, et zone de l'écran à dégager.</returns>
+    private (DisplayInfoReading? Reading, PixelRect Area) Read(GameRegionCapture region, PixelSize? renderSize)
     {
         var scales = Scales(region.ClientSize, renderSize).ToList();
         if (_lastScale is { } last && scales.Remove(last))
         {
             scales.Insert(0, last);
         }
-        // sans lecture, la zone à dégager est celle de l'échelle la plus probable
-        ReadArea = Area(region, scales[0]);
         foreach (var scale in scales)
         {
             if (_reader.Value.Read(ToGray(region.Bitmap, scale)) is { } reading)
             {
                 _lastScale = scale;
-                ReadArea = Area(region, scale);
-                return reading;
+                return (reading, Area(region, scale));
             }
         }
-        return null;
+        // sans lecture, la zone à dégager est celle de l'échelle la plus probable
+        return (null, Area(region, scales[0]));
     }
 
     private static PixelRect Area(GameRegionCapture region, Vector scale)

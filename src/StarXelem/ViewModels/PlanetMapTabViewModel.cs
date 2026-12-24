@@ -39,7 +39,8 @@ public enum PlanetComputePanel
 
 /// <summary>
 /// Écran « Carte de Nyx I » (maquette A v2, Documents/2026-12-21-maquettes-carte-nyx1.html) : fond de carte, zoom, hubs et calcul des rochers
-/// lancé depuis la carte (sous-étape 6a) ; couches, filtres, fiche des amas, cible et position du joueur (sous-étape 6b, fichiers partiels).
+/// lancé depuis la carte. Les fichiers partiels portent le reste : <c>.Layers</c> (couches et filtres), <c>.Selection</c> (fiche d'un amas, cible et position
+/// du joueur) et <c>.Details</c> (rochers un par un).
 /// </summary>
 public partial class PlanetMapTabViewModel : PageViewModelBase
 {
@@ -229,13 +230,7 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
             {
                 return;
             }
-            var (minerals, models) = await Task.Run(() =>
-            {
-                var draws = PlanetDistributionThresholds.Compute(data.Terrain.Data, data.Catalog);
-                var minerals = PlanetMineral.FromDraws(draws, data.Catalog);
-                var placement = new PlanetRockPlacement(data.Terrain, data.Catalog);
-                return (minerals, data.MapModels(placement, minerals));
-            }, cts.Token);
+            var minerals = await Task.Run(() => PlanetMineral.FromDraws(PlanetDistributionThresholds.Compute(data.Terrain.Data, data.Catalog), data.Catalog), cts.Token);
             _mineralKeys = minerals.Select(m => m.Key).ToList();
             Radius = data.Terrain.Radius;
             Places = data.MapPlaces();
@@ -243,16 +238,17 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
             if (Tiles?.Data != data)
             {
                 Tiles?.Dispose();
-                Tiles = new PlanetMapTiles(data, PlanetMapTiles.DefaultCacheRoot);
+                Tiles = new PlanetMapTiles(data, PlanetMapTiles.DefaultCacheRoot, _logger);
             }
             BuildContextFilters();
             BuildLayers();
             if (_summary.ContextVersion?.Key != data.GameVersion.Key)
             {
                 // signatures lues en tâche de fond : le contexte est enregistré quand elles sont prêtes
-                var infos = await data.MineralInfosAsync(minerals);
+                var summary = _summary;
+                var context = await Task.Run(() => data.ContextAsync(new PlanetRockPlacement(data.Terrain, data.Catalog), minerals, summary), cts.Token);
                 cts.Token.ThrowIfCancellationRequested();
-                await _store.SaveContextAsync(data.GameVersion, data.Terrain.Radius, data.Frame, data.MapPlaces(), models, infos, cts.Token);
+                await _store.SaveContextAsync(context, cts.Token);
                 await RefreshSummaryAsync();
                 Places = _summary.Places;
                 BuildContextFilters();
@@ -341,15 +337,11 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
 
     private (string Key, string Message)? FailedMineral()
     {
-        if (_compute.LastFailure is { Mineral.Length: > 0 } f)
-        {
-            return (f.Mineral, f.Message);
-        }
-        if (_compute.LastFailure is { } prep)
-        {
-            return ("", prep.Message);
-        }
         var current = _dataService.CurrentVersion;
+        if (_compute.LastFailure is { } failure && failure.GameVersion == current)
+        {
+            return (failure.Mineral, failure.Message);
+        }
         var record = _summary.Minerals.FirstOrDefault(m => m.Status == PlanetMineralStatus.Failed && m.GameVersion.Key == current?.Key);
         return record is null ? null : (record.Key, record.Error ?? "");
     }
@@ -366,7 +358,8 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
         var current = _dataService.CurrentVersion;
         IsStopping = _compute.IsStopping;
         var total = _mineralKeys.Count > 0 ? _mineralKeys.Count : 19;
-        var doneCurrent = current is null ? 0 : _summary.Minerals.Count(m => m.GameVersion.Key == current.Key && m.Status is PlanetMineralStatus.Done or PlanetMineralStatus.Skipped);
+        var finishedKeys = _summary.FinishedMinerals(current);
+        var doneCurrent = finishedKeys.Count;
         PanelBadge = "";
         CanSkip = false;
         var last = _summary.Minerals.Where(m => m.Status == PlanetMineralStatus.Done).MaxBy(m => m.UpdatedUtc);
@@ -413,9 +406,9 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
             return;
         }
 
-        var remainingCost = _mineralKeys.Count == 0 ? PlanetMineral.KnownCost : _mineralKeys
-            .Where(k => !_summary.Minerals.Any(m => m.Key == k && m.GameVersion.Key == current.Key && m.Status is PlanetMineralStatus.Done or PlanetMineralStatus.Skipped))
-            .Sum(k => new PlanetMineral(k, "", []).Cost);
+        var remainingKeys = _mineralKeys.Where(k => !finishedKeys.Contains(k)).ToList();
+        var remainingCost = PlanetMineral.PreparationCost + (_mineralKeys.Count == 0 ? PlanetMineral.KnownCost : remainingKeys.Sum(PlanetMineral.CostOf));
+        var remainingTime = FormatDuration(PlanetMineral.Estimate(remainingCost));
         if (doneCurrent >= total)
         {
             Panel = PlanetComputePanel.None;
@@ -426,11 +419,9 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
             PanelTitle = "Calcul arrêté";
             PanelBadge = $"{doneCurrent} sur {total}";
             IsBadgeDanger = false;
-            var next = _mineralKeys.FirstOrDefault(k => !_summary.Minerals.Any(m => m.Key == k && m.GameVersion.Key == current.Key
-                && m.Status is PlanetMineralStatus.Done or PlanetMineralStatus.Skipped));
-            var nextText = next is null ? "" : $" ({MineralName(next)})";
+            var nextText = remainingKeys.Count == 0 ? "" : $" ({MineralName(remainingKeys[0])})";
             PanelText = $"Les {doneCurrent} minerais finis sont gardés et s'affichent. Le calcul reprend au minerai suivant{nextText} ; " +
-                        $"reste environ {FormatDuration(PlanetMineral.Estimate(remainingCost + PlanetMineral.PreparationCost))}.";
+                        $"reste environ {remainingTime}.";
             PrimaryLabel = "Reprendre le calcul";
         }
         else if (_summary.Minerals.FirstOrDefault(m => m.Status == PlanetMineralStatus.Done) is { } old)
@@ -440,14 +431,13 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
             PanelBadge = "À recalculer";
             IsBadgeDanger = false;
             PanelText = $"Les amas affichés ont été calculés pour {old.GameVersion.Label}. La version chargée est {current.Label} : les positions ont pu changer.";
-            PrimaryLabel = $"Recalculer (≈ {FormatDuration(PlanetMineral.Estimate(remainingCost + PlanetMineral.PreparationCost))})";
+            PrimaryLabel = $"Recalculer (≈ {remainingTime})";
         }
         else
         {
             Panel = PlanetComputePanel.ToCompute;
             PanelTitle = "Rochers de Nyx I à calculer";
-            PanelText = $"Calculés sur ce PC à partir du Data.p4k ({current.Label}), une fois par version du jeu. Environ {FormatDuration(PlanetMineral.Estimate(remainingCost + PlanetMineral.PreparationCost))} ; " +
-                        "la carte se remplit minerai par minerai.";
+            PanelText = $"Calculés sur ce PC à partir du Data.p4k ({current.Label}), une fois par version du jeu. Environ {remainingTime} ; la carte se remplit minerai par minerai.";
             PrimaryLabel = "Calculer les rochers de Nyx I";
         }
     }

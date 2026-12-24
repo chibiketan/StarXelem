@@ -35,11 +35,10 @@ public static class MiningCatalogFilter
     /// </summary>
     public static IReadOnlyDictionary<string, string> Nyx1Minerals(MiningCatalog catalog)
     {
-        const string suffix = "_v5";
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var rock in catalog.Rocks.Where(rock => rock.TechnicalName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)))
+        foreach (var rock in catalog.Rocks.Where(rock => MineralSignatureSelection.IsNyx1Rock(rock.TechnicalName)))
         {
-            var name = rock.TechnicalName[..^suffix.Length];
+            var name = rock.TechnicalName[..^MineralSignatureSelection.Nyx1RockSuffix.Length];
             if (rock.MainElement is { } main)
             {
                 result.TryAdd(main.ResourceRef ?? main.Id, name[(name.LastIndexOf('_') + 1)..].ToLowerInvariant());

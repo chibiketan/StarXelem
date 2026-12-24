@@ -33,6 +33,10 @@ public sealed class PlanetMapView
 
     private const double Deg = Math.PI / 180;
 
+    /// <summary>Repère local du centre, et le centre pour lequel il a été calculé.</summary>
+    private (UnitVector N, UnitVector E, UnitVector U) _basis;
+    private (double Lat, double Lon) _basisKey = (double.NaN, double.NaN);
+
     public PlanetMapView(double radius)
     {
         Radius = radius;
@@ -212,12 +216,6 @@ public sealed class PlanetMapView
             }
         }
     }
-
-    /// <summary>Distance au sol entre deux points de la sphère unité, en mètres (arc de grand cercle au rayon de la planète).</summary>
-    public double Distance(UnitVector a, UnitVector b) => Radius * Math.Acos(Math.Clamp(Dot(a, b), -1, 1));
-
-    private (double Lat, double Lon) _basisKey = (double.NaN, double.NaN);
-    private (UnitVector N, UnitVector E, UnitVector U) _basis;
 
     /// <summary>Repère local du centre (gardé tant que le centre ne bouge pas : la projection de milliers d'amas le réutilise).</summary>
     private (UnitVector N, UnitVector E, UnitVector U) Basis()

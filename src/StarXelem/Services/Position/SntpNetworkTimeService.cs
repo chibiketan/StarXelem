@@ -9,7 +9,6 @@ namespace StarXelem.Services.Position;
 /// Mesure l'écart de l'horloge du PC par SNTP (UDP 123) : <c>time.windows.com</c>, puis <c>pool.ntp.org</c> en secours. Quatre requêtes par
 /// serveur ; on garde celle dont l'aller-retour est le plus court. La requête ne transmet aucune donnée (48 octets, en-tête client seul).
 /// </summary>
-/// <remarks>Portage du calage de <c>releve_showlocation.py</c>.</remarks>
 public sealed class SntpNetworkTimeService : INetworkTimeService
 {
     /// <summary>Serveurs interrogés, dans l'ordre.</summary>
@@ -36,8 +35,6 @@ public sealed class SntpNetworkTimeService : INetworkTimeService
     public string? Server { get; private set; }
 
     public TimeSpan? RoundTrip { get; private set; }
-
-    public DateTime? LastSyncUtc { get; private set; }
 
     public event EventHandler? StatusChanged;
 
@@ -75,7 +72,6 @@ public sealed class SntpNetworkTimeService : INetworkTimeService
                     Offset = b.Offset;
                     RoundTrip = b.RoundTrip;
                     Server = server;
-                    LastSyncUtc = DateTime.UtcNow;
                     _logger.LogInformation("SNTP {Server} : horloge du PC décalée de {Offset:F3} s (aller-retour {Rtt:F0} ms)", server,
                         -b.Offset.TotalSeconds, b.RoundTrip.TotalMilliseconds);
                     return true;

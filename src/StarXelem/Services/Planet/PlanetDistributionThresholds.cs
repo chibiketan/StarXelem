@@ -7,23 +7,22 @@ namespace StarXelem.Services.Planet;
 /// <param name="Threshold">Seuil p du tirage au centre d'une face (corrigé ensuite de la déformation du cube).</param>
 public sealed record PlanetDistributionDraw(int Index, PlanetResourceDistribution Resource, PlanetDistribution Distribution, double Threshold)
 {
-    public bool IsGeology => Distribution.DistType == "eGeology";
+    public bool IsGeology => Distribution.Kind == PlanetDistributionKind.Geology;
 
-    public bool IsSoil => Distribution.DistType == "eSubstate";
+    public bool IsSoil => Distribution.Kind == PlanetDistributionKind.Soil;
 
-    public bool IsTagSet => Distribution.DistType == "eTagSet";
+    public bool IsTagSet => Distribution.Kind == PlanetDistributionKind.TagSet;
 
-    /// <summary>Distribution sans classe d'entité (<c>entityClass</c> nulle) : plantes et décor.</summary>
-    public bool HasNullEntityClass => string.IsNullOrEmpty(Distribution.EntityClass) || Distribution.EntityClass.StartsWith("00000000", StringComparison.Ordinal);
+    /// <summary>Distribution sans classe d'entité (<c>entityClass</c> nulle) : plantes et décor. Lu à chaque cellule du tirage, donc calculé une seule fois.</summary>
+    public bool HasNullEntityClass { get; } = string.IsNullOrEmpty(Distribution.EntityClass) || Distribution.EntityClass.StartsWith("00000000", StringComparison.Ordinal);
 }
 
 /// <summary>
 /// Seuil p du tirage de chaque distribution : <c>p = D / max(1, N·(1 − exp(−C/N)))</c>, avec D la densité du fichier,
-/// N = (1000 / 7,6294)² cellules par km² et C le nombre de rochers candidats par km² (annexe A du rapport).
+/// N = (1000 / 7,6294)² cellules par km² et C le nombre de rochers candidats par km².
 /// </summary>
 /// <remarks>
-/// Portage exact de <c>rmip.py</c> (fonctions <c>Rset</c>, <c>infl</c>, <c>prob</c>, <c>histo(6, 0)</c>), vérifié sur les 26 seuils de
-/// <c>ri2.json</c> et <c>tags.json</c>. Règles retrouvées :
+/// Règles retrouvées dans le code du jeu, vérifiées par les tests sur les 26 distributions de Nyx I :
 /// <list type="bullet">
 /// <item>modèles écartés : couvre-sol si la distribution n'a pas de classe d'entité, sinon tout modèle non minable ;</item>
 /// <item>distribution de géologie : C de sa géologie ; sol et étiquettes : moyenne des 4 géologies, pondérée par leur part de la carte
@@ -60,7 +59,7 @@ public static class PlanetDistributionThresholds
             foreach (var d in r.Distributions)
             {
                 var draw = new PlanetDistributionDraw(index++, r, d, 0);
-                Func<PlanetGeoAsset, bool> excluded = draw.HasNullEntityClass ? a => a.GroundCover : a => a.PromotionType != "eMineable";
+                Func<PlanetGeoAsset, bool> excluded = draw.HasNullEntityClass ? a => a.GroundCover : a => !a.IsMineable;
                 double c;
                 if (draw.IsGeology && catalog.Geologies.TryGetValue(d.DistGuid, out var own))
                 {
@@ -68,7 +67,6 @@ public static class PlanetDistributionThresholds
                 }
                 else
                 {
-                    // np.dot sur 4 valeurs
                     c = 0;
                     for (var g = 0; g < ale.GeologySetGuids.Count; g++)
                     {
@@ -102,11 +100,11 @@ public static class PlanetDistributionThresholds
         return hist;
     }
 
-    /// <summary><c>prob</c> : seuil d'après les candidats par km² et la densité.</summary>
+    /// <summary>Seuil d'après les candidats par km² et la densité.</summary>
     public static double Probability(double candidatesPerKm2, double density) =>
         density / Math.Max(1, CellsPerKm2 * (1 - Math.Exp(-candidatesPerKm2 / CellsPerKm2)));
 
-    /// <summary><c>Rset</c> : rochers candidats par km² d'un jeu de géologie pour une distribution.</summary>
+    /// <summary>Rochers candidats par km² d'un jeu de géologie pour une distribution.</summary>
     public static double CandidatesPerKm2(PlanetGeologySet set, PlanetGeoCatalog catalog, PlanetDistribution d, double[] hist, Func<PlanetGeoAsset, bool> excluded)
     {
         var probs = set.SizeProbabilities.Take(16).ToArray();
@@ -146,7 +144,7 @@ public static class PlanetDistributionThresholds
         return total;
     }
 
-    /// <summary><c>infl</c> : poids de l'affleurement x pour un modèle d'affleurement [a, b] (racine du produit de deux lissages).</summary>
+    /// <summary>Poids de l'affleurement x pour un modèle d'affleurement [a, b] (racine du produit de deux lissages).</summary>
     private static double Influence(double x, double a, double b)
     {
         var m = (a + b) / 2;

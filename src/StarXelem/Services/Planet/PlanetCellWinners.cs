@@ -5,8 +5,7 @@ namespace StarXelem.Services.Planet;
 /// <param name="Cx">Indice de la cellule en u.</param>
 /// <param name="Cy">Indice de la cellule en v.</param>
 /// <param name="Distribution">Rang global de la distribution gagnante.</param>
-/// <param name="Contenders">Nombre de distributions qui gagnaient la cellule avant le départage (1 si aucune concurrence).</param>
-public readonly record struct PlanetWinningCell(byte Face, int Cx, int Cy, byte Distribution, byte Contenders)
+public readonly record struct PlanetWinningCell(byte Face, int Cx, int Cy, byte Distribution)
 {
     /// <summary>Clé de la cellule, indépendante de la face (<see cref="PlanetCell.Key"/>).</summary>
     internal long Key => new PlanetCell(Cx, Cy, 0).Key;
@@ -20,19 +19,13 @@ public sealed class PlanetCellWinnersResult
 
     /// <summary>Par distribution : cellules sous le seuil (une face), puis gagnantes sur les six faces avant zone, puis dans la zone.</summary>
     public required IReadOnlyDictionary<int, (long Candidates, long Winners, long InZone)> Stats { get; init; }
-
-    /// <summary>Cellules gagnées par plusieurs distributions.</summary>
-    public long Contested { get; init; }
-
-    /// <summary>Par distribution : cellules perdues au départage.</summary>
-    public required IReadOnlyDictionary<int, long> LostToTieBreak { get; init; }
 }
 
 /// <summary>Cellules gagnantes utiles au calcul des rochers, par distribution, sur 4 octets chacune (cellule dans sa bande et face).</summary>
 public sealed class PlanetCellSet
 {
     // [distribution][bande]
-    private readonly List<uint>?[][] _cells = Enumerable.Range(0, 32).Select(_ => new List<uint>?[PlanetCellWinners.Bands]).ToArray();
+    private readonly List<uint>?[][] _cells = Enumerable.Range(0, PlanetCellWinners.MaxDistributions).Select(_ => new List<uint>?[PlanetCellWinners.Bands]).ToArray();
 
     /// <summary>Nombre de cellules, toutes distributions confondues.</summary>
     public long Count => _cells.Sum(d => d.Sum(b => (long)(b?.Count ?? 0)));
@@ -41,7 +34,7 @@ public sealed class PlanetCellSet
     internal void Add(int band, PlanetWinningCell c) =>
         (_cells[c.Distribution][band] ??= []).Add((uint)c.Face << PlanetCellWinners.CellBits | (uint)c.Key & ((1u << PlanetCellWinners.CellBits) - 1));
 
-    /// <summary>Cellules gagnées par une distribution (le nombre de concurrentes n'est pas gardé : il vaut 0).</summary>
+    /// <summary>Cellules gagnées par une distribution.</summary>
     public IEnumerable<PlanetWinningCell> Of(int distribution)
     {
         for (var band = 0; band < PlanetCellWinners.Bands; band++)
@@ -49,15 +42,14 @@ public sealed class PlanetCellSet
             foreach (var c in _cells[distribution][band] ?? [])
             {
                 var (cx, cy) = PlanetCellWinners.CellOf(band, c & ((1u << PlanetCellWinners.CellBits) - 1));
-                yield return new PlanetWinningCell((byte)(c >> PlanetCellWinners.CellBits), cx, cy, (byte)distribution, 0);
+                yield return new PlanetWinningCell((byte)(c >> PlanetCellWinners.CellBits), cx, cy, (byte)distribution);
             }
         }
     }
 }
 
 /// <summary>
-/// Cellules gagnantes des distributions liées à une géologie ou à un sol (annexe A du rapport, et <c>autour.py gagnantes</c>), et sur demande
-/// des distributions Loose Rock :
+/// Cellules gagnantes des distributions liées à une géologie ou à un sol, et sur demande de celles qui dépendent d'une étiquette de biome :
 /// tirage sous le seuil, cellule de la bonne géologie ou du bon sol, sous-zone entre début et fin (comprises), terre émergée ;
 /// puis départage : la n-ième distribution gagnante remplace la précédente si <c>U(h + 0x3d1·i)·n &lt; 1</c>.
 /// </summary>
@@ -71,6 +63,22 @@ public sealed class PlanetCellSet
 public static class PlanetCellWinners
 {
     public const uint TieBreakStep = 0x3d1;
+
+    /// <summary>Distributions possibles sur une planète (26 sur Nyx I) : le rang est rangé sur 5 bits dans la clé de tri du départage.</summary>
+    internal const int MaxDistributions = 1 << DistributionBits;
+
+    private const int DistributionBits = 5;
+    private const int FaceBits = 6;
+
+    /// <summary>Bandes de lignes de cellules (10 bits de poids fort de l'indice en v) : triées et départagées une par une.</summary>
+    internal const int Bands = 1 << BandBits;
+
+    private const int BandBits = 10;
+
+    /// <summary>Bits d'une cellule dans sa bande : 8 de v, 18 de u.</summary>
+    internal const int CellBits = 36 - BandBits;
+
+    private const uint CellMask = (1u << CellBits) - 1;
 
     /// <summary>Vrai pour une distribution à étiquette qui n'exige que Loose Rock.</summary>
     public static bool IsLooseRockOnly(PlanetDistributionDraw draw) => draw.IsTagSet && draw.Distribution.BiomeMask == (int)PlanetBiomeTag.LooseRock;
@@ -91,7 +99,7 @@ public static class PlanetCellWinners
     {
         if (zone is null && IsStagnantWaterOnly(draw))
         {
-            // pas de test de terre : l'altitude du centre de la cellule (> −8 m) en tient lieu, comme dans sadaryx.py
+            // pas de test de terre : l'altitude du centre de la cellule (> −8 m) en tient lieu
             return tags!.IsStagnantWaterAtCell(face, cx, cy);
         }
         var data = terrain.Data;
@@ -110,22 +118,12 @@ public static class PlanetCellWinners
         return map[idx] == zone.ZoneId && sub[idx] >= zone.Start && sub[idx] <= zone.End;
     }
 
-    /// <summary>Bandes de lignes de cellules (10 bits de poids fort de l'indice en v) : triées et départagées une par une.</summary>
-    internal const int Bands = 1 << BandBits;
-
-    private const int BandBits = 10;
-
-    /// <summary>Bits d'une cellule dans sa bande : 8 de v, 18 de u.</summary>
-    internal const int CellBits = 36 - BandBits;
-
-    private const uint CellMask = (1u << CellBits) - 1;
-
     /// <summary>Cellules gagnantes de la planète : toutes, soit 79 millions et plus de 1 Go pour Nyx I. Pour le calcul des rochers, voir <see cref="ComputeSet"/>.</summary>
-    public static PlanetCellWinnersResult Compute(PlanetTerrain terrain, IReadOnlyList<PlanetDistributionDraw> draws, IReadOnlyList<PlanetResourceZone> zones, Action<string>? log = null,
+    public static PlanetCellWinnersResult Compute(PlanetTerrain terrain, IReadOnlyList<PlanetDistributionDraw> draws, IReadOnlyList<PlanetResourceZone> zones,
         PlanetBiomeTags? tags = null, CancellationToken cancellationToken = default)
     {
         var kept = new List<PlanetWinningCell>?[6 * Bands];
-        var (stats, contested, lost) = Run(terrain, draws, zones, log, tags, (band, cell) => (kept[cell.Face * Bands + band] ??= []).Add(cell), cancellationToken);
+        var stats = Run(terrain, draws, zones, tags, (band, cell) => (kept[cell.Face * Bands + band] ??= []).Add(cell), cancellationToken);
         var all = new PlanetWinningCell[kept.Sum(p => (long)(p?.Count ?? 0))];
         var offset = 0;
         for (var i = 0; i < kept.Length; i++)
@@ -134,7 +132,7 @@ public static class PlanetCellWinners
             offset += kept[i]?.Count ?? 0;
             kept[i] = null;
         }
-        return new PlanetCellWinnersResult { Cells = all, Stats = stats, Contested = contested, LostToTieBreak = lost };
+        return new PlanetCellWinnersResult { Cells = all, Stats = stats };
     }
 
     /// <summary>Cellules gagnantes qui passent le filtre, rangées par distribution sur 4 octets chacune.</summary>
@@ -143,7 +141,7 @@ public static class PlanetCellWinners
         Func<PlanetWinningCell, bool> keep, CancellationToken cancellationToken = default)
     {
         var set = new PlanetCellSet();
-        Run(terrain, draws, zones, null, tags, (band, cell) =>
+        Run(terrain, draws, zones, tags, (band, cell) =>
         {
             if (keep(cell))
             {
@@ -161,9 +159,14 @@ public static class PlanetCellWinners
     /// Une cellule candidate est testée dès son tirage sur les six faces, puis rangée sur 4 octets (cellule dans la bande, faces gagnées) dans la bande de sa
     /// distribution : les candidates hors zone ne sont jamais gardées. Chaque bande est libérée dès qu'elle est départagée.
     /// </remarks>
-    private static (Dictionary<int, (long, long, long)> Stats, long Contested, Dictionary<int, long> Lost) Run(PlanetTerrain terrain, IReadOnlyList<PlanetDistributionDraw> draws,
-        IReadOnlyList<PlanetResourceZone> zones, Action<string>? log, PlanetBiomeTags? tags, Action<int, PlanetWinningCell> emit, CancellationToken cancellationToken)
+    /// <returns>Par distribution : cellules sous le seuil, gagnantes sur les six faces, puis dans la zone.</returns>
+    private static Dictionary<int, (long, long, long)> Run(PlanetTerrain terrain, IReadOnlyList<PlanetDistributionDraw> draws, IReadOnlyList<PlanetResourceZone> zones,
+        PlanetBiomeTags? tags, Action<int, PlanetWinningCell> emit, CancellationToken cancellationToken)
     {
+        if (draws.Any(d => d.Index >= MaxDistributions))
+        {
+            throw new NotSupportedException($"La planète a {draws.Max(d => d.Index) + 1} distributions de ressources, le calcul des rochers en gère {MaxDistributions} au plus.");
+        }
         var radius = terrain.Radius;
         var cellSize = 2 * radius / PlanetCellDraw.CellsPerSide;
         var stats = new Dictionary<int, (long, long, long)>();
@@ -182,7 +185,6 @@ public static class PlanetCellWinners
             {
                 continue;
             }
-            var sw = System.Diagnostics.Stopwatch.StartNew();
             long candidates = 0, winners = 0, inZone = 0;
             PlanetCellDraw.ForEachBlock(draw.Index, draw.Threshold, () => new BandWriter(bands, (byte)draw.Index), (list, writer) =>
             {
@@ -216,15 +218,11 @@ public static class PlanetCellWinners
                 Interlocked.Add(ref inZone, writer.InZone);
             }, lists, options);
             stats[draw.Index] = (candidates, winners * 6, inZone);
-            log?.Invoke($"distribution {draw.Index} : tirage et zones {sw.Elapsed.TotalSeconds:F1} s");
         }
 
         lists.Clear();
 
-        var swSort = System.Diagnostics.Stopwatch.StartNew();
-        var lost = new long[32];
-        long contested = 0;
-        Parallel.For(0, Bands, options, () => (Keys: Array.Empty<long>(), Lost: new long[32], Contested: 0L, Group: new List<byte>(4)), (band, _, local) =>
+        Parallel.For(0, Bands, options, () => (Keys: Array.Empty<long>(), Group: new List<byte>(4)), (band, _, local) =>
         {
             // clé triable : cellule | rang de la distribution (5 bits) | faces gagnées (6 bits)
             var count = bands[band].Sum(p => p.Cells.Length);
@@ -234,19 +232,18 @@ public static class PlanetCellWinners
             {
                 foreach (var c in cells)
                 {
-                    keys[at++] = (long)(c & CellMask) << 11 | (long)distribution << 6 | c >> CellBits;
+                    keys[at++] = (long)(c & CellMask) << DistributionBits + FaceBits | (long)distribution << FaceBits | c >> CellBits;
                 }
             }
             bands[band] = [];
             Array.Sort(keys, 0, count);
 
             var group = local.Group;
-            var ties = local.Contested;
             for (var a = 0; a < count;)
             {
-                var cell = keys[a] >> 11;
+                var cell = keys[a] >> DistributionBits + FaceBits;
                 var b = a + 1;
-                while (b < count && keys[b] >> 11 == cell)
+                while (b < count && keys[b] >> DistributionBits + FaceBits == cell)
                 {
                     b++;
                 }
@@ -258,40 +255,19 @@ public static class PlanetCellWinners
                     {
                         if ((keys[k] >> f & 1) != 0)
                         {
-                            group.Add((byte)(keys[k] >> 6 & 31));
+                            group.Add((byte)(keys[k] >> FaceBits & MaxDistributions - 1));
                         }
                     }
-                    if (group.Count == 0)
+                    if (group.Count > 0)
                     {
-                        continue;
+                        emit(band, new PlanetWinningCell((byte)f, cx, cy, TieBreak(cx, cy, group)));
                     }
-                    var best = TieBreak(cx, cy, group);
-                    if (group.Count > 1)
-                    {
-                        ties++;
-                        foreach (var i in group)
-                        {
-                            if (i != best)
-                            {
-                                local.Lost[i]++;
-                            }
-                        }
-                    }
-                    emit(band, new PlanetWinningCell((byte)f, cx, cy, best, (byte)group.Count));
                 }
                 a = b;
             }
-            return (keys, local.Lost, ties, group);
-        }, local =>
-        {
-            Interlocked.Add(ref contested, local.Contested);
-            for (var i = 0; i < local.Lost.Length; i++)
-            {
-                Interlocked.Add(ref lost[i], local.Lost[i]);
-            }
-        });
-        log?.Invoke($"tri et départage : {swSort.Elapsed.TotalSeconds:F1} s");
-        return (stats, contested, Enumerable.Range(0, lost.Length).Where(i => lost[i] > 0).ToDictionary(i => i, i => lost[i]));
+            return (keys, group);
+        }, _ => { });
+        return stats;
     }
 
     /// <summary>Indices d'une cellule à partir de sa bande et de son rang dans la bande.</summary>

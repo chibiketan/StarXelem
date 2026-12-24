@@ -31,7 +31,7 @@ public class PlanetMapSampleDatabase(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture
         var minerals = PlanetMineral.FromDraws(draws, fx.Catalog);
         var placement = new PlanetRockPlacement(fx.Terrain, fx.Catalog) { MaxParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
         var store = new PlanetMapStore(NullLogger<PlanetMapStore>.Instance, path!);
-        await store.SaveContextAsync(version!, fx.Terrain.Radius, fx.Frame, data.MapPlaces(), data.MapModels(placement, minerals), await data.MineralInfosAsync(minerals), token);
+        await store.SaveContextAsync(await data.ContextAsync(placement, minerals, PlanetMapSummary.Empty), token);
 
         var tags = new PlanetBiomeTags(fx.Terrain, fx.Catalog);
         var winners = PlanetCellWinners.ComputeSet(fx.Terrain, draws, fx.Catalog.ResourceZones(fx.Ale), tags, placement.CellFilter(minerals.SelectMany(m => m.Draws)), token);

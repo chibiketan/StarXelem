@@ -38,7 +38,7 @@ public sealed record PlanetPoi(string EntityName, string LocationType, string Gu
 /// Lit les lieux d'une planète dans son <c>.socpak</c> : enfants de <c>&lt;planète&gt;.xml</c> qui ont un <c>locationType</c>, à moins de
 /// 20 km de la surface, et leur fiche <c>metadata/&lt;guid&gt;/entitycomponentnavpointmetadata.xml</c>.
 /// </summary>
-/// <remarks>Portage de <c>orient.py</c> et <c>navpts.py</c>. Les positions sont composées en double précision.</remarks>
+/// <remarks>Les positions sont composées en double précision.</remarks>
 public static class PlanetPoiReader
 {
     private const string NavPointFile = "entitycomponentnavpointmetadata.xml";
@@ -176,7 +176,7 @@ public static class PlanetPoiReader
         public double Length => Math.Sqrt(X * X + Y * Y + Z * Z);
     }
 
-    /// <summary>Quaternion en double (w, x, y, z), sans normalisation, comme <c>orient.py</c>.</summary>
+    /// <summary>Quaternion en double (w, x, y, z), sans normalisation.</summary>
     internal readonly record struct Q(double W, double X, double Y, double Z)
     {
         public static readonly Q Identity = new(1, 0, 0, 0);

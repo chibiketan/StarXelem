@@ -7,10 +7,13 @@ using StarXelem.Services.Planet.Map;
 
 namespace StarXelem.Tests.Planet;
 
-/// <summary>Projection de la carte, découpage en tuiles et base <c>planets.db</c> (sous-étape 6a). Sans p4k.</summary>
+/// <summary>Projection de la carte, découpage en tuiles et base <c>planets.db</c>. Sans p4k.</summary>
 public class PlanetMapTests
 {
     private const double Radius = 1_000_000;
+
+    /// <summary>Distance au sol entre deux points de la sphère unité, en mètres.</summary>
+    private static double Arc(UnitVector a, UnitVector b) => Radius * Math.Acos(Math.Clamp(a.X * b.X + a.Y * b.Y + a.Z * b.Z, -1, 1));
 
     [Theory]
     [InlineData(1000, 0, 0)] // vue lointaine
@@ -66,7 +69,7 @@ public class PlanetMapTests
         view.CenterOn(30, 10, 10_000); // 10 m par pixel
         var center = view.Unproject(500, 300)!.Value;
         var east = view.Unproject(900, 300)!.Value;
-        Assert.Equal(4000, view.Distance(center, east), 1e-3);
+        Assert.Equal(4000, Arc(center, east), 1e-3);
         // le nord est en haut : la latitude croît vers le haut de l'écran
         var north = view.Unproject(500, 100)!.Value;
         Assert.True(PlanetMapView.ToLatLon(north.X, north.Y, north.Z).Latitude > 30);
@@ -81,7 +84,7 @@ public class PlanetMapTests
         var before = view.Unproject(800, 150)!.Value;
         view.Zoom(0.25, 800, 150);
         var after = view.Unproject(800, 150)!.Value;
-        Assert.True(view.Distance(before, after) < 1, $"Écart {view.Distance(before, after)} m");
+        Assert.True(Arc(before, after) < 1, $"Écart {Arc(before, after)} m");
     }
 
     [Fact]
@@ -144,9 +147,9 @@ public class PlanetMapTests
             var store = new PlanetMapStore(NullLogger<PlanetMapStore>.Instance, path);
             var version = new PlanetGameVersion("LIVE:13468618", "LIVE 5.0.205.33738");
             var frame = new PlanetFrame(1, 2, 3, 0, 0, 1, 2.48, 94.1652, PlanetFrame.Nyx1RefUtc);
-            await store.SaveContextAsync(version, 1_000_123.5, frame,
+            await store.SaveContextAsync(new PlanetMapContext(version, 1_000_123.5, frame,
                 [new PlanetMapPlace("Rayari Anvik", "Hub", true, 1, 2, 3), new PlanetMapPlace("Grotte", "General", false, 4, 5, 6)],
-                [new PlanetMapRockModel(36, "rock_a", 9.3, 0.8, 1.2)], [new PlanetMapMineralInfo("savrilium", 1600)]);
+                [new PlanetMapRockModel(36, "rock_a", 9.3, 0.8, 1.2)], [new PlanetMapMineralInfo("savrilium", 1600)]));
             var cluster = new PlanetMapCluster("savrilium", 2, 10, 20, 0.1, 0.2, 0.97, 75.9, 63.4, 412.5, 5, 3, 12.5, 0.42,
                 PlanetRockConfidence.Medium, [36, 37], [36]);
             await store.SaveMineralAsync(new PlanetMineralRecord("savrilium", version, PlanetMineralStatus.Done, DateTime.UtcNow, 1, 1, 5, null), [cluster]);
@@ -164,6 +167,11 @@ public class PlanetMapTests
             Assert.Equal(PlanetMineralStatus.Done, summary.Minerals.Single(m => m.Key == "savrilium").Status);
             Assert.Equal("erreur", summary.Minerals.Single(m => m.Key == "torite").Error);
 
+            // un échec reste à calculer, et un calcul ne vaut que pour sa version du jeu
+            Assert.Equal(["savrilium"], summary.FinishedMinerals(version));
+            Assert.Empty(summary.FinishedMinerals(new PlanetGameVersion("LIVE:1", "LIVE 5.0.205.33738")));
+            Assert.Empty(summary.FinishedMinerals(null));
+
             var read = Assert.Single(await again.GetClustersAsync("savrilium"));
             Assert.Equal(cluster with { Models = read.Models, ModelsWithRule = read.ModelsWithRule }, read);
             Assert.Equal([36, 37], read.Models);
@@ -177,7 +185,7 @@ public class PlanetMapTests
     }
 }
 
-/// <summary>Cap, distance, SCU et filtres de l'écran carte (sous-étape 6b). Sans p4k.</summary>
+/// <summary>Cap, distance, SCU et filtres de l'écran carte. Sans p4k.</summary>
 public class PlanetMapGeoTests
 {
     [Theory]
@@ -459,7 +467,11 @@ public class PlanetMapDetailTests
             [new MiningCompositionPart(0, new MiningElement(name, name, resource, resource, 1, 1, 1), 0, 1, 1, 1)], globals);
         var catalog = MiningCatalog.Empty with
         {
-            Rocks = [Rock("MineableRock_SurfaceLegendary_Savrilium_v5", "ref-savrilium"), Rock("MineableRock_FPS_Aphorite_v5", "ref-aphorite"), Rock("MineableRock_SurfaceRare_Riccite", "ref-riccite")],
+            Rocks =
+            [
+                Rock("MineableRock_SurfaceLegendary_Savrilium_v5", "ref-savrilium"), Rock("MineableRock_FPS_Aphorite_v5", "ref-aphorite"),
+                Rock("MineableRock_SurfaceRare_Riccite", "ref-riccite"),
+            ],
         };
         var map = MiningCatalogFilter.Nyx1Minerals(catalog);
         Assert.Equal(2, map.Count);

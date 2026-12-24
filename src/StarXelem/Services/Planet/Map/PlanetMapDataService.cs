@@ -110,7 +110,7 @@ public sealed class PlanetMapDataService : IPlanetMapDataService
         var frame = PlanetFrame.ReadNyx1(source);
         var catalog = PlanetGeoCatalog.Load(source);
         _logger.LogInformation("Données de Nyx I lues pour {Version} : {Places} lieux en {Seconds:F1} s", version.Label, places.Count, sw.Elapsed.TotalSeconds);
-        var rocks = new Lazy<Task<IReadOnlyList<MineableRockSignature>>>(() => Task.Run(async () =>
+        var rocks = new RetryableLazy<IReadOnlyList<MineableRockSignature>>(() => Task.Run(async () =>
         {
             var t = System.Diagnostics.Stopwatch.StartNew();
             var list = await _signatureExtractor.ExtractRocksAsync(CancellationToken.None).ConfigureAwait(false);

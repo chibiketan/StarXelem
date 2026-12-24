@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -79,10 +80,23 @@ public sealed class PlanetMapControl : Control
     private const int MaxCircleLabels = 600;
 
     private const double CircleRadius = 7;
+
+    /// <summary>Rayon de l'anneau de la cible, en pixels (le rond du joueur est plus petit).</summary>
+    private const double TargetRadius = 11;
+
     private const double MaxTileFallback = 5;
 
+    private readonly Cursor _dragCursor = new(StandardCursorType.SizeAll);
+    private readonly Cursor _handCursor = new(StandardCursorType.Hand);
+
     private PlanetMapView _view = new(1_000_000);
+
+    /// <summary>Fond, quadrillage et amas, gardés d'un rendu à l'autre : le survol ne redessine que les textes, les lieux et la cible.</summary>
     private WriteableBitmap? _bitmap;
+
+    /// <summary>État dont <see cref="_bitmap"/> a été tirée ; null quand une tuile vient d'arriver, pour la refaire.</summary>
+    private ImageState? _imageState;
+
     /// <summary>Vue « planète entière » tant que l'utilisateur n'a ni zoomé ni déplacé la carte : elle suit la taille du contrôle.</summary>
     private bool _followWholePlanet = true;
     private Point? _dragFrom;
@@ -291,6 +305,7 @@ public sealed class PlanetMapControl : Control
         Dispatcher.UIThread.Post(() =>
         {
             _redrawPosted = false;
+            _imageState = null;
             InvalidateVisual();
         }, DispatcherPriority.Background);
     }
@@ -306,7 +321,7 @@ public sealed class PlanetMapControl : Control
             _pressedAt = _dragFrom;
             _dragged = false;
             e.Pointer.Capture(this);
-            Cursor = new Cursor(StandardCursorType.SizeAll);
+            Cursor = _dragCursor;
         }
     }
 
@@ -330,7 +345,7 @@ public sealed class PlanetMapControl : Control
         {
             _hoveredMark = MarkAt(p);
             _hoveredPlace = _hoveredMark is null ? PlaceAt(p) : null;
-            Cursor = _hoveredMark is not null || _hoveredPlace is not null ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
+            Cursor = _hoveredMark is not null || _hoveredPlace is not null ? _handCursor : Cursor.Default;
         }
         InvalidateVisual();
     }
@@ -339,16 +354,28 @@ public sealed class PlanetMapControl : Control
     {
         base.OnPointerReleased(e);
         var clicked = _dragFrom is not null && !_dragged;
-        _dragFrom = null;
-        _pressedAt = null;
+        EndDrag();
         e.Pointer.Capture(null);
-        Cursor = Cursor.Default;
         if (clicked)
         {
             var p = e.GetPosition(this);
             object? item = (object?)MarkAt(p) ?? PlaceAt(p);
             ItemClicked?.Invoke(this, item);
         }
+    }
+
+    /// <summary>Capture perdue sans relâchement (Alt+Tab pendant un glissement) : la carte ne doit plus suivre la souris.</summary>
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        EndDrag();
+    }
+
+    private void EndDrag()
+    {
+        _dragFrom = null;
+        _pressedAt = null;
+        Cursor = Cursor.Default;
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
@@ -453,21 +480,14 @@ public sealed class PlanetMapControl : Control
         }
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         var size = new PixelSize(Math.Max(1, (int)(w * scale)), Math.Max(1, (int)(h * scale)));
-        if (_bitmap is null || _bitmap.PixelSize != size)
+        var state = new ImageState(size, scale, w, h, _view.Radius, _view.CenterLatitude, _view.CenterLongitude, _view.MetersPerPixel, Tiles, Marks, Rocks, ApplyRule,
+            ToSk(Brush("Sx.BackgroundBrush")), ToSk(Brush("Sx.TextBrush")));
+        if (_bitmap is null || state != _imageState)
         {
-            _bitmap?.Dispose();
-            _bitmap = new WriteableBitmap(size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        }
-        using (var fb = _bitmap.Lock())
-        {
-            var info = new SKImageInfo(fb.Size.Width, fb.Size.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-            using var surface = SKSurface.Create(info, fb.Address, fb.RowBytes);
-            var canvas = surface.Canvas;
-            canvas.Clear(ToSk(Brush("Sx.BackgroundBrush")));
-            canvas.Scale((float)scale);
-            DrawBackground(canvas);
-            DrawGrid(canvas);
-            DrawMarks(canvas);
+            RedrawBitmap(size, scale);
+            _imageState = state;
+            RequestRocks();
+            ReportVisibleCount();
         }
         // rectangle source en pixels : sans lui, une capture (RenderTargetBitmap à 96 ppp) collait l'image pixel pour pixel, agrandie de l'échelle de l'écran
         context.DrawImage(_bitmap, new Rect(0, 0, size.Width, size.Height), new Rect(0, 0, w, h));
@@ -477,13 +497,36 @@ public sealed class PlanetMapControl : Control
         DrawTarget(context);
         DrawHover(context);
         DrawInfo(context);
-        RequestRocks();
-        var visible = _drawnMarks.Count(m => m.X >= -CircleRadius && m.Y >= -CircleRadius && m.X <= w + CircleRadius && m.Y <= h + CircleRadius);
+    }
+
+    /// <summary>Refait l'image : fond, quadrillage et amas. Coûte jusqu'à 0,6 s quand tous les minerais sont affichés sur la planète entière.</summary>
+    [MemberNotNull(nameof(_bitmap))]
+    private void RedrawBitmap(PixelSize size, double scale)
+    {
+        if (_bitmap is null || _bitmap.PixelSize != size)
+        {
+            _bitmap?.Dispose();
+            _bitmap = new WriteableBitmap(size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        }
+        using var fb = _bitmap.Lock();
+        var info = new SKImageInfo(fb.Size.Width, fb.Size.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var surface = SKSurface.Create(info, fb.Address, fb.RowBytes);
+        var canvas = surface.Canvas;
+        canvas.Clear(ToSk(Brush("Sx.BackgroundBrush")));
+        canvas.Scale((float)scale);
+        DrawBackground(canvas);
+        DrawGrid(canvas);
+        DrawMarks(canvas);
+    }
+
+    private void ReportVisibleCount()
+    {
+        var visible = _drawnMarks.Count(m => m.X >= -CircleRadius && m.Y >= -CircleRadius && m.X <= _view.Width + CircleRadius && m.Y <= _view.Height + CircleRadius);
         if (visible != _lastVisibleCount)
         {
             // après le dessin : un changement de liaison pendant le rendu est refusé par Avalonia
-            var count = _lastVisibleCount = visible;
-            Dispatcher.UIThread.Post(() => VisibleCountChanged?.Invoke(this, count), DispatcherPriority.Background);
+            _lastVisibleCount = visible;
+            Dispatcher.UIThread.Post(() => VisibleCountChanged?.Invoke(this, visible), DispatcherPriority.Background);
         }
     }
 
@@ -509,7 +552,7 @@ public sealed class PlanetMapControl : Control
         {
             var source = key;
             SKImage? image = null;
-            var sub = SKRect.Create(0, 0, PlanetMapTiles.TileSize, PlanetMapTiles.TileSize);
+            var sub = SKRect.Create(0, 0, PlanetMapTiles.TilePixels, PlanetMapTiles.TilePixels);
             for (var up = 0; up <= MaxTileFallback && source.Level >= 0; up++)
             {
                 image = tiles.Get(source);
@@ -523,8 +566,8 @@ public sealed class PlanetMapControl : Control
                 }
                 // sous-rectangle de la tuile parente
                 var half = sub.Width / 2;
-                var ox = (source.I & 1) * PlanetMapTiles.TileSize / 2f + sub.Left / 2;
-                var oy = (source.J & 1) * PlanetMapTiles.TileSize / 2f + sub.Top / 2;
+                var ox = (source.I & 1) * PlanetMapTiles.TilePixels / 2f + sub.Left / 2;
+                var oy = (source.J & 1) * PlanetMapTiles.TilePixels / 2f + sub.Top / 2;
                 sub = SKRect.Create(ox, oy, half, half);
                 source = source.Parent;
             }
@@ -781,6 +824,15 @@ public sealed class PlanetMapControl : Control
         }
     }
 
+    /// <summary>Le calcul de ces amas a échoué : leurs rochers seront redemandés la prochaine fois que l'image est refaite.</summary>
+    public void ForgetRequestedRocks(IReadOnlyList<PlanetMapCluster> clusters)
+    {
+        foreach (var cluster in clusters)
+        {
+            _requestedRocks.Remove(PlanetMapCellKey.Of(cluster));
+        }
+    }
+
     /// <summary>Demande une seule fois les rochers des amas vus de près.</summary>
     private void RequestRocks()
     {
@@ -969,9 +1021,6 @@ public sealed class PlanetMapControl : Control
         context.DrawEllipse(null, new Pen(accent, 2.5), new Point(tx, ty), TargetRadius, TargetRadius);
     }
 
-    /// <summary>Rayon de l'anneau de la cible, en pixels (le rond du joueur est plus petit).</summary>
-    private const double TargetRadius = 11;
-
     /// <summary>
     /// Début de l'étiquette de distance (milieu de la hauteur) : au milieu du trait, ou à droite des deux cercles si elle en recouvrait un
     /// (joueur tout près de la cible : le rond du joueur masquait le premier chiffre).
@@ -1076,4 +1125,9 @@ public sealed class PlanetMapControl : Control
 
     private static SKColor ToSk(IBrush brush) =>
         brush is ISolidColorBrush s ? new SKColor(s.Color.R, s.Color.G, s.Color.B, s.Color.A) : SKColors.Black;
+
+    /// <summary>Tout ce dont dépend l'image. Les listes sont remplacées, jamais modifiées sur place : comparer les références suffit.</summary>
+    private readonly record struct ImageState(PixelSize Size, double Scale, double Width, double Height, double Radius, double Latitude, double Longitude, double MetersPerPixel,
+        PlanetMapTiles? Tiles, IReadOnlyList<PlanetMapMark>? Marks, IReadOnlyDictionary<PlanetMapCellKey, IReadOnlyList<PlanetMapRock>>? Rocks, bool ApplyRule,
+        SKColor Background, SKColor Text);
 }

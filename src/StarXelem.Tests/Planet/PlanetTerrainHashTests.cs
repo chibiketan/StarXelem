@@ -4,7 +4,7 @@ namespace StarXelem.Tests.Planet;
 
 public class PlanetTerrainHashTests
 {
-    /// <summary>Valeurs de <c>h3</c> (savrilium.py), calculées par numpy en simple précision.</summary>
+    /// <summary>Valeurs de référence du hachage du shader, calculées par numpy en simple précision.</summary>
     [Theory]
     [InlineData(0.0, 0.0, 0.0, 0.0)]
     [InlineData(1.0, 2.0, 0.2332763671875, 0.0977935791015625)]

@@ -22,6 +22,9 @@ public sealed record PlayerPosition(
     double RootX, double RootY, double RootZ, DateTime Utc, bool ClockSynchronized,
     double X, double Y, double Z, double DistanceToCenter)
 {
+    /// <summary>Âge au-delà duquel une position est affichée en Attention.</summary>
+    public static readonly TimeSpan OldAfter = TimeSpan.FromSeconds(60);
+
     public PlayerPositionSource Source { get; init; }
 
     /// <summary>Latitude, en degrés (convention des CSV : <c>asin(z / |p|)</c>).</summary>

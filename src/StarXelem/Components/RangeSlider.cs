@@ -28,7 +28,7 @@ public sealed class RangeSlider : Control
         AvaloniaProperty.Register<RangeSlider, double>(nameof(Step), 1);
 
     private const double ThumbRadius = 7;
-    private int _dragging; // 0 : aucune poignée, 1 : basse, 2 : haute
+    private Thumb _dragged;
 
     static RangeSlider()
     {
@@ -99,8 +99,7 @@ public sealed class RangeSlider : Control
         var x = e.GetPosition(this).X;
         var d0 = Math.Abs(x - ToX(LowerValue));
         var d1 = Math.Abs(x - ToX(UpperValue));
-        // poignées confondues : on prend celle qui peut bouger dans le sens du clic
-        _dragging = d0 < d1 || (Math.Abs(d0 - d1) < 0.5 && x < ToX(LowerValue)) ? 1 : 2;
+        _dragged = LowerValue.Equals(UpperValue) ? Thumb.Either : d0 < d1 ? Thumb.Lower : Thumb.Upper;
         e.Pointer.Capture(this);
         Move(x);
         e.Handled = true;
@@ -109,7 +108,7 @@ public sealed class RangeSlider : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_dragging != 0)
+        if (_dragged != Thumb.None)
         {
             Move(e.GetPosition(this).X);
         }
@@ -118,14 +117,29 @@ public sealed class RangeSlider : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        _dragging = 0;
+        _dragged = Thumb.None;
         e.Pointer.Capture(null);
+    }
+
+    /// <summary>Capture perdue sans relâchement (Alt+Tab pendant un glissement) : la poignée ne doit plus suivre la souris.</summary>
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        _dragged = Thumb.None;
     }
 
     private void Move(double x)
     {
         var v = ToValue(x);
-        if (_dragging == 1)
+        if (_dragged == Thumb.Either)
+        {
+            if (v.Equals(LowerValue))
+            {
+                return;
+            }
+            _dragged = v < LowerValue ? Thumb.Lower : Thumb.Upper;
+        }
+        if (_dragged == Thumb.Lower)
         {
             v = Math.Min(v, UpperValue);
             if (!v.Equals(LowerValue))
@@ -145,4 +159,15 @@ public sealed class RangeSlider : Control
 
     private IBrush Brush(string key) =>
         this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush ? brush : Brushes.Gray;
+
+    /// <summary>Poignée tenue par la souris.</summary>
+    private enum Thumb
+    {
+        None,
+        Lower,
+        Upper,
+
+        /// <summary>Poignées confondues : le sens du premier mouvement dira laquelle bouge.</summary>
+        Either,
+    }
 }

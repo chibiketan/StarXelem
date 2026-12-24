@@ -17,7 +17,7 @@ public sealed record PlanetMapRock(UnitVector Point, double Size, bool WithoutRu
 }
 
 /// <summary>
-/// Rochers des amas de la vue, recalculés à la demande : la base de la carte ne garde que les amas (décision de l'étape 4), et une cellule se
+/// Rochers des amas de la vue, recalculés à la demande : la base de la carte ne garde que les amas, et une cellule se
 /// recalcule en une fraction de seconde.
 /// </summary>
 public sealed class PlanetRockDetails
@@ -51,7 +51,7 @@ public sealed class PlanetRockDetails
             // la base ne dit pas quelle distribution a gagné la cellule (l'or en a deux) : on garde celle qui redonne les modèles enregistrés
             foreach (var draw in mineral.Draws)
             {
-                var cells = byCell.Select(g => new PlanetWinningCell(g.Key.Face, g.Key.Cx, g.Key.Cy, (byte)draw.Index, 1)).ToList();
+                var cells = byCell.Select(g => new PlanetWinningCell(g.Key.Face, g.Key.Cx, g.Key.Cy, (byte)draw.Index)).ToList();
                 foreach (var rocks in _placement.Place(draw, cells, cancellationToken: cancellationToken).GroupBy(r => (r.Face, r.Cx, r.Cy)))
                 {
                     var cluster = byCell[rocks.Key].First();

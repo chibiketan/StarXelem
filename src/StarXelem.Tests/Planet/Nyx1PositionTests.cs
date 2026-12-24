@@ -6,7 +6,7 @@ using StarXelem.Services.Position;
 namespace StarXelem.Tests.Planet;
 
 /// <summary>
-/// Position du joueur (étape 5) : repère tournant de Nyx I, lecture de <c>/showlocation</c>, heure SNTP. Données de la note
+/// Position du joueur : repère tournant de Nyx I, lecture de <c>/showlocation</c>, heure SNTP. Données de la note
 /// d'implémentation (§ 4 et annexe) ; seul le test du repère lu dans le p4k est ignoré sans p4k.
 /// </summary>
 public class Nyx1PositionTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>

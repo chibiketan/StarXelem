@@ -41,9 +41,6 @@ public sealed record PlanetOverlayState(
     PlanetOverlayKind Kind, string TabValue, string TabUnit, string Name, double? TargetHeading, double? VehicleHeading, double? Turn,
     string TurnText, string ElevationText, string Note, bool IsEstimated = false, string TravelledText = "")
 {
-    /// <summary>Âge au-delà duquel la position passe en Attention.</summary>
-    public static readonly TimeSpan OldAge = TimeSpan.FromSeconds(60);
-
     /// <summary>Distance parcourue, en mètres, à partir de laquelle les valeurs sont marquées « estimées ».</summary>
     private const double EstimatedFrom = 1;
 
@@ -52,6 +49,9 @@ public sealed record PlanetOverlayState(
 
     /// <summary>En dessous de cet écart, en degrés, la cible est droit devant.</summary>
     private const double AheadDegrees = 2;
+
+    /// <summary>La cible est droit devant : rien à tourner.</summary>
+    public bool IsAhead => Turn is { } turn && IsAheadAt(turn);
 
     public static PlanetOverlayState Build(PlanetMapTarget? target, PlayerPosition? player, double? vehicleHeading, DateTime utcNow, bool isListening,
         PositionEstimate? estimate = null, ScreenReadInfo? screen = null)
@@ -64,7 +64,9 @@ public sealed record PlanetOverlayState(
         if (player is null)
         {
             return new PlanetOverlayState(PlanetOverlayKind.Waiting, "En attente", "", target.Name, null, null, null, "", "",
-                screen is not null ? ScreenHint(screen.Status) : isListening ? "Tapez /showlocation dans le chat, puis copiez la réponse." : "Écoute de /showlocation arrêtée : relancez-la depuis la carte.");
+                screen is not null ? ScreenHint(screen.Status)
+                : isListening ? "Tapez /showlocation dans le chat, puis copiez la réponse."
+                : "Écoute de /showlocation arrêtée : relancez-la depuis la carte.");
         }
 
         if (estimate is not null && !ReferenceEquals(estimate.Origin, player))
@@ -89,7 +91,7 @@ public sealed record PlanetOverlayState(
         double? turn = vehicleHeading is { } h ? TurnAngle(h, cap) : null;
         var dz = Math.Round(Math.Sqrt(target.X * target.X + target.Y * target.Y + target.Z * target.Z) - Math.Sqrt(x * x + y * y + z * z));
         var isInterrupted = !isFresh && estimate is { Stop: not EstimateStop.None };
-        var isOld = isInterrupted || estimate is null && (age > OldAge || isScreen && screen?.Status == ScreenReadStatus.Unreadable);
+        var isOld = isInterrupted || estimate is null && (age > PlayerPosition.OldAfter || isScreen && screen?.Status == ScreenReadStatus.Unreadable);
         var askAgain = screen is not null ? ScreenHint(screen.Status) : isListening ? "refaites /showlocation" : "écoute arrêtée, relancez-la depuis la carte";
         string note;
         if (isFresh)
@@ -151,7 +153,9 @@ public sealed record PlanetOverlayState(
     /// <summary>Angle à tourner pour passer du cap <paramref name="from"/> au cap <paramref name="to"/>, de −180 à 180° (positif vers la droite).</summary>
     public static double TurnAngle(double from, double to) => ((to - from) % 360 + 540) % 360 - 180;
 
-    private static string TurnLabel(double turn) => Math.Abs(turn) <= AheadDegrees
+    private static bool IsAheadAt(double turn) => Math.Abs(turn) <= AheadDegrees;
+
+    private static string TurnLabel(double turn) => IsAheadAt(turn)
         ? "Droit devant"
         : $"Tourner de {Math.Round(Math.Abs(turn)):0}° à {(turn > 0 ? "droite" : "gauche")}";
 

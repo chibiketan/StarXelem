@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
 using SkiaSharp;
 
 namespace StarXelem.Services.Planet.Map;
@@ -21,7 +22,9 @@ public readonly record struct PlanetTileKey(int Face, int Level, int I, int J)
 /// </summary>
 public sealed class PlanetMapTiles : IDisposable
 {
-    public const int TileSize = 256;
+    /// <summary>Côté d'une image de tuile, en pixels.</summary>
+    public const int TilePixels = 256;
+
     public const int DetailLevel = 7;
     public const int MaxLevel = 13;
     public const int GlobalWidth = 4096;
@@ -37,19 +40,22 @@ public sealed class PlanetMapTiles : IDisposable
     private const double GlobalExaggeration = 6;
 
     private readonly PlanetMapData _data;
+    private readonly ILogger? _logger;
     private readonly string _dir;
     private readonly ConcurrentDictionary<PlanetTileKey, SKImage> _memory = new();
     private readonly ConcurrentQueue<PlanetTileKey> _order = new();
     private readonly ConcurrentDictionary<PlanetTileKey, byte> _pending = new();
     private readonly SemaphoreSlim _workers = new(Workers, Workers);
     private readonly CancellationTokenSource _cts = new();
-    private HashSet<PlanetTileKey> _wanted = [];
-    private Task<SKImage?>? _global;
+    private volatile HashSet<PlanetTileKey> _wanted = [];
+    private volatile SKImage? _globalImage;
+    private bool _globalRequested;
 
     /// <param name="cacheRoot">Dossier racine du cache ; les tuiles vont dans un sous-dossier de la version du jeu.</param>
-    public PlanetMapTiles(PlanetMapData data, string cacheRoot)
+    public PlanetMapTiles(PlanetMapData data, string cacheRoot, ILogger? logger = null)
     {
         _data = data;
+        _logger = logger;
         var safe = string.Concat(data.GameVersion.Key.Select(c => char.IsLetterOrDigit(c) ? c : '_'));
         _dir = Path.Combine(cacheRoot, "nyx1", $"{safe}-{CacheVersion}");
     }
@@ -67,8 +73,12 @@ public sealed class PlanetMapTiles : IDisposable
     {
         get
         {
-            _global ??= Task.Run(LoadOrBuildGlobal, _cts.Token);
-            return _global.IsCompletedSuccessfully ? _global.Result : null;
+            if (!_globalRequested)
+            {
+                _globalRequested = true;
+                _ = Task.Run(PrepareGlobal, _cts.Token);
+            }
+            return _globalImage;
         }
     }
 
@@ -133,7 +143,7 @@ public sealed class PlanetMapTiles : IDisposable
 
     /// <summary>Niveau des tuiles pour une échelle : au centre d'une face, une tuile occupe entre 256 et 512 pixels à l'écran.</summary>
     public static int LevelFor(double metersPerPixel, double radius) =>
-        Math.Clamp((int)Math.Floor(Math.Log2(2 * radius / TileSize / Math.Max(metersPerPixel, 1e-3))), 0, MaxLevel);
+        Math.Clamp((int)Math.Floor(Math.Log2(2 * radius / TilePixels / Math.Max(metersPerPixel, 1e-3))), 0, MaxLevel);
 
     public void Dispose()
     {
@@ -143,19 +153,18 @@ public sealed class PlanetMapTiles : IDisposable
             b.Dispose();
         }
         _memory.Clear();
-        if (_global is { IsCompletedSuccessfully: true, Result: { } g })
-        {
-            g.Dispose();
-        }
+        _globalImage?.Dispose();
     }
 
     private async Task ProduceAsync(PlanetTileKey key)
     {
         await _workers.WaitAsync(_cts.Token).ConfigureAwait(false);
+        var abandoned = false;
         try
         {
             if (!_wanted.Contains(key) || _cts.IsCancellationRequested)
             {
+                abandoned = true;
                 return;
             }
             var path = Path.Combine(_dir, key.Level.ToString(), key.Face.ToString(), $"{key.I}_{key.J}.png");
@@ -173,25 +182,40 @@ public sealed class PlanetMapTiles : IDisposable
         catch (OperationCanceledException)
         {
         }
+        catch (Exception e)
+        {
+            _logger?.LogError(e, "Tuile {Key} de la carte impossible à préparer", key);
+        }
         finally
         {
             _pending.TryRemove(key, out _);
             _workers.Release();
+            if (abandoned && _wanted.Contains(key))
+            {
+                // redemandée entre l'abandon et la ligne du dessus, donc ignorée par Request : la carte la redemandera en se redessinant
+                ImageReady?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 
-    private static void Save(SKBitmap bmp, string path)
+    /// <summary>Garde une image dans le cache du disque, qui est facultatif : en cas d'échec, elle sera recalculée au prochain démarrage.</summary>
+    private void Save(SKBitmap bmp, string path)
     {
+        // écrite à côté puis renommée : un arrêt en cours d'écriture ne laisse pas d'image tronquée
+        var temporary = $"{path}.{Environment.ProcessId}.tmp";
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            using var data = bmp.Encode(SKEncodedImageFormat.Png, 100);
-            using var f = File.Create(path);
-            data.SaveTo(f);
+            using (var data = bmp.Encode(SKEncodedImageFormat.Png, 100))
+            using (var file = File.Create(temporary))
+            {
+                data.SaveTo(file);
+            }
+            File.Move(temporary, path, overwrite: true);
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // le cache est facultatif : la tuile sera recalculée
+            _logger?.LogWarning(e, "Image de la carte non gardée sur le disque : {Path}", path);
         }
     }
 
@@ -201,10 +225,10 @@ public sealed class PlanetMapTiles : IDisposable
         var terrain = _data.Terrain;
         var r = terrain.Radius;
         var size = 2 * r / (1 << key.Level);
-        var step = size / TileSize;
+        var step = size / TilePixels;
         var u0 = -r + key.I * size;
         var v0 = -r + key.J * size;
-        const int n = TileSize + 2;
+        const int n = TilePixels + 2;
         var pts = new UnitVector[n * n];
         var alt = new double[n * n];
         var detail = key.Level >= DetailLevel;
@@ -218,17 +242,17 @@ public sealed class PlanetMapTiles : IDisposable
                 alt[y * n + x] = detail ? terrain.GlobalAltitude(c) + terrain.LocalAltitude(c) : terrain.GlobalAltitude(c);
             }
         }
-        var bmp = new SKBitmap(TileSize, TileSize, SKColorType.Bgra8888, SKAlphaType.Premul);
-        var pixels = new int[TileSize * TileSize];
+        var bmp = new SKBitmap(TilePixels, TilePixels, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var pixels = new int[TilePixels * TilePixels];
         var exaggeration = detail ? 1.0 : GlobalExaggeration;
-        for (var y = 0; y < TileSize; y++)
+        for (var y = 0; y < TilePixels; y++)
         {
-            for (var x = 0; x < TileSize; x++)
+            for (var x = 0; x < TilePixels; x++)
             {
                 var i = (y + 1) * n + x + 1;
                 var p = pts[i];
                 var shade = Shade(p, pts[i - 1], pts[i + 1], pts[i - n], pts[i + n], alt[i - 1], alt[i + 1], alt[i - n], alt[i + n], r, exaggeration);
-                pixels[y * TileSize + x] = Color(shade, _data.IsWater(p), alt[i]);
+                pixels[y * TilePixels + x] = Color(shade, _data.IsWater(p), alt[i]);
             }
         }
         System.Runtime.InteropServices.Marshal.Copy(pixels, 0, bmp.GetPixels(), pixels.Length);
@@ -241,14 +265,22 @@ public sealed class PlanetMapTiles : IDisposable
         return encoded?.ToRasterImage(true);
     }
 
-    private SKImage? LoadOrBuildGlobal()
+    private void PrepareGlobal()
     {
-        var path = Path.Combine(_dir, "global.png");
-        if (File.Exists(path) && Decode(path) is { } cached)
+        try
         {
+            var path = Path.Combine(_dir, "global.png");
+            _globalImage = (File.Exists(path) ? Decode(path) : null) ?? BuildGlobal(path);
             ImageReady?.Invoke(this, EventArgs.Empty);
-            return cached;
         }
+        catch (Exception e)
+        {
+            _logger?.LogError(e, "Fond de la carte impossible à préparer");
+        }
+    }
+
+    private SKImage BuildGlobal(string path)
+    {
         var terrain = _data.Terrain;
         var r = terrain.Radius;
         var el = terrain.Data.GlobalElevation;
@@ -268,9 +300,7 @@ public sealed class PlanetMapTiles : IDisposable
         using var bmp = new SKBitmap(GlobalWidth, GlobalHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
         System.Runtime.InteropServices.Marshal.Copy(pixels, 0, bmp.GetPixels(), pixels.Length);
         Save(bmp, path);
-        var image = SKImage.FromBitmap(bmp);
-        ImageReady?.Invoke(this, EventArgs.Empty);
-        return image;
+        return SKImage.FromBitmap(bmp);
     }
 
     /// <summary>

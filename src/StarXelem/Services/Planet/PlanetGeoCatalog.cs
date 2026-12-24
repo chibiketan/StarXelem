@@ -15,8 +15,7 @@ public sealed record PlanetGeologySet(
     string Name,
     IReadOnlyList<string> ScatteredAssets,
     IReadOnlyList<double> SizeProbabilities,
-    IReadOnlyList<int> SizeNumberOfAssets,
-    double CliffProbability);
+    IReadOnlyList<int> SizeNumberOfAssets);
 
 /// <summary>Modèle de rocher (fichier <c>.geoasset</c>).</summary>
 /// <param name="Path">Chemin du fichier dans le p4k (normalisé).</param>
@@ -24,6 +23,8 @@ public sealed record PlanetGeologySet(
 /// <param name="AggregateSize">Affleurement minimal (<c>fAggregateSize</c>).</param>
 /// <param name="AggregateSizeMax">Affleurement maximal (<c>fAggregateSizeMax</c>).</param>
 /// <param name="MaxSoilDepth">Épaisseur de sol maximale, en mètres (<c>fMaxSoilDepth</c>).</param>
+/// <param name="IsMineable">Rocher minable (<c>ePromotionType</c> = <c>eMineable</c>).</param>
+/// <param name="GeomPath">Chemin de la géométrie (<c>.cgf</c>).</param>
 /// <param name="MineableCfgPath">Modèle minable (<c>Mineable_cfg_path</c>), vide si le rocher ne se mine pas.</param>
 /// <param name="GroundCover">Couvre-sol (<c>bGroundCover</c>) : ignoré dans le décompte des modèles par classe de taille.</param>
 public sealed record PlanetGeoAsset(
@@ -37,7 +38,7 @@ public sealed record PlanetGeoAsset(
     double AggregateSize,
     double AggregateSizeMax,
     double MaxSoilDepth,
-    string PromotionType,
+    bool IsMineable,
     string GeomPath,
     string MineableCfgPath,
     bool GroundCover)
@@ -112,8 +113,7 @@ public sealed class PlanetGeoCatalog
                             geologies.TryAdd(gg, new PlanetGeologySet(gg, System.IO.Path.GetFileNameWithoutExtension(path),
                                 Arr(r, "scatteredAssets").Select(x => x.GetString() ?? "").ToArray(),
                                 Arr(r, "sizeProbabilities").Select(x => x.GetDouble()).ToArray(),
-                                Arr(r, "sizeNumberOfAssets").Select(x => x.GetInt32()).ToArray(),
-                                Num(r, "cliffProbability")));
+                                Arr(r, "sizeNumberOfAssets").Select(x => x.GetInt32()).ToArray()));
                         }
                         break;
                     default:
@@ -125,7 +125,7 @@ public sealed class PlanetGeoCatalog
                             var scale = Arr(r, "vRandomScale").Select(x => x.GetDouble()).ToArray();
                             assets.TryAdd(ag, new PlanetGeoAsset(ag, path, size.ElementAtOrDefault(0), slope.ElementAtOrDefault(0), slope.ElementAtOrDefault(1),
                                 scale.ElementAtOrDefault(0), scale.ElementAtOrDefault(1), Num(r, "fAggregateSize"), Num(r, "fAggregateSizeMax"),
-                                Num(r, "fMaxSoilDepth"), Str(r, "ePromotionType") ?? "", Str(r, "geomPath") ?? "", Str(r, "Mineable_cfg_path") ?? "",
+                                Num(r, "fMaxSoilDepth"), Str(r, "ePromotionType") == "eMineable", Str(r, "geomPath") ?? "", Str(r, "Mineable_cfg_path") ?? "",
                                 r.TryGetProperty("bGroundCover", out var gc) && gc.ValueKind == JsonValueKind.True));
                         }
                         break;
@@ -137,8 +137,8 @@ public sealed class PlanetGeoCatalog
     }
 
     /// <summary>
-    /// Sous-zones de chaque distribution par géologie ou par sol (les <c>eTagSet</c> sont ignorés) : <c>W = int(portion × 64)</c>,
-    /// début = <c>((id × 27 + rang) × 19) mod max(1, 64 − W)</c>, fin = début + W (comme <c>minerais.py</c>).
+    /// Sous-zones de chaque distribution par géologie ou par sol (celles à étiquettes sont ignorées) : <c>W = int(portion × 64)</c>,
+    /// début = <c>((id × 27 + rang) × 19) mod max(1, 64 − W)</c>, fin = début + W.
     /// </summary>
     public IReadOnlyList<PlanetResourceZone> ResourceZones(PlanetAle ale)
     {
@@ -148,8 +148,8 @@ public sealed class PlanetGeoCatalog
             var name = Resources.TryGetValue(r.PlanetResourceGuid, out var res) ? res.Name : r.PlanetResourceGuid;
             foreach (var d in r.Distributions)
             {
-                var isGeo = d.DistType == "eGeology";
-                if (!isGeo && d.DistType != "eSubstate")
+                var isGeo = d.Kind == PlanetDistributionKind.Geology;
+                if (!isGeo && d.Kind != PlanetDistributionKind.Soil)
                 {
                     continue;
                 }

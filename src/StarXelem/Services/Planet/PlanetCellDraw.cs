@@ -10,7 +10,7 @@ public readonly record struct PlanetCell(int Cx, int Cy, uint U24)
 }
 
 /// <summary>
-/// Tirage des cellules gagnantes (annexe A du rapport) : la distribution i gagne la cellule si
+/// Tirage des cellules gagnantes : la distribution i gagne la cellule si
 /// <c>U(cx·0x1f123bb5 + cy·0x05491333 + 29·i) &lt; p / (1 + r²)^1,5</c>, avec r² = (u² + v²) / R². Le numéro de face n'entre pas dans le
 /// hachage : une énumération sert aux six faces.
 /// </summary>
@@ -19,10 +19,10 @@ public readonly record struct PlanetCell(int Cx, int Cy, uint U24)
 /// Au lieu d'essayer les 2³⁶ cellules d'une face (6,9·10¹⁰), on parcourt les valeurs de brassage sous le seuil
 /// (<c>M(x) &lt; ⌈p·2²⁴⌉·2⁸</c>), on inverse le brassage pour obtenir x, puis on énumère les cellules telles que
 /// <c>cx·A + cy·B ≡ x − 29·i (mod 2³²)</c> : elles forment un réseau de déterminant 2³², parcouru avec une base réduite (Gauss).
-/// Le coût est proportionnel au nombre de cellules gagnantes. Le résultat est identique à l'énumération complète de <c>enum.c</c>.
+/// Le coût est proportionnel au nombre de cellules gagnantes. Le résultat est identique à l'essai de toutes les cellules (vérifié par les tests).
 /// </para>
 /// <para>
-/// Le test final reprend la formule de <c>savrilium.py</c> en double précision : <c>u24·2⁻²⁴ &lt; p / (1 + r²)^1,5</c>.
+/// Le test final est fait en double précision : <c>u24·2⁻²⁴ &lt; p / (1 + r²)^1,5</c>.
 /// </para>
 /// </remarks>
 public static class PlanetCellDraw
@@ -36,9 +36,6 @@ public static class PlanetCellDraw
     public const int CellsPerSide = 1 << 18;
 
     public const int HalfCells = 1 << 17;
-
-    /// <summary>Côté d'une cellule pour un rayon de 1 000 km : 2 000 000 / 2¹⁸ = 7,62939453125 m.</summary>
-    public const double CellSizeForRadius1e6 = 2e6 / CellsPerSide;
 
     public const double N24 = 1.0 / (1 << 24);
 
@@ -124,7 +121,6 @@ public static class PlanetCellDraw
 
     /// <summary>
     /// Cellules dont le tirage <c>U·2²⁴</c> est sous <c>⌈p·2²⁴⌉</c> (avant la correction de la déformation), triées par <see cref="PlanetCell.Key"/>.
-    /// C'est le contenu de <c>sim/savr.bin</c> pour le savrilium.
     /// </summary>
     public static PlanetCell[] Candidates(int index, double p, bool sorted = true)
     {
@@ -193,46 +189,6 @@ public static class PlanetCellDraw
             lists.Add(local.List);
             done(local.State);
         });
-    }
-
-    /// <summary>Cellules gagnantes, sur toutes les faces à la fois (la déformation dépend seulement de <c>(cx, cy)</c>).</summary>
-    public static PlanetCell[] Winners(int index, double p, double radius)
-    {
-        var cellSize = 2 * radius / CellsPerSide;
-        return Candidates(index, p).Where(c => c.U24 * N24 < LocalThreshold(p, c.Cx, c.Cy, cellSize, radius)).ToArray();
-    }
-
-    /// <summary>
-    /// Nombre de cellules gagnantes sans les garder (plantes : plusieurs centaines de millions par distribution).
-    /// </summary>
-    public static long CountWinners(int index, double p, double radius)
-    {
-        var cellSize = 2 * radius / CellsPerSide;
-        var limit = (uint)Math.Ceiling(p * (1 << 24));
-        var maxMix = (ulong)limit << 8;
-        var offset = unchecked(29u * (uint)index);
-        long total = 0;
-        var chunk = 1UL << 16;
-        var chunks = (long)((maxMix + chunk - 1) / chunk);
-        Parallel.For(0L, chunks, () => (List: new List<PlanetCell>(64), Count: 0L), (k, _, s) =>
-        {
-            var start = (ulong)k * chunk;
-            var end = Math.Min(start + chunk, maxMix);
-            for (var y = start; y < end; y++)
-            {
-                s.List.Clear();
-                Solutions(unchecked(MixInverse((uint)y) - offset), (uint)(y >> 8), s.List);
-                foreach (var c in s.List)
-                {
-                    if (c.U24 * N24 < LocalThreshold(p, c.Cx, c.Cy, cellSize, radius))
-                    {
-                        s.Count++;
-                    }
-                }
-            }
-            return s;
-        }, s => Interlocked.Add(ref total, s.Count));
-        return total;
     }
 
     /// <summary>Ajoute à <paramref name="list"/> toutes les cellules de la face telles que <c>cx·A + cy·B ≡ c (mod 2³²)</c>.</summary>

@@ -48,9 +48,6 @@
         <Reference Include="StarBreaker.P4k">
             <HintPath>..\..\libs\StarBreaker.P4k.dll</HintPath>
         </Reference>
-        <Reference Include="StarBreaker.CryChunkFile">
-            <HintPath>..\..\libs\StarBreaker.CryChunkFile.dll</HintPath>
-        </Reference>
     </ItemGroup>
 
     <ItemGroup>
@@ -64,6 +61,5 @@
         <Content Include="..\..\libs\StarBreaker.Grpc.dll" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\libs\StarBreaker.P4k.dll" CopyToOutputDirectory="PreserveNewest" />
         <Content Include="..\..\libs\StarBreaker.CryXmlB.dll" CopyToOutputDirectory="PreserveNewest" />
-        <Content Include="..\..\libs\StarBreaker.CryChunkFile.dll" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>

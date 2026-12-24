@@ -5,7 +5,7 @@ namespace StarXelem.Tests.Planet;
 /// <summary>Tirage des cellules, sans p4k : inversion du brassage, comparaison à la force brute et à <c>sim/savr.bin</c>.</summary>
 public class PlanetCellDrawTests
 {
-    /// <summary>Seuil du savrilium (ri2.json, distribution 14).</summary>
+    /// <summary>Seuil du savrilium (distribution 14).</summary>
     private const double SavriliumP = 3.3330478794914124e-05;
 
     [Fact]
@@ -26,7 +26,7 @@ public class PlanetCellDrawTests
         Assert.Equal(PlanetCellDraw.Mix(PlanetCellDraw.HashX) >> 8, (uint)(PlanetCellDraw.U(PlanetCellDraw.HashX) * (1 << 24)));
     }
 
-    /// <summary>Même liste que l'énumération complète de <c>enum.c</c> (<c>sim/savr.bin</c>) : nombre et sommes de contrôle.</summary>
+    /// <summary>Même liste que l'essai de toutes les cellules, fait une fois pour toutes par un programme à part : nombre et sommes de contrôle.</summary>
     [Fact]
     public void Savrilium_identique_a_la_force_brute_de_enum_c()
     {

@@ -9,8 +9,6 @@ public sealed class DesignNetworkTimeService : INetworkTimeService
 
     public TimeSpan? RoundTrip { get; } = TimeSpan.FromMilliseconds(24);
 
-    public DateTime? LastSyncUtc { get; } = DateTime.UtcNow;
-
 #pragma warning disable CS0067 // jamais levé en mode design
     public event EventHandler? StatusChanged;
 #pragma warning restore CS0067

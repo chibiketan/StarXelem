@@ -3,23 +3,36 @@ using System.Text.Json;
 
 namespace StarXelem.Services.Planet;
 
+/// <summary>Ce qui décide où une distribution de ressource peut apparaître (<c>eDistType</c>).</summary>
+public enum PlanetDistributionKind
+{
+    Unknown,
+
+    /// <summary><c>eGeology</c> : une géologie.</summary>
+    Geology,
+
+    /// <summary><c>eSubstate</c> : un sol.</summary>
+    Soil,
+
+    /// <summary><c>eTagSet</c> : des étiquettes de végétation ou de biome (<see cref="PlanetBiomeTag"/>).</summary>
+    TagSet,
+}
+
 /// <summary>Une distribution de ressource de la planète (bloc <c>distributions</c> d'un <c>resourceDistributions</c>).</summary>
-/// <param name="DistType"><c>eGeology</c>, <c>eSubstate</c> (sol) ou <c>eTagSet</c> (végétation, biome).</param>
 /// <param name="DistGuid">GUID de la géologie ou du sol visé (voir <see cref="PlanetAle.GeologySetGuids"/>, <see cref="PlanetAle.SoilSetGuids"/>).</param>
 /// <param name="Density">Densité, en amas par km² (<c>fDensity</c>).</param>
 /// <param name="SubDistributionPortion">Part des 64 sous-zones retenues (<c>fSubDistributionPortion</c>).</param>
 public sealed record PlanetDistribution(
     string Guid,
     string DistGuid,
-    string DistType,
+    PlanetDistributionKind Kind,
     double Density,
     string Name,
     int BiomeMask,
     double SubDistributionPortion,
     double AssetSizeMin,
     double AssetSizeMax,
-    string? EntityClass,
-    string? HarvestableSetupRecord);
+    string? EntityClass);
 
 /// <summary>Une ressource de la planète et ses distributions.</summary>
 /// <param name="Index">Rang dans <c>resourceDistributions</c> : il entre dans les hachages du tirage.</param>
@@ -153,15 +166,14 @@ public sealed class PlanetAle
                     dists.Add(new PlanetDistribution(
                         Str(d, "guid") ?? "",
                         Str(d, "distGUID") ?? "",
-                        Str(d, "eDistType") ?? "",
+                        ParseKind(Str(d, "eDistType")),
                         Num(d, "fDensity"),
                         Str(d, "name") ?? "",
                         (int)Num(d, "biomeMask"),
                         Num(d, "fSubDistributionPortion"),
                         size.ElementAtOrDefault(0),
                         size.ElementAtOrDefault(1),
-                        Str(d, "entityClass"),
-                        Str(d, "harvestableSetupRecord")));
+                        Str(d, "entityClass")));
                 }
                 resources.Add(new PlanetResourceDistribution(index++, Str(r, "guid") ?? "", Str(r, "planetResourceGUID") ?? "", dists));
             }
@@ -185,6 +197,14 @@ public sealed class PlanetAle
             };
         }
     }
+
+    internal static PlanetDistributionKind ParseKind(string? distType) => distType switch
+    {
+        "eGeology" => PlanetDistributionKind.Geology,
+        "eSubstate" => PlanetDistributionKind.Soil,
+        "eTagSet" => PlanetDistributionKind.TagSet,
+        _ => PlanetDistributionKind.Unknown,
+    };
 
     private static void Expect(ref Utf8JsonReader reader, JsonTokenType type)
     {

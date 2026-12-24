@@ -78,7 +78,23 @@ public sealed record PlanetMapSummary(
     IReadOnlyList<PlanetMapMineralInfo> MineralInfos)
 {
     public static PlanetMapSummary Empty { get; } = new([], null, 0, null, [], [], []);
+
+    /// <summary>Minerais qu'il n'y a plus à calculer pour cette version du jeu : finis, ou passés par l'utilisateur après un échec.</summary>
+    public IReadOnlySet<string> FinishedMinerals(PlanetGameVersion? version) =>
+        Minerals.Where(m => m.GameVersion.Key == version?.Key && m.Status is PlanetMineralStatus.Done or PlanetMineralStatus.Skipped)
+            .Select(m => m.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 }
+
+/// <summary>Ce qui entoure les amas dans la base de la carte, pour une version du jeu.</summary>
+/// <param name="Radius">Rayon du terrain, en mètres.</param>
+public sealed record PlanetMapContext(
+    PlanetGameVersion Version,
+    double Radius,
+    PlanetFrame Frame,
+    IReadOnlyList<PlanetMapPlace> Places,
+    IReadOnlyList<PlanetMapRockModel> Models,
+    IReadOnlyList<PlanetMapMineralInfo> MineralInfos);
 
 /// <summary>
 /// Base SQLite de la carte (<c>planets.db</c>) : amas calculés, lieux, repère et modèles de Nyx I. Elle est distincte de <c>database.db</c>,
@@ -89,9 +105,8 @@ public interface IPlanetMapStore
     /// <summary>Contenu de la base, sans les amas.</summary>
     Task<PlanetMapSummary> GetSummaryAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Remplace le rayon, les lieux, le repère, les modèles et les signatures par ceux de la version indiquée.</summary>
-    Task SaveContextAsync(PlanetGameVersion version, double radius, PlanetFrame frame, IReadOnlyList<PlanetMapPlace> places, IReadOnlyList<PlanetMapRockModel> models,
-        IReadOnlyList<PlanetMapMineralInfo> mineralInfos, CancellationToken cancellationToken = default);
+    /// <summary>Remplace le rayon, les lieux, le repère, les modèles et les signatures.</summary>
+    Task SaveContextAsync(PlanetMapContext context, CancellationToken cancellationToken = default);
 
     /// <summary>Remplace les amas du minerai et enregistre son calcul.</summary>
     Task SaveMineralAsync(PlanetMineralRecord record, IReadOnlyList<PlanetMapCluster> clusters, CancellationToken cancellationToken = default);

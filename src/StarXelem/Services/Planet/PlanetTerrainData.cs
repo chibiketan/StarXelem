@@ -18,7 +18,6 @@ public sealed record PlanetId(string System, string Planet)
 /// Données de terrain d'une planète V5, lues dans le p4k : cartes globales, textures des écosystèmes, couche intermédiaire et relief de la roche.
 /// Les tableaux sont rangés ligne par ligne (<c>[y * largeur + x]</c>).
 /// </summary>
-/// <remarks>Portage de <c>terrain.py</c>, <c>zones.py</c>, <c>savrilium.py</c> (couche intermédiaire) et <c>roche.py</c> (relief).</remarks>
 public sealed class PlanetTerrainData
 {
     /// <summary>Largeur des cartes globales d'altitude et d'écosystèmes (4096).</summary>
@@ -46,7 +45,7 @@ public sealed class PlanetTerrainData
 
     /// <summary>
     /// Histogramme en 10 cases de l'affleurement, par écosystème : part des texels dont <c>int(valeur / 256 × 10)</c> vaut la case,
-    /// calculée en simple précision sur la texture entière (comme <c>rmip.py</c> et le jeu, pour le seuil du tirage).
+    /// calculée en simple précision sur la texture entière (comme le jeu, pour le seuil du tirage).
     /// </summary>
     public required double[][] EcoAggregateHistogram { get; init; }
 
@@ -137,7 +136,7 @@ public static class PlanetTerrainLoader
         var elevSize = 0;
         for (var i = 0; i < ecoNames.Count; i++)
         {
-            // comme terrain.py : texture « dossier/nom_data », altitude « nom_elev.dds »
+            // texture « dossier/nom_data », altitude « nom_elev.dds »
             var n = ecoNames[i];
             var stem = n.Split('/')[^1].Replace("_data", "", StringComparison.Ordinal);
             var data = source.Read(Find(source, $"/{n}.dds.6", "data/textures/planets/terrain/"));
@@ -252,7 +251,7 @@ public static class PlanetTerrainLoader
     /// d'altitude globale, puis altitude &gt; 0.
     /// </summary>
     /// <remarks>
-    /// Le script Python ajuste <c>a</c> et <c>b</c> sur l'altitude des lieux (<see cref="FitLandFromPlaces"/>) ; la valeur théorique est
+    /// <c>a</c> et <c>b</c> sont ajustés sur l'altitude des lieux (<see cref="FitLandFromPlaces"/>) ; leur valeur théorique est
     /// <c>a = fScaleH / 65535</c>, <c>b = −fScaleH / 2</c>.
     /// </remarks>
     public static bool[] ComputeLand(PlanetTerrainData data, double a, double b)
@@ -267,7 +266,7 @@ public static class PlanetTerrainLoader
             {
                 var r0 = 2 * y * PlanetTerrainData.GlobalWidth + 2 * x;
                 var r1 = r0 + PlanetTerrainData.GlobalWidth;
-                // même ordre de sommation que numpy (mean sur les axes 1 puis 3) : les écarts d'arrondi sont sans effet sur le signe
+                // colonnes d'abord : l'ordre de la somme change l'arrondi, sans effet sur le signe
                 var s = (a * e[r0] + b + (a * e[r1] + b)) + (a * e[r0 + 1] + b + (a * e[r1 + 1] + b));
                 land[y * w + x] = s / 4 > 0;
             }
@@ -276,7 +275,7 @@ public static class PlanetTerrainLoader
     }
 
     /// <summary>
-    /// Ajuste <c>altitude = a·E + b</c> par moindres carrés sur les lieux à plus de 50 m d'altitude (comme <c>zones.py</c>).
+    /// Ajuste <c>altitude = a·E + b</c> par moindres carrés sur les lieux à plus de 50 m d'altitude.
     /// </summary>
     /// <param name="places">Positions des lieux dans le repère de la planète, en mètres.</param>
     public static (double A, double B) FitLandFromPlaces(PlanetTerrainData data, IEnumerable<(double X, double Y, double Z)> places, double radius)

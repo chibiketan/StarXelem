@@ -10,7 +10,9 @@ namespace StarXelem.Services.Planet.Map;
 public sealed record PlanetComputeProgress(int Done, int Total, string? Current, TimeSpan Elapsed, TimeSpan Remaining, IReadOnlyList<string> DoneKeys);
 
 /// <summary>Échec du calcul d'un minerai.</summary>
-public sealed record PlanetComputeFailure(string Mineral, string Message);
+/// <param name="Mineral">Clé du minerai, vide si la préparation a échoué.</param>
+/// <param name="GameVersion">Version du jeu calculée : l'échec ne dit rien des autres.</param>
+public sealed record PlanetComputeFailure(string Mineral, string Message, PlanetGameVersion? GameVersion);
 
 /// <summary>
 /// Calcul des rochers de Nyx I dans l'application, en tâche de fond : chaque minerai fini est enregistré dans <see cref="IPlanetMapStore"/>.

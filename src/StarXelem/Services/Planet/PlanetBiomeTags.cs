@@ -47,7 +47,6 @@ public readonly record struct PlanetRockTagValues(double Rock, double Aggregate,
 public sealed class PlanetBiomeTags
 {
     public const double LooseRockThreshold = .1;
-    public const double RockFieldThreshold = .4;
 
     /// <summary>Décalage d'un indice de cellule (2R / 2¹⁸) vers la tuile de niveau 14 qui la contient.</summary>
     private const int TileShift = 4;
@@ -60,8 +59,8 @@ public sealed class PlanetBiomeTags
     /// <summary>Numéro du sol saturé (<c>saturated_01</c>) dans la carte des sols.</summary>
     public const byte SaturatedSoil = 4;
 
-    /// <summary>Côté d'une tuile de niveau 14 : 2R / 2¹⁴.</summary>
-    public double TileSize { get; }
+    /// <summary>Côté d'une tuile de biome (niveau 14) : 2R / 2¹⁴, soit 122 m sur Nyx I.</summary>
+    public double BiomeTileSize { get; }
 
     private readonly PlanetTerrain _terrain;
     private readonly (double[] Probs, (PlanetGeoAsset Asset, int SizeClass, double SlopeMax)[] Rocks)[] _geo;
@@ -69,7 +68,7 @@ public sealed class PlanetBiomeTags
     public PlanetBiomeTags(PlanetTerrain terrain, PlanetGeoCatalog catalog)
     {
         _terrain = terrain;
-        TileSize = 2 * terrain.Radius / (1 << 14);
+        BiomeTileSize = 2 * terrain.Radius / (1 << 14);
         var ale = terrain.Data.Ale;
         _geo = new (double[], (PlanetGeoAsset, int, double)[])[ale.GeologySetGuids.Count];
         for (var g = 0; g < _geo.Length; g++)
@@ -86,7 +85,7 @@ public sealed class PlanetBiomeTags
     }
 
     /// <summary>Valeurs au coin de la tuile qui contient la cellule <c>(cx, cy)</c> de la face (point lu par le jeu).</summary>
-    public PlanetRockTagValues AtCellTile(int face, int cx, int cy) => At(face, (cx >> TileShift) * TileSize, (cy >> TileShift) * TileSize);
+    public PlanetRockTagValues AtCellTile(int face, int cx, int cy) => At(face, (cx >> TileShift) * BiomeTileSize, (cy >> TileShift) * BiomeTileSize);
 
     /// <summary>
     /// Étiquette Loose Rock de la cellule <c>(cx, cy)</c> (cellules de 2R / 2¹⁸) : valeur ≥ 0,1 au coin de sa tuile de 122 m.
@@ -100,7 +99,7 @@ public sealed class PlanetBiomeTags
     /// </summary>
     public bool IsStagnantWaterAtCell(int face, int cx, int cy)
     {
-        var q = _terrain.CubeToSphere(face, (cx >> TileShift) * TileSize, (cy >> TileShift) * TileSize);
+        var q = _terrain.CubeToSphere(face, (cx >> TileShift) * BiomeTileSize, (cy >> TileShift) * BiomeTileSize);
         if (SaturatedSoilWeight(q) <= StagnantWaterMinWeight || _terrain.Altitude(q) >= StagnantWaterMaxTileAltitude)
         {
             return false;
@@ -116,7 +115,7 @@ public sealed class PlanetBiomeTags
     /// </summary>
     public bool IsGrassPossibleAtCell(int face, int cx, int cy)
     {
-        var (u, v) = PlanetTerrain.GameUv(_terrain.CubeToSphere(face, (cx >> TileShift) * TileSize, (cy >> TileShift) * TileSize));
+        var (u, v) = PlanetTerrain.GameUv(_terrain.CubeToSphere(face, (cx >> TileShift) * BiomeTileSize, (cy >> TileShift) * BiomeTileSize));
         var x = (int)(u * PlanetTerrainData.GlobalWidth) & (PlanetTerrainData.GlobalWidth - 1);
         var y = Math.Clamp((int)(v * PlanetTerrainData.GlobalHeight), 0, PlanetTerrainData.GlobalHeight - 1);
         return _terrain.Data.GrassRainfall[y * PlanetTerrainData.GlobalWidth + x];
@@ -174,25 +173,6 @@ public sealed class PlanetBiomeTags
         var slope = _terrain.Slope(face, u, v);
         var geo = _terrain.Data.Geology[PlanetTerrain.ZoneIndex(p)];
         return new PlanetRockTagValues(RockValue(geo, agg, soil, slope), agg, soil, slope, geo);
-    }
-
-    /// <summary>Essai : valeurs moyennées (affleurement, sol, pente) sur n × n points d'un carré de côté <paramref name="size"/> centré en (u, v).</summary>
-    public PlanetRockTagValues AtAveraged(int face, double u, double v, double size, int n)
-    {
-        double agg = 0, soil = 0, slope = 0;
-        for (var i = 0; i < n; i++)
-        {
-            for (var j = 0; j < n; j++)
-            {
-                var q = At(face, u + ((i + .5) / n - .5) * size, v + ((j + .5) / n - .5) * size);
-                agg += q.Aggregate;
-                soil += q.SoilDepth;
-                slope += q.Slope;
-            }
-        }
-        var k = (double)n * n;
-        var geo = At(face, u, v).Geology;
-        return new PlanetRockTagValues(RockValue(geo, agg / k, soil / k, slope / k), agg / k, soil / k, slope / k, geo);
     }
 
     private double RockValue(int geo, double agg, double soil, double slope)

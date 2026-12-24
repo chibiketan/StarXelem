@@ -9,7 +9,7 @@ using StarXelem.ViewModels;
 
 namespace StarXelem.Tests.Planet;
 
-/// <summary>Overlay de guidage de la carte (étape 7) : contenu, cap du vaisseau et déclencheurs. Sans p4k.</summary>
+/// <summary>Overlay de guidage de la carte : contenu, cap du vaisseau et déclencheurs. Sans p4k.</summary>
 public class PlanetOverlayTests
 {
     private const double R = 1_000_000;
@@ -60,10 +60,15 @@ public class PlanetOverlayTests
     [Fact]
     public void Droit_devant_et_sans_telemetrie()
     {
-        Assert.Equal("Droit devant", PlanetOverlayState.Build(East, Player(1), 91, Now, true).TurnText);
-        Assert.Equal("Tourner de 90° à gauche", PlanetOverlayState.Build(East, Player(1), 180, Now, true).TurnText);
+        var ahead = PlanetOverlayState.Build(East, Player(1), 91, Now, true);
+        Assert.Equal("Droit devant", ahead.TurnText);
+        Assert.True(ahead.IsAhead);
+        var left = PlanetOverlayState.Build(East, Player(1), 180, Now, true);
+        Assert.Equal("Tourner de 90° à gauche", left.TurnText);
+        Assert.False(left.IsAhead);
         var s = PlanetOverlayState.Build(East, Player(1), null, Now, true);
         Assert.Null(s.Turn);
+        Assert.False(s.IsAhead);
         Assert.EndsWith("sans télémétrie", s.Note);
     }
 

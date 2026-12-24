@@ -176,6 +176,50 @@ public class ScreenPositionTests
         Assert.Equal(2, position.History.Count);
     }
 
+    /// <summary>Capture lente : retient chaque lecture un moment, sans tenir compte de l'arrêt, et compte celles qui se croisent.</summary>
+    private sealed class SlowCapture : IScreenCaptureService
+    {
+        private int _running;
+
+        public int Started;
+        public int MaxTogether;
+
+        public Task<CapturedFrame?> CaptureGameWindowAsync(CancellationToken ct = default) => Task.FromResult<CapturedFrame?>(null);
+
+        public async Task<GameRegionCapture?> CaptureGameRegionAsync(Func<PixelSize, PixelRect> region, CancellationToken ct = default)
+        {
+            Interlocked.Increment(ref Started);
+            var together = Interlocked.Increment(ref _running);
+            MaxTogether = Math.Max(MaxTogether, together);
+            await Task.Delay(50, CancellationToken.None);
+            Interlocked.Decrement(ref _running);
+            return null;
+        }
+    }
+
+    /// <summary>Changer le rythme relance la lecture : l'ancienne boucle finit avant que la nouvelle commence.</summary>
+    [Fact]
+    public async Task Relances_sans_lectures_croisees()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var capture = new SlowCapture();
+        using var service = new ScreenPositionService(capture, new DesignGameTelemetryProfileService(), new DesignPlayerPositionService(new DesignNetworkTimeService()),
+            new DesignSettingsService(), NullLogger<ScreenPositionService>.Instance, TimeProvider.System);
+        await service.SetEnabledAsync(true);
+        foreach (var seconds in new[] { 2, 5, 1 })
+        {
+            var before = Volatile.Read(ref capture.Started);
+            while (Volatile.Read(ref capture.Started) == before)
+            {
+                await Task.Delay(5, token);
+            }
+            await service.SetIntervalAsync(seconds);
+        }
+        await service.SetEnabledAsync(false);
+        Assert.InRange(capture.Started, 3, 4);
+        Assert.Equal(1, capture.MaxTogether);
+    }
+
     [Fact]
     public void Trajet_un_point_tous_les_100_m()
     {

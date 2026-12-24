@@ -1,16 +1,17 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
+using StarXelem.Services;
 using StarXelem.Services.Planet.Map;
 
 namespace StarXelem.ViewModels;
 
-/// <summary>Sous-étape 6c : rochers un par un de près, et arrivée depuis l'écran Minage (« Voir sur la carte »).</summary>
+/// <summary>Rochers un par un de près, et arrivée depuis l'écran Minage (« Voir sur la carte »).</summary>
 public partial class PlanetMapTabViewModel
 {
     /// <summary>Au-delà, les rochers des vues précédentes sont oubliés.</summary>
     private const int MaxDetailedClusters = 20_000;
 
-    private (PlanetMapData Data, Task<PlanetRockDetails> Details)? _details;
+    private (PlanetMapData Data, RetryableLazy<PlanetRockDetails> Details)? _details;
 
     /// <summary>Rochers des amas vus de près ; null tant qu'aucun n'a été demandé.</summary>
     [ObservableProperty]
@@ -20,23 +21,24 @@ public partial class PlanetMapTabViewModel
     partial void OnTilesChanged(PlanetMapTiles? value) => DetailRocks = null;
 
     /// <summary>Calcule en tâche de fond les rochers des amas que la carte montre de près.</summary>
-    public async Task ShowRocksAsync(IReadOnlyList<PlanetMapCluster> clusters)
+    /// <returns>Faux si le calcul a échoué ou ne vaut plus (autre version du jeu) : la carte pourra le redemander.</returns>
+    public async Task<bool> ShowRocksAsync(IReadOnlyList<PlanetMapCluster> clusters)
     {
         if (Tiles?.Data is not { } data)
         {
-            return;
+            return false;
         }
         try
         {
             if (_details?.Data != data)
             {
-                _details = (data, Task.Run(() => new PlanetRockDetails(data.Terrain, data.Catalog)));
+                _details = (data, new RetryableLazy<PlanetRockDetails>(() => Task.Run(() => new PlanetRockDetails(data.Terrain, data.Catalog))));
             }
-            var details = await _details.Value.Details;
+            var details = await _details.Value.Details.GetAsync();
             var found = await Task.Run(() => details.Compute(clusters));
             if (Tiles?.Data != data)
             {
-                return;
+                return false;
             }
             if (DetailRocks is { } old && old.Count + found.Count > MaxDetailedClusters)
             {
@@ -49,10 +51,12 @@ public partial class PlanetMapTabViewModel
                 merged[key] = rocks;
             }
             DetailRocks = merged;
+            return true;
         }
         catch (Exception e)
         {
             _logger.LogError(e, "Calcul des rochers de la vue impossible");
+            return false;
         }
     }
 

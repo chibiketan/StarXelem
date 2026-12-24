@@ -7,7 +7,7 @@ namespace StarXelem.Services.Planet;
 /// planète (celui des listes de StarXelem et de la ligne <c>Zone: nyx1 Pos:</c> de la console), et retour.
 /// </summary>
 /// <remarks>
-/// <c>planète = R(axe, −θ(t)) · (root − centre)</c>, avec <c>θ(t) = θ_ref + 360° × (t − t_ref) / période</c> (note d'implémentation, § 4.2).
+/// <c>planète = R(axe, −θ(t)) · (root − centre)</c>, avec <c>θ(t) = θ_ref + 360° × (t − t_ref) / période</c>.
 /// Le centre, l'axe et la période sont lus dans le p4k (<see cref="Read"/>) ; l'angle de départ ne figure pas dans les données : il est
 /// mesuré en jeu (<see cref="Nyx1ThetaRefDeg"/>).
 /// </remarks>

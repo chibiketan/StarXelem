@@ -2,12 +2,12 @@ using StarXelem.Services.Mining;
 
 namespace StarXelem.Services.Planet.Map;
 
-/// <summary>Cap et distance dans le repère de la planète (note d'implémentation, § 10), comme la boussole et les marqueurs du HUD.</summary>
+/// <summary>Cap et distance dans le repère de la planète, comme la boussole et les marqueurs du HUD.</summary>
 public static class PlanetMapGeo
 {
     /// <summary>
     /// Cap de a vers b, en degrés de 0 à 360 : <c>est = normalise(−â.y, â.x, 0)</c>, <c>nord = â × est</c>,
-    /// <c>cap = atan2(b̂ · est, b̂ · nord)</c>. Recopié de <c>reperes.py</c>, vérifié en jeu.
+    /// <c>cap = atan2(b̂ · est, b̂ · nord)</c>. Vérifié en jeu.
     /// </summary>
     public static double Heading(double ax, double ay, double az, double bx, double by, double bz)
     {
@@ -128,9 +128,15 @@ public sealed record PlanetMapMineralInfo(string Key, int Signature);
 /// <summary>Choix de la signature des rochers de Nyx I parmi les rochers minables du p4k.</summary>
 public static class PlanetRockSignatures
 {
+    /// <summary>Signature de tous les rochers à miner à pied, sur Nyx I comme ailleurs.</summary>
+    public const int Fps = 3000;
+
+    /// <summary>Signature de tous les rochers à miner en véhicule, sur Nyx I comme ailleurs.</summary>
+    public const int GroundVehicle = 4000;
+
     /// <summary>
-    /// Signature par minerai : celle d'un rocher V5 (entité <c>…_v5</c>, propre à Nyx I) s'il en existe un, sinon celle du premier rocher trouvé
-    /// (les rochers à pied et pour véhicule gardent 3000 et 4000).
+    /// Signature par minerai : celle du rocher propre à Nyx I (<see cref="MineralSignatureSelection.IsNyx1Rock"/>) s'il en existe un, sinon celle du
+    /// premier rocher trouvé.
     /// </summary>
     public static IReadOnlyList<PlanetMapMineralInfo> Pick(IEnumerable<MineableRockSignature> rocks, IEnumerable<string> keys)
     {
@@ -139,9 +145,7 @@ public static class PlanetRockSignatures
         foreach (var key in keys)
         {
             var candidates = all.Where(r => string.Equals(r.Signature.MineralKey, key, StringComparison.OrdinalIgnoreCase)).ToList();
-            var chosen = candidates.FirstOrDefault(r => r.RecordName.EndsWith("_v5", StringComparison.OrdinalIgnoreCase))
-                         ?? candidates.FirstOrDefault(r => r.RecordName.Contains("_v5", StringComparison.OrdinalIgnoreCase))
-                         ?? candidates.FirstOrDefault();
+            var chosen = candidates.FirstOrDefault(r => MineralSignatureSelection.IsNyx1Rock(r.RecordName)) ?? candidates.FirstOrDefault();
             if (chosen is not null)
             {
                 result.Add(new PlanetMapMineralInfo(key, chosen.Signature.BaseSignature));

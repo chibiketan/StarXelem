@@ -408,7 +408,7 @@
                                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasComputedFooter}">
                                         <TextBlock Classes="pm-cap" VerticalAlignment="Center" Text="{Binding ComputedFooter}" />
                                         <Button Grid.Column="1" Classes="sx small" Margin="12,0,0,0" Command="{Binding RecomputeCommand}" IsEnabled="{Binding CanStart}"
-                                                ToolTip.Tip="Refaire le calcul de tous les minerais (quelques minutes)">
+                                                ToolTip.Tip="Refaire le calcul de tous les minerais (une à quelques minutes selon le PC)">
                                             <StackPanel Orientation="Horizontal" Spacing="7">
                                                 <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.RefreshIcon}" /></Viewbox>
                                                 <TextBlock Text="Recalculer" VerticalAlignment="Center" />

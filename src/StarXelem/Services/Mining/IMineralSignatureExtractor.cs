@@ -15,7 +15,10 @@ public static class MineralSignatureSelection
 {
     public const string Nyx1 = "Nyx I";
 
-    public static bool IsNyx1Rock(string recordName) => recordName.EndsWith("_v5", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Fin du nom des rochers propres à Nyx I, seule planète V5 du jeu (<c>MineableRock_SurfaceLegendary_Savrilium_v5</c>).</summary>
+    public const string Nyx1RockSuffix = "_v5";
+
+    public static bool IsNyx1Rock(string recordName) => recordName.EndsWith(Nyx1RockSuffix, StringComparison.OrdinalIgnoreCase);
 
     public static IReadOnlyList<MineralBaseSignature> Select(IEnumerable<MineableRockSignature> rocks)
     {

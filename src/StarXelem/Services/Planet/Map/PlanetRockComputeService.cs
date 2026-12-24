@@ -6,6 +6,12 @@ namespace StarXelem.Services.Planet.Map;
 /// <summary>Calcul des rochers de Nyx I en tâche de fond (cellules gagnantes, placement, confiance), minerai par minerai.</summary>
 public sealed class PlanetRockComputeService : IPlanetRockComputeService
 {
+    /// <summary>Cellules placées à la fois pour un minerai.</summary>
+    private const int CellsPerBatch = 1 << 16;
+
+    /// <summary>Comme <see cref="CellsPerBatch"/> pour les petits cristaux (niveau 7 et plus), qui ont jusqu'à 340 points par cellule.</summary>
+    private const int SmallRockCellsPerBatch = 1 << 13;
+
     private readonly IPlanetMapDataService _dataService;
     private readonly IPlanetMapStore _store;
     private readonly ILogger<PlanetRockComputeService> _logger;
@@ -85,6 +91,7 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
     {
         var sw = Stopwatch.StartNew();
         string? current = null;
+        var requestedVersion = _dataService.CurrentVersion;
         try
         {
             var data = await _dataService.GetAsync(token).ConfigureAwait(false)
@@ -94,14 +101,12 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
             var draws = PlanetDistributionThresholds.Compute(terrain.Data, data.Catalog);
             var minerals = PlanetMineral.FromDraws(draws, data.Catalog);
             var summary = await _store.GetSummaryAsync(token).ConfigureAwait(false);
-            var finished = summary.Minerals
-                .Where(m => !recomputeAll && m.GameVersion.Key == version.Key && m.Status is PlanetMineralStatus.Done or PlanetMineralStatus.Skipped)
-                .Select(m => m.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var todo = minerals.Where(m => !finished.Contains(m.Key)).ToList();
+            var finished = summary.FinishedMinerals(version);
+            var todo = minerals.Where(m => recomputeAll || !finished.Contains(m.Key)).ToList();
             var doneKeys = new List<string>();
             var doneBefore = minerals.Count - todo.Count;
 
-            // estimation : durée relative de l'étape 4, recalée sur la vitesse mesurée
+            // temps restant : durée relative de chaque minerai, recalée sur la vitesse de ce PC
             var remainingCost = PlanetMineral.PreparationCost + todo.Sum(m => m.Cost);
             var doneCost = 0.0;
             void Report()
@@ -118,11 +123,7 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
             }
 
             var placement = new PlanetRockPlacement(terrain, data.Catalog) { MaxParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
-            // les signatures ne changent pas tant que la version du jeu est la même : les relire garderait environ 730 Mo en mémoire
-            var infos = summary.ContextVersion?.Key == version.Key && summary.MineralInfos.Count > 0
-                ? summary.MineralInfos
-                : await data.MineralInfosAsync(minerals).ConfigureAwait(false);
-            await _store.SaveContextAsync(version, terrain.Radius, data.Frame, data.MapPlaces(), data.MapModels(placement, minerals), infos, token).ConfigureAwait(false);
+            await _store.SaveContextAsync(await data.ContextAsync(placement, minerals, summary).ConfigureAwait(false), token).ConfigureAwait(false);
             var tags = new PlanetBiomeTags(terrain, data.Catalog);
             var winners = PlanetCellWinners.ComputeSet(terrain, draws, data.Catalog.ResourceZones(data.Terrain.Data.Ale), tags,
                 placement.CellFilter(todo.SelectMany(m => m.Draws)), token);
@@ -149,7 +150,7 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
                     _logger.LogError(e, "Échec du calcul des rochers de {Mineral}", mineral.Key);
                     await _store.MarkMineralAsync(new PlanetMineralRecord(mineral.Key, version, PlanetMineralStatus.Failed, DateTime.UtcNow, 0, 0, 0, e.Message),
                         CancellationToken.None).ConfigureAwait(false);
-                    LastFailure = new PlanetComputeFailure(mineral.Key, e.Message);
+                    LastFailure = new PlanetComputeFailure(mineral.Key, e.Message, version);
                     return;
                 }
                 doneKeys.Add(mineral.Key);
@@ -167,7 +168,7 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
         catch (Exception e)
         {
             _logger.LogError(e, "Échec de la préparation du calcul des rochers");
-            LastFailure = new PlanetComputeFailure(current ?? "", e.Message);
+            LastFailure = new PlanetComputeFailure(current ?? "", e.Message, requestedVersion);
         }
         finally
         {
@@ -190,12 +191,6 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
     internal static (PlanetMineralRecord Record, List<PlanetMapCluster> Clusters) ComputeMineral(PlanetRockPlacement placement,
         IReadOnlyList<PlanetWinningCell> cells, PlanetMineral mineral, PlanetGameVersion version, CancellationToken token) =>
         ComputeMineral(placement, _ => cells, mineral, version, token);
-
-    /// <summary>Cellules placées à la fois pour un minerai.</summary>
-    private const int CellsPerBatch = 1 << 16;
-
-    /// <summary>Comme <see cref="CellsPerBatch"/> pour les petits cristaux (niveau 7 et plus), qui ont jusqu'à 340 points par cellule.</summary>
-    private const int SmallRockCellsPerBatch = 1 << 13;
 
     /// <param name="cellsOf">Cellules gagnées par une distribution (celles des autres sont ignorées).</param>
     internal static (PlanetMineralRecord Record, List<PlanetMapCluster> Clusters) ComputeMineral(PlanetRockPlacement placement,

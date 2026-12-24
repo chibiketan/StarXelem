@@ -7,12 +7,13 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using StarXelem.Services.Mining;
 using StarXelem.Services.Planet;
 using StarXelem.Services.Planet.Map;
 
 namespace StarXelem.ViewModels;
 
-/// <summary>Sous-étape 6b : menu « Couches », filtres du panneau de droite et amas dessinés sur la carte.</summary>
+/// <summary>Menu « Couches », filtres du panneau de droite et amas dessinés sur la carte.</summary>
 public partial class PlanetMapTabViewModel
 {
     /// <summary>Minerai trouvé en jeu, mais dont des amas prévus étaient vides (défaut signalé au studio, STARC-227257) : bandeau d'avertissement.</summary>
@@ -26,7 +27,7 @@ public partial class PlanetMapTabViewModel
 
     private readonly Dictionary<string, IReadOnlyList<PlanetMapCluster>> _clusters = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _checkedMinerals = new(StringComparer.OrdinalIgnoreCase);
-    private Dictionary<string, string> _miningTypes = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, MiningKind> _miningKinds = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, int[]> _sizeIndices = [];
     private bool _refreshPosted;
     private int _refreshVersion;
@@ -234,8 +235,9 @@ public partial class PlanetMapTabViewModel
             var all = await _signatures.GetAllAsync(cancellationToken);
             _mineralNames = all.GroupBy(s => s.MineralKey, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First().MineralName, StringComparer.OrdinalIgnoreCase);
-            _miningTypes = all.GroupBy(s => s.MineralKey, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First().MiningType, StringComparer.OrdinalIgnoreCase);
+            _miningKinds = all.GroupBy(s => s.MineralKey, StringComparer.OrdinalIgnoreCase)
+                .Where(g => Enum.TryParse<MiningKind>(g.First().MiningType, out _))
+                .ToDictionary(g => g.Key, g => Enum.Parse<MiningKind>(g.First().MiningType), StringComparer.OrdinalIgnoreCase);
         }
         catch (Exception e)
         {
@@ -243,25 +245,21 @@ public partial class PlanetMapTabViewModel
         }
     }
 
-    /// <summary>Type de minage d'un minerai : celui de la base, sinon déduit de la signature de Nyx I (3000 à pied, 4000 pour véhicule).</summary>
-    private string MiningTypeOf(string key)
-    {
-        if (_miningTypes.TryGetValue(key, out var t) && t.Length > 0)
-        {
-            return t;
-        }
-        return _summary.MineralInfos.FirstOrDefault(i => string.Equals(i.Key, key, StringComparison.OrdinalIgnoreCase))?.Signature switch
-        {
-            3000 => "Fps",
-            4000 => "GroundVehicle",
-            _ => "ShipOrSurface",
-        };
-    }
+    /// <summary>Type de minage d'un minerai : celui de la base, sinon déduit de la signature de Nyx I.</summary>
+    private MiningKind MiningKindOf(string key) =>
+        _miningKinds.TryGetValue(key, out var kind)
+            ? kind
+            : _summary.MineralInfos.FirstOrDefault(i => string.Equals(i.Key, key, StringComparison.OrdinalIgnoreCase))?.Signature switch
+            {
+                PlanetRockSignatures.Fps => MiningKind.Fps,
+                PlanetRockSignatures.GroundVehicle => MiningKind.GroundVehicle,
+                _ => MiningKind.ShipOrSurface,
+            };
 
-    private static string KindLabel(string miningType) => miningType switch
+    private static string KindLabel(MiningKind kind) => kind switch
     {
-        "Fps" => "minerai à pied",
-        "GroundVehicle" => "minerai pour véhicule",
+        MiningKind.Fps => "minerai à pied",
+        MiningKind.GroundVehicle => "minerai pour véhicule",
         _ => "minerai de vaisseau",
     };
 
@@ -289,9 +287,12 @@ public partial class PlanetMapTabViewModel
         LayerGroups.Clear();
         LayerGroupsLeft.Clear();
         LayerGroupsRight.Clear();
-        foreach (var (type, label) in new[] { ("ShipOrSurface", "Minerais de vaisseau"), ("Fps", "Minerais à pied"), ("GroundVehicle", "Minerais pour véhicule") })
+        foreach (var (kind, label) in new[]
+                 {
+                     (MiningKind.ShipOrSurface, "Minerais de vaisseau"), (MiningKind.Fps, "Minerais à pied"), (MiningKind.GroundVehicle, "Minerais pour véhicule"),
+                 })
         {
-            var items = keys.Where(k => MiningTypeOf(k) == type)
+            var items = keys.Where(k => MiningKindOf(k) == kind)
                 .Select(k =>
                 {
                     var item = new PlanetLayerItemViewModel(k, MineralName(k), MineralColor(k));
@@ -319,7 +320,7 @@ public partial class PlanetMapTabViewModel
             {
                 var group = new PlanetLayerGroupViewModel(label, items);
                 LayerGroups.Add(group);
-                (type == "ShipOrSurface" ? LayerGroupsLeft : LayerGroupsRight).Add(group);
+                (kind == MiningKind.ShipOrSurface ? LayerGroupsLeft : LayerGroupsRight).Add(group);
             }
         }
         ScheduleRefresh();
@@ -350,16 +351,9 @@ public partial class PlanetMapTabViewModel
     }
 
     /// <summary>Recharge les amas d'un minerai (nouveau calcul enregistré).</summary>
-    private void InvalidateClusters(string? key)
+    private void InvalidateClusters(string key)
     {
-        if (key is null)
-        {
-            _clusters.Clear();
-        }
-        else
-        {
-            _clusters.Remove(key);
-        }
+        _clusters.Remove(key);
         ScheduleRefresh();
     }
 

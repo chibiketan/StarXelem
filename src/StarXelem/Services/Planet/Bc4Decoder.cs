@@ -4,8 +4,7 @@ namespace StarXelem.Services.Planet;
 /// Décodeur d'un canal BC4 (blocs de 8 octets : deux extrêmes, puis 16 index de 3 bits).
 /// </summary>
 /// <remarks>
-/// Copie exacte de <c>bc.py</c> (scripts Python de la simulation de Nyx I) : la palette est calculée en simple précision,
-/// pour retrouver au bit près les valeurs de référence. Une texture à deux canaux (format BC5, comme les <c>_data.dds</c>
+/// La palette est calculée en simple précision, pour retrouver au bit près les valeurs de référence des tests. Une texture à deux canaux (format BC5, comme les <c>_data.dds</c>
 /// des écosystèmes) se lit avec un pas de 16 octets et un décalage de 0 (premier canal) ou de 8 (second canal).
 /// </remarks>
 public static class Bc4Decoder

@@ -1,3 +1,5 @@
+using StarXelem.Services.Mining;
+
 namespace StarXelem.Services.Planet.Map;
 
 /// <summary>Données de Nyx I lues dans le p4k sélectionné, partagées par le fond de carte et le calcul des rochers.</summary>
@@ -9,7 +11,7 @@ namespace StarXelem.Services.Planet.Map;
 /// <param name="Frame">Centre et rotation de la planète dans le repère du système.</param>
 /// <param name="LandA">Pente de l'ajustement de l'altitude des terres (altitude = a·E + b, E : altitude brute de la carte globale).</param>
 /// <param name="LandB">Ordonnée à l'origine de ce même ajustement, en mètres.</param>
-/// <param name="RockSignatures">Signatures des rochers du p4k, lues seulement si on les demande (voir <see cref="MineralInfosAsync"/>).</param>
+/// <param name="RockSignatures">Signatures des rochers du p4k, lues seulement si on les demande (voir <see cref="ContextAsync"/>).</param>
 public sealed record PlanetMapData(
     PlanetGameVersion GameVersion,
     PlanetFileSource Source,
@@ -19,7 +21,7 @@ public sealed record PlanetMapData(
     PlanetFrame Frame,
     double LandA,
     double LandB,
-    Lazy<Task<IReadOnlyList<StarXelem.Services.Mining.MineableRockSignature>>> RockSignatures)
+    RetryableLazy<IReadOnlyList<MineableRockSignature>> RockSignatures)
 {
     /// <summary>Vrai si le point est sous le niveau de l'eau, d'après la carte globale (comme le masque des terres du calcul).</summary>
     public bool IsWater(UnitVector p)
@@ -37,19 +39,25 @@ public sealed record PlanetMapData(
         return LandA * e + LandB <= 0;
     }
 
-    /// <summary>
-    /// Signature d'un rocher de chaque minerai sur Nyx I (rochers V5 d'abord). La lecture parcourt toutes les entités du p4k, qui restent ensuite en
-    /// mémoire (environ 730 Mo) : ne l'appeler que si la base de la carte n'a pas encore les signatures de cette version du jeu.
-    /// </summary>
-    public async Task<IReadOnlyList<PlanetMapMineralInfo>> MineralInfosAsync(IReadOnlyList<PlanetMineral> minerals) =>
-        PlanetRockSignatures.Pick(await RockSignatures.Value.ConfigureAwait(false), minerals.Select(m => m.Key));
+    /// <summary>Contexte à enregistrer avec les amas : lieux, repère, modèles de rochers et signatures.</summary>
+    /// <param name="summary">
+    /// Contenu actuel de la base. Ses signatures sont reprises si elles viennent de la même version du jeu : les relire parcourt toutes les entités du
+    /// p4k, qui restent ensuite en mémoire (environ 730 Mo).
+    /// </param>
+    public async Task<PlanetMapContext> ContextAsync(PlanetRockPlacement placement, IReadOnlyList<PlanetMineral> minerals, PlanetMapSummary summary)
+    {
+        var infos = summary.ContextVersion?.Key == GameVersion.Key && summary.MineralInfos.Count > 0
+            ? summary.MineralInfos
+            : PlanetRockSignatures.Pick(await RockSignatures.GetAsync().ConfigureAwait(false), minerals.Select(m => m.Key));
+        return new PlanetMapContext(GameVersion, Terrain.Radius, Frame, MapPlaces(), MapModels(placement, minerals), infos);
+    }
 
     /// <summary>Lieux à enregistrer dans la base de la carte (nom affiché, réglage, hub).</summary>
     public IReadOnlyList<PlanetMapPlace> MapPlaces() =>
         Places.Select(p => new PlanetMapPlace(p.DisplayName, p.Preset?.Name ?? "", p.IsVisibleOnStarmap, p.X, p.Y, p.Z)).ToList();
 
     /// <summary>Modèles de rochers qui portent au moins un minerai.</summary>
-    public IReadOnlyList<PlanetMapRockModel> MapModels(PlanetRockPlacement placement, IReadOnlyList<PlanetMineral> minerals) =>
+    private static IReadOnlyList<PlanetMapRockModel> MapModels(PlanetRockPlacement placement, IReadOnlyList<PlanetMineral> minerals) =>
         placement.Models.SelectMany(m => m)
             .Where(m => minerals.Any(x => x.Draws.Any(d => PlanetRockPlacement.Carries(m.Asset, d.Distribution))))
             .Select(m => new PlanetMapRockModel(m.Index, m.Asset.Name, m.Asset.Size, m.Asset.RandomScaleMin, m.Asset.RandomScaleMax))

@@ -14,13 +14,19 @@ namespace StarXelem.ViewModels;
 /// <summary>Ligne « Rochers par modèle » de la fiche d'un amas.</summary>
 public sealed record PlanetModelRow(string Count, string Size, string Model, string Scu);
 
-/// <summary>Sous-étape 6b : fiche de l'amas choisi, cible, position du joueur et recherche d'un lieu.</summary>
+/// <summary>Fiche de l'amas choisi, cible, position du joueur et recherche d'un lieu.</summary>
 public partial class PlanetMapTabViewModel
 {
-    /// <summary>Âge au-delà duquel la position passe en Attention.</summary>
-    private static readonly TimeSpan OldPosition = TimeSpan.FromSeconds(60);
+    /// <summary>Déplacement, en mètres, à partir duquel une position lue à l'écran met à jour la fiche affichée.</summary>
+    private const double SelectionStep = 10;
 
     private DispatcherTimer? _ageTimer;
+
+    /// <summary>Position avec laquelle la fiche a été remplie.</summary>
+    private PlayerPosition? _selectionPlayer;
+
+    /// <summary>Fin de l'affichage de <see cref="PositionError"/>.</summary>
+    private DateTime _errorUntil;
 
     /// <summary>Onglet du panneau de droite : vrai pour « Amas », faux pour « Filtres ».</summary>
     [ObservableProperty]
@@ -200,7 +206,7 @@ public partial class PlanetMapTabViewModel
             var n = filter.RocksOf(c);
             var other = ApplyRule ? c.Rocks : c.RocksWithRule;
             var name = MineralName(c.Mineral);
-            CardCaption = $"{name} · {KindLabel(MiningTypeOf(c.Mineral))}";
+            CardCaption = $"{name} · {KindLabel(MiningKindOf(c.Mineral))}";
             CardTitle = n == 1 ? "1 rocher prévu" : $"{n} rochers prévus";
             ConfidenceBadge = c.Confidence switch
             {
@@ -320,12 +326,6 @@ public partial class PlanetMapTabViewModel
 
     public bool HasScreenHint => ScreenHint.Length > 0;
 
-    /// <summary>Déplacement, en mètres, à partir duquel une position lue à l'écran met à jour la fiche affichée.</summary>
-    private const double SelectionStep = 10;
-
-    /// <summary>Position avec laquelle la fiche a été remplie.</summary>
-    private PlayerPosition? _selectionPlayer;
-
     /// <summary>Bandeau de position (en haut à gauche de la carte).</summary>
     [ObservableProperty]
     private string _positionBanner = "Pas encore de position";
@@ -342,8 +342,6 @@ public partial class PlanetMapTabViewModel
     private string _positionError = "";
 
     public bool HasPositionError => PositionError.Length > 0;
-
-    private DateTime _errorUntil;
 
     private void InitPosition()
     {
@@ -408,7 +406,7 @@ public partial class PlanetMapTabViewModel
             return;
         }
         var age = _ntp.Correct(DateTime.UtcNow) - p.Utc;
-        IsPositionOld = age > OldPosition;
+        IsPositionOld = age > PlayerPosition.OldAfter;
         if (p.Source == PlayerPositionSource.Screen)
         {
             PositionBanner = $"Position lue à l'écran il y a {FormatDuration(age < TimeSpan.Zero ? TimeSpan.Zero : age)}";

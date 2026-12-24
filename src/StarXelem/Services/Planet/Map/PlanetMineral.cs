@@ -6,24 +6,29 @@ namespace StarXelem.Services.Planet.Map;
 public sealed record PlanetMineral(string Key, string ResourceGuid, IReadOnlyList<PlanetDistributionDraw> Draws)
 {
     /// <summary>
-    /// Durée relative du calcul : secondes mesurées le 2026-12-23 en Release sur 32 fils (LIVE 5.0.205.33738), pour estimer le temps restant.
-    /// Un minerai inconnu compte pour 6.
+    /// Durée relative du calcul : secondes mesurées le 2026-12-24 en Release sur 32 fils (LIVE 5.0.205.51942), pour estimer le temps restant.
+    /// Un minerai inconnu compte pour <see cref="UnknownCost"/>.
     /// </summary>
     private static readonly Dictionary<string, double> Costs = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["gold"] = 9, ["bexalite"] = 9.5, ["titanium"] = 6.2, ["torite"] = 5.9, ["aslarite"] = 5.5, ["agricium"] = 6.5, ["laranite"] = 6.6,
-        ["hephaestanite"] = 10, ["tin"] = 10.8, ["copper"] = 11.8, ["aluminum"] = 11.3, ["quartz"] = 11.7, ["savrilium"] = 2, ["glacosite"] = 62,
-        ["feynmaline"] = 62, ["aphorite"] = 1.2, ["dolivine"] = 50, ["sadaryx"] = 0.1, ["beryl"] = 0.6,
+        ["gold"] = 2.4, ["bexalite"] = 2.2, ["titanium"] = 1.6, ["torite"] = 1.4, ["aslarite"] = 1.4, ["agricium"] = 1.3, ["laranite"] = 1.7,
+        ["hephaestanite"] = 2.3, ["tin"] = 2.4, ["copper"] = 3, ["aluminum"] = 2.7, ["quartz"] = 3, ["savrilium"] = 0.4, ["glacosite"] = 6.8,
+        ["feynmaline"] = 6.9, ["aphorite"] = 0.5, ["dolivine"] = 5.3, ["sadaryx"] = 0.1, ["beryl"] = 0.2,
     };
+
+    private const double UnknownCost = 2;
 
     /// <summary>Durée relative de tous les minerais connus, tant que ceux de la version du jeu ne sont pas lus.</summary>
     public static double KnownCost => Costs.Values.Sum();
 
     /// <summary>Durée relative de la préparation (lecture du catalogue et cellules gagnantes), dans la même unité que <see cref="Cost"/>.</summary>
-    public const double PreparationCost = 15;
+    public const double PreparationCost = 11;
 
     /// <summary>Durée relative du calcul de ce minerai.</summary>
-    public double Cost => Costs.GetValueOrDefault(Key, 6);
+    public double Cost => CostOf(Key);
+
+    /// <summary>Durée relative du calcul d'un minerai, d'après sa clé.</summary>
+    public static double CostOf(string key) => Costs.GetValueOrDefault(key, UnknownCost);
 
     /// <summary>Durée probable sur ce PC, avant toute mesure : le calcul occupe tous les fils du processeur sauf un.</summary>
     public static TimeSpan Estimate(double cost) => TimeSpan.FromSeconds(cost * 31 / Math.Clamp(Environment.ProcessorCount - 1, 1, 31));

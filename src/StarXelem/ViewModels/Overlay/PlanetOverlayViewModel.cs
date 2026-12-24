@@ -71,7 +71,7 @@ public sealed partial class PlanetOverlayViewModel : ObservableObject, IDisposab
 
     public bool HasCompass => State.Turn is not null;
 
-    public bool IsAhead => State.TurnText.StartsWith("Droit", StringComparison.Ordinal);
+    public bool IsAhead => State.IsAhead;
 
     public bool IsTurnRight => State.Turn > 0 && !IsAhead;
 

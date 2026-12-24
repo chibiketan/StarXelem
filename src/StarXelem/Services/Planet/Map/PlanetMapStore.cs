@@ -110,9 +110,9 @@ public sealed class PlanetMapStore : IPlanetMapStore
     }
 
     /// <inheritdoc />
-    public async Task SaveContextAsync(PlanetGameVersion version, double radius, PlanetFrame frame, IReadOnlyList<PlanetMapPlace> places, IReadOnlyList<PlanetMapRockModel> models,
-        IReadOnlyList<PlanetMapMineralInfo> mineralInfos, CancellationToken cancellationToken = default)
+    public async Task SaveContextAsync(PlanetMapContext context, CancellationToken cancellationToken = default)
     {
+        var (version, radius, frame, places, models, mineralInfos) = context;
         await using var c = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var tx = (SqliteTransaction)await c.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         foreach (var table in new[] { "Meta", "Place", "RockModel", "MineralInfo" })
@@ -436,8 +436,7 @@ public sealed class DesignPlanetMapStore : IPlanetMapStore
 {
     public Task<PlanetMapSummary> GetSummaryAsync(CancellationToken cancellationToken = default) => Task.FromResult(PlanetMapSummary.Empty);
 
-    public Task SaveContextAsync(PlanetGameVersion version, double radius, PlanetFrame frame, IReadOnlyList<PlanetMapPlace> places, IReadOnlyList<PlanetMapRockModel> models,
-        IReadOnlyList<PlanetMapMineralInfo> mineralInfos, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task SaveContextAsync(PlanetMapContext context, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     public Task SaveMineralAsync(PlanetMineralRecord record, IReadOnlyList<PlanetMapCluster> clusters, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;

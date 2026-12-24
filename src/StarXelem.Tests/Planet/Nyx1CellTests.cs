@@ -20,7 +20,7 @@ public class Nyx1CellTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
         foreach (var r in rows)
         {
             var i = int.Parse(r["index"]);
-            Assert.Equal(r["type"], draws[i].Distribution.DistType);
+            Assert.Equal(PlanetAle.ParseKind(r["type"]), draws[i].Distribution.Kind);
             Assert.Equal(Num(r["seuil"]), draws[i].Threshold);
         }
     }

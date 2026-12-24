@@ -170,7 +170,7 @@ public class Nyx1ReferenceTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
             var r = rows[i];
             var z = zones[i];
             Assert.Equal(r["ressource"], z.ResourceName);
-            Assert.Equal(r["type"], z.Distribution.DistType);
+            Assert.Equal(PlanetAle.ParseKind(r["type"]), z.Distribution.Kind);
             Assert.Equal(r["nom"], z.Distribution.Name);
             Assert.Equal(int.Parse(r["id"]), z.ZoneId);
             Assert.Equal(int.Parse(r["debut"]), z.Start);

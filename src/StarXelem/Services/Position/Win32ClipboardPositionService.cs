@@ -120,7 +120,15 @@ public sealed class Win32ClipboardPositionService : PlayerPositionServiceBase
                 var pcUtc = DateTime.UtcNow;
                 try
                 {
-                    Process(ReadClipboardText(hwnd), pcUtc);
+                    if (TryReadClipboardText(hwnd, out var text))
+                    {
+                        Process(text, pcUtc);
+                    }
+                    else
+                    {
+                        _logger.LogWarning("Presse-papiers occupé par une autre application : copie non lue.");
+                        RejectCopy("une autre application occupait le presse-papiers. Si c'était /showlocation, recopiez la réponse.");
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -138,10 +146,17 @@ public sealed class Win32ClipboardPositionService : PlayerPositionServiceBase
     }
 
     /// <summary>Texte Unicode du presse-papiers ; une autre application peut le tenir ouvert un instant : on réessaie pendant 250 ms.</summary>
-    private static string? ReadClipboardText(IntPtr owner)
+    /// <param name="text">Texte lu, ou null si le presse-papiers contient autre chose.</param>
+    /// <returns>Faux si le presse-papiers est resté occupé.</returns>
+    private static bool TryReadClipboardText(IntPtr owner, out string? text)
     {
-        for (var i = 0; i < 50 && !OpenClipboard(owner); i++)
+        text = null;
+        for (var i = 0; !OpenClipboard(owner); i++)
         {
+            if (i == 50)
+            {
+                return false;
+            }
             Thread.Sleep(5);
         }
         try
@@ -149,12 +164,13 @@ public sealed class Win32ClipboardPositionService : PlayerPositionServiceBase
             var handle = GetClipboardData(CF_UNICODETEXT);
             if (handle == IntPtr.Zero)
             {
-                return null;
+                return true;
             }
             var p = GlobalLock(handle);
             try
             {
-                return p == IntPtr.Zero ? null : Marshal.PtrToStringUni(p);
+                text = p == IntPtr.Zero ? null : Marshal.PtrToStringUni(p);
+                return true;
             }
             finally
             {
