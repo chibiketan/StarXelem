@@ -2,6 +2,22 @@
 
 Étude du 2026-12-23. **Les pistes 1 et 2 ont été codées le même jour**, au début de l'étape 8 ; les autres restent des idées, rien n'est décidé.
 
+## Accélération du 2026-12-24
+
+Après la revue de code de la PR 24, le placement des rochers a été revu, sans changer aucun résultat. Mesuré en Release avec le vrai service de calcul, une base temporaire et le même PC :
+
+| | Avant | Après |
+|---|---|---|
+| Durée, 19 minerais | environ 4 min 50 | **56 s** |
+| dont glacosite, feynmaline et dolivine | 170 s | 19 s |
+| Mémoire au plus haut, signatures à lire | 3,3 Go | 3,5 Go |
+
+- Le tirage qui supprime la plupart des points ne dépend pas du terrain : il est fait en premier, avant tout calcul d'altitude.
+- Pour la confiance, chaque variante s'arrête au premier rocher trouvé dans la cellule.
+- Les tuiles de la couche intermédiaire déjà lues sont gardées par chaque fil (`MediumTileCache`).
+
+Les 1 616 867 amas, les 1 794 lieux et les 44 modèles sont identiques à ceux de l'ancien calcul, sur toutes les colonnes. Les durées annoncées à l'écran sont recalées sur ces mesures.
+
 ## Résultat des pistes 1 et 2
 
 Mesuré en Release sur la planète entière, avec le vrai service de calcul et une base temporaire :

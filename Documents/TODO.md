@@ -39,10 +39,12 @@
     - [ ] Déplacement vertical pur aux propulseurs : il augmente la distance parcourue. L'utilisateur le teste en jeu avant de décider si ce compteur ne garde que le déplacement horizontal.
     - Limite : la télémétrie donne le cap du nez, pas la direction du déplacement ; un vol en crabe ou en marche arrière fausse la position estimée.
 - [x] Alléger le calcul et l'ouverture de la carte de Nyx I (23/12/2026) : 3,3 Go au plus haut au lieu de 13,3 Go, 4 min en Release sur un 7950X, résultats identiques.
-    - [ ] Pistes restantes (mode « en jeu », calculer moins, accélérer) : `2026-12-23-nyx1-pistes-optimisation.md`.
+    - [x] Accélérer le calcul (24/12/2026) : 56 s au lieu d'environ 4 min 50 sur le même PC, 1 616 867 amas identiques.
+    - [ ] Pistes restantes (mode « en jeu », calculer moins) : `2026-12-23-nyx1-pistes-optimisation.md`.
+    - [ ] Revue de code de la PR 24 (`2026-12-24-revue-code-pr24.md`) : lots A et B faits le 24/12/2026 ; lots C (répétitions) et D (découpage des gros fichiers) à faire dans des PR à part.
     - [ ] La version du jeu est identifiée par canal et numéro : passer de LIVE à HOTFIX avec le même numéro (13468618) redemande un calcul complet, alors que les résultats sont identiques.
-- [ ] Étape 8, essai en jeu à deux endroits (écart attendu < 50 m, points en km dans le repère `nyx1`) : A −717,2130 / −701,8611 / 5,9271 (4 cuivres) ; B −706,4640 / −710,1700 / 65,6885 (1 cuivre).
-- [ ] Automatiser la récupération de la position (lecture de l'écran codée le 23/12/2026, suivi validé en jeu le même jour, voir `2026-12-23-nyx1-lecture-position-ecran.md`), car taper `/showlocation` régulièrement est pénible (demande du 23/12/2026). Pistes à comparer :
+- [x] Étape 8, essai en jeu à deux endroits (A fait, B remplacé par le troisième relevé ; écart attendu < 50 m, points en km dans le repère `nyx1`) : A −717,2130 / −701,8611 / 5,9271 (4 cuivres) ; B −706,4640 / −710,1700 / 65,6885 (1 cuivre).
+- [x] Automatiser la récupération de la position (lecture de l'écran codée le 23/12/2026, suivi validé en jeu le même jour, voir `2026-12-23-nyx1-lecture-position-ecran.md`), car taper `/showlocation` régulièrement est pénible (demande du 23/12/2026). Pistes à comparer :
     - lecture de l'écran : l'utilisateur affiche la console (`r_DisplayInfo`), l'application capture la zone et lit les caractères de la position `nyx1` (la capture d'écran et le lecteur ONNX du scan de signatures peuvent servir de base) ;
     - automatisation du clavier : l'application tape la commande à la place de l'utilisateur. Vérifier avant tout que les conditions d'utilisation du jeu et l'anti-triche (Easy Anti-Cheat) l'acceptent : risque de sanction du compte.
 
