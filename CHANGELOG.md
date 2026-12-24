@@ -14,6 +14,7 @@ Version SC : 5.0.0
 
 ### Corrigé
 - Les raccourcis clavier fonctionnent aussi quand le jeu a le focus
+- StarXelem ne plante plus quand on relance le jeu
 
 ## [0.4.2]
 Version SC : 5.0.0
