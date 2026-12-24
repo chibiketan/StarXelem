@@ -4,7 +4,7 @@ Revue du 2026-12-24, sur le commit `6663080` : 146 fichiers, environ 17 900 lign
 
 ## Suite donnée (2026-12-24)
 
-Les **lots A et B** sont faits, dans la PR 24. Le **lot C** est fait ensuite, sur la branche `refactor/carte-lot-c`. Le lot D reste à faire. Les numéros de ligne cités plus bas sont ceux du commit relu.
+Les **lots A et B** sont faits, dans la PR 24. Les **lots C et D** sont faits ensuite, ensemble, sur la branche `refactor/carte-lot-c`. Les numéros de ligne cités plus bas sont ceux du commit relu.
 
 - **Calcul des rochers : 56 s au lieu d'environ 4 min 50**, planète entière, 19 minerais. Les 1 616 867 amas sont identiques à ceux de l'ancien calcul, sur toutes les colonnes.
 - **Carte :** l'image n'est refaite que si la vue, les couches ou les amas changent. Survol de la planète entière avec les 19 minerais (829 125 amas) : 7 ms par mouvement, contre 685 ms pour refaire l'image.
@@ -22,6 +22,13 @@ Les **lots A et B** sont faits, dans la PR 24. Le **lot C** est fait ensuite, su
 - **Vues et rangement (3.9, 4.4, 4.7) :** contrôle `IconLabel`, aide `FindBrush`, `PlanetMapScreenshotScenario`, `SettingNames`, modèle des caractères dans `Resources/`.
 - **Tests (6.3) :** la planète est lue une seule fois, par le code de l'application (`PlanetMapDataLoader`), et les cellules gagnantes sont partagées : 27 s au lieu de 43 s. Deux tests nouveaux sur l'écoute du presse-papiers et les raccourcis.
 - **Petits changements visibles :** l'âge de la position dans le bandeau de la carte est arrondi à la minute inférieure, comme dans l'overlay ; un dénivelé de −0,3 m s'affiche « +0 » et non « −0 ».
+
+### Lot D
+
+- **Carte (4.1) :** `PlanetMapControl` passe de 1 105 à 390 lignes, plus 103 pour la souris. Le dessin est dans `Components/PlanetMap/` : fond, quadrillage, amas et rochers, habillage.
+- **Écran (4.2) :** un ViewModel et une vue par bloc : calcul, couches, filtres, fiche d'amas, position, recherche. `PlanetMapTabViewModel` les relie (288 lignes au lieu de 1 467 en 4 fichiers) et `PlanetMapTabView.axaml` passe de 637 à 225 lignes.
+- **Même affichage :** les mêmes clics rejoués avant et après dans une fenêtre simulée (menu, filtres, curseur, déplacement, zoom, fiche, cible, recherche, rochers de près) donnent 30 images identiques au pixel près. Dans l'application réelle, à 150 % d'échelle Windows, seul le bord du champ de recherche change, d'une fraction de pixel.
+- **Mémoire, lots C et D :** calcul de la planète entière, 1,75 à 1,87 Go au plus haut avec la 0.5.0, 1,86 à 1,93 Go maintenant (deux passages chacun, écart du même ordre qu'entre deux passages). Écran carte : 3 890 Mo avant le lot D, 3 888 Mo après, lecture du p4k comprise.
 
 ## En bref
 

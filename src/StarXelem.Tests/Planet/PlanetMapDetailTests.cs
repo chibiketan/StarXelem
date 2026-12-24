@@ -10,7 +10,7 @@ public class PlanetMapDetailTests
     [InlineData(0.2, 20)]
     [InlineData(0.05, 5)]
     public void Carreaux_du_quadrillage_en_nombres_ronds(double metersPerPixel, double expected) =>
-        Assert.Equal(expected, StarXelem.Components.PlanetMapControl.GridStep(metersPerPixel), 6);
+        Assert.Equal(expected, StarXelem.Components.PlanetMap.PlanetMapGrid.Step(metersPerPixel), 6);
 
     [Fact]
     public void Minerais_de_Nyx_I_tires_des_rochers_v5()

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -12,51 +11,20 @@ using StarXelem.Services.Position.Screen;
 
 namespace StarXelem.ViewModels;
 
-/// <summary>État du panneau de calcul des rochers (maquette, section 6).</summary>
-public enum PlanetComputePanel
-{
-    /// <summary>Tout est calculé pour la version chargée : pas de panneau.</summary>
-    None,
-
-    /// <summary>A : jamais calculé.</summary>
-    ToCompute,
-
-    /// <summary>B : calcul en cours, barre compacte en bas de la carte.</summary>
-    Running,
-
-    /// <summary>C : arrêté, une partie des minerais est finie.</summary>
-    Stopped,
-
-    /// <summary>D : les amas viennent d'une autre version du jeu.</summary>
-    NewVersion,
-
-    /// <summary>E : échec sur un minerai.</summary>
-    Failed,
-
-    /// <summary>F : aucun Data.p4k chargé.</summary>
-    NoP4k,
-}
-
 /// <summary>
-/// Écran « Carte de Nyx I » (maquette A v2, Documents/2026-12-21-maquettes-carte-nyx1.html) : fond de carte, zoom, hubs et calcul des rochers
-/// lancé depuis la carte. Les fichiers partiels portent le reste : <c>.Layers</c> (couches et filtres), <c>.Selection</c> (fiche d'un amas, cible et position
-/// du joueur) et <c>.Details</c> (rochers un par un).
+/// Écran « Carte de Nyx I » (maquette A v2, Documents/2026-12-21-maquettes-carte-nyx1.html) : lit les données de la planète et relie les blocs de l'écran,
+/// qui ont chacun leur ViewModel et leur vue.
 /// </summary>
 public partial class PlanetMapTabViewModel : PageViewModelBase
 {
+    /// <summary>Largeur de la vue centrée sur un lieu cherché, en mètres.</summary>
+    private const double SearchedPlaceWidth = 20_000;
+
     private readonly IPlanetMapDataService _dataService;
     private readonly IPlanetMapStore _store;
-    private readonly IPlanetRockComputeService _compute;
-    private readonly IPlayerPositionService _position;
-    private readonly IScreenPositionService _screenPosition;
-    private readonly INetworkTimeService _ntp;
-    private readonly IMineralSignatureRepository _signatures;
-    private readonly IPlanetTargetService _targetService;
+    private readonly IPlayerPositionService _positionService;
     private readonly IPlanetOverlayService _overlay;
     private readonly ILogger<PlanetMapTabViewModel> _logger;
-    private PlanetMapSummary _summary = PlanetMapSummary.Empty;
-    private IReadOnlyList<string> _mineralKeys = [];
-    private Dictionary<string, string> _mineralNames = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _loadCts;
 
     public PlanetMapTabViewModel(IPlanetMapDataService dataService, IPlanetMapStore store, IPlanetRockComputeService compute, IPlayerPositionService position,
@@ -65,21 +33,27 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
     {
         _dataService = dataService;
         _store = store;
-        _compute = compute;
-        _position = position;
-        _screenPosition = screenPosition;
-        _ntp = ntp;
-        _signatures = signatures;
-        _targetService = targetService;
+        _positionService = position;
         _overlay = overlay;
-        _overlay.IsOpenChanged += (_, _) => IsOverlayOpen = _overlay.IsOpen;
         _logger = logger;
-        InitFilters();
-        _compute.StateChanged += (_, _) => Dispatcher.UIThread.Post(UpdatePanel);
-        _compute.MineralSaved += (_, key) => Dispatcher.UIThread.Post(async () =>
+        Session = new PlanetMapSession(store, signatures, logger);
+        Compute = new PlanetMapComputeViewModel(compute, dataService, Session);
+        Filters = new PlanetMapFiltersViewModel();
+        Layers = new PlanetMapLayersViewModel(Session, Filters, Compute, store, logger);
+        Selection = new PlanetMapSelectionViewModel(Session, Filters, position, targetService);
+        Position = new PlanetMapPositionViewModel(position, screenPosition, ntp);
+        Search = new PlanetMapSearchViewModel(Session);
+        Rocks = new PlanetMapRocksViewModel(logger);
+
+        Compute.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsEmptyHintVisible));
+        Layers.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsEmptyHintVisible));
+        Position.Moved += (_, _) => Selection.Update();
+        Search.PlaceChosen += (_, place) => ShowPlace(place);
+        _overlay.IsOpenChanged += (_, _) => IsOverlayOpen = _overlay.IsOpen;
+        compute.MineralSaved += (_, key) => Dispatcher.UIThread.Post(async () =>
         {
             await RefreshSummaryAsync();
-            InvalidateClusters(key);
+            Layers.InvalidateClusters(key);
         });
         _dataService.CurrentVersionChanged += (_, _) => Dispatcher.UIThread.Post(() =>
         {
@@ -96,105 +70,118 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
 
     protected override string NavIconData => "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14";
 
+    /// <summary>Données communes aux blocs : lieux, rayon, minerais.</summary>
+    public PlanetMapSession Session { get; }
+
+    /// <summary>Panneau de calcul des rochers.</summary>
+    public PlanetMapComputeViewModel Compute { get; }
+
+    /// <summary>Menu « Couches » et amas dessinés.</summary>
+    public PlanetMapLayersViewModel Layers { get; }
+
+    /// <summary>Onglet « Filtres ».</summary>
+    public PlanetMapFiltersViewModel Filters { get; }
+
+    /// <summary>Onglet « Amas » : fiche et cible.</summary>
+    public PlanetMapSelectionViewModel Selection { get; }
+
+    /// <summary>Position du joueur.</summary>
+    public PlanetMapPositionViewModel Position { get; }
+
+    /// <summary>Recherche d'un lieu.</summary>
+    public PlanetMapSearchViewModel Search { get; }
+
+    /// <summary>Rochers un par un, de près.</summary>
+    public PlanetMapRocksViewModel Rocks { get; }
+
     /// <summary>Fond de carte du p4k chargé.</summary>
     [ObservableProperty]
     private PlanetMapTiles? _tiles;
+
+    partial void OnTilesChanged(PlanetMapTiles? value) => Rocks.SetData(value?.Data);
 
     /// <summary>Demande de centrage de la carte (« Centrer sur moi », capture du CLI…).</summary>
     [ObservableProperty]
     private PlanetMapCenterRequest? _centerRequest;
 
-    /// <summary>Lieux de la planète (les hubs sont affichés).</summary>
     [ObservableProperty]
-    private IReadOnlyList<PlanetMapPlace> _places = [];
-
-    /// <summary>Rayon de la planète, en mètres.</summary>
-    [ObservableProperty]
-    private double _radius = 1_000_000;
-
-    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmptyHintVisible))]
     private bool _isLoadingData;
 
-    partial void OnIsLoadingDataChanged(bool value) => UpdateEmptyHint();
+    /// <summary>Aucun minerai coché, et pas de panneau de calcul : « Aucun minerai affiché ».</summary>
+    public bool IsEmptyHintVisible => Compute.Panel == PlanetComputePanel.None && !IsLoadingData && Layers.HasNothingChecked;
 
+    /// <summary>Onglet du panneau de droite : vrai pour « Amas », faux pour « Filtres ».</summary>
     [ObservableProperty]
-    private string _clusterCount = "0 amas affiché";
+    [NotifyPropertyChangedFor(nameof(IsFiltersTab))]
+    private bool _isClusterTab;
 
-    // ------------------------------------------------------------------ panneau de calcul
+    public bool IsFiltersTab => !IsClusterTab;
 
+    /// <summary>L'overlay de guidage est affiché par-dessus le jeu.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasCenterPanel), nameof(IsRunning), nameof(IsToneWarning), nameof(IsToneDanger), nameof(IsToneNeutral))]
-    private PlanetComputePanel _panel = PlanetComputePanel.None;
-
-    /// <summary>Panneau au centre de la carte (tous les états sauf le calcul en cours).</summary>
-    public bool HasCenterPanel => Panel is not (PlanetComputePanel.None or PlanetComputePanel.Running);
-
-    public bool IsRunning => Panel == PlanetComputePanel.Running;
-
-    /// <summary>Tons de la pastille du panneau (accent par défaut).</summary>
-    public bool IsToneWarning => Panel is PlanetComputePanel.Stopped or PlanetComputePanel.NewVersion;
-
-    public bool IsToneDanger => Panel == PlanetComputePanel.Failed;
-
-    public bool IsToneNeutral => Panel == PlanetComputePanel.NoP4k;
-
-    [ObservableProperty]
-    private string _panelTitle = "";
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPanelBadge))]
-    private string _panelBadge = "";
-
-    /// <summary>Badge rouge (échec) plutôt qu'orange.</summary>
-    [ObservableProperty]
-    private bool _isBadgeDanger;
-
-    public bool HasPanelBadge => PanelBadge.Length > 0;
-
-    [ObservableProperty]
-    private string _panelText = "";
-
-    [ObservableProperty]
-    private string _primaryLabel = "";
-
-    [ObservableProperty]
-    private bool _canStart;
-
-    [ObservableProperty]
-    private bool _canSkip;
-
-    [ObservableProperty]
-    private string _progressTitle = "";
-
-    [ObservableProperty]
-    private string _progressTime = "";
-
-    [ObservableProperty]
-    private string _progressDetail = "";
-
-    [ObservableProperty]
-    private double _progressValue;
-
-    [ObservableProperty]
-    private bool _isStopping;
-
-    /// <summary>Pied du menu Couches : date et version du calcul des rochers.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasComputedFooter))]
-    private string _computedFooter = "";
-
-    public bool HasComputedFooter => ComputedFooter.Length > 0;
-
-    [ObservableProperty]
-    private bool _isLayersOpen;
+    private bool _isOverlayOpen;
 
     /// <summary>Données lues et fond de la planète entière prêt (capture d'écran du CLI).</summary>
     public bool IsReadyForScreenshot => !IsLoadingData
                                         && (_dataService.CurrentVersion is not { } v || Tiles is { GlobalImage: not null } t && t.Data.GameVersion == v);
 
+    [RelayCommand]
+    private void ShowFiltersTab() => IsClusterTab = false;
+
+    [RelayCommand]
+    private void ShowClusterTab() => IsClusterTab = true;
+
+    [RelayCommand]
+    private void ToggleOverlay() => _overlay.Toggle();
+
+    [RelayCommand]
+    private void CenterOnMe()
+    {
+        if (Position.Player is { } p)
+        {
+            CenterRequest = new PlanetMapCenterRequest(p.Latitude, p.Longitude, 0);
+        }
+    }
+
+    /// <summary>Clic sur la carte : amas ou lieu sous la souris, ou null.</summary>
+    public void OnMapItemClicked(object? item)
+    {
+        switch (item)
+        {
+            case PlanetMapMark mark:
+                Selection.Select(mark.Cluster, null);
+                IsClusterTab = true;
+                break;
+            case PlanetMapPlace place:
+                Selection.Select(null, place);
+                IsClusterTab = true;
+                break;
+            default:
+                Selection.Update();
+                break;
+        }
+    }
+
+    /// <summary>« Voir sur la carte » de l'écran Minage : ce minerai seul, sur la planète entière ; les filtres sont gardés.</summary>
+    public void ShowMineral(string key)
+    {
+        Layers.CheckOnly(key);
+        CenterRequest = PlanetMapCenterRequest.WholePlanet();
+    }
+
+    /// <summary>Lieu choisi dans la recherche : la carte se centre dessus et sa fiche s'ouvre.</summary>
+    private void ShowPlace(PlanetMapPlace place)
+    {
+        var (lat, lon) = PlanetMapView.ToLatLon(place.X, place.Y, place.Z);
+        CenterRequest = new PlanetMapCenterRequest(lat, lon, SearchedPlaceWidth);
+        Layers.ShowPlaceLayer(place);
+        OnMapItemClicked(place);
+    }
+
     protected override Task OnFirstShowAsync() => Dispatcher.UIThread.InvokeAsync(() =>
     {
-        InitPosition();
+        Position.Start();
         return LoadAsync(reload: false);
     });
 
@@ -203,7 +190,7 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
     {
         _loadCts?.Cancel();
         var cts = _loadCts = new CancellationTokenSource();
-        await LoadMineralNamesAsync(cts.Token);
+        await Session.LoadMineralNamesAsync(cts.Token);
         await RefreshSummaryAsync();
         if (!reload)
         {
@@ -218,11 +205,11 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
         }
         if (_dataService.CurrentVersion is null)
         {
-            UpdatePanel();
+            Compute.Update();
             return;
         }
         IsLoadingData = true;
-        UpdatePanel();
+        Compute.Update();
         try
         {
             var data = await _dataService.GetAsync(cts.Token);
@@ -231,29 +218,27 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
                 return;
             }
             var minerals = await Task.Run(() => PlanetMineral.FromDraws(PlanetDistributionThresholds.Compute(data.Terrain.Data, data.Catalog), data.Catalog), cts.Token);
-            _mineralKeys = minerals.Select(m => m.Key).ToList();
-            Radius = data.Terrain.Radius;
-            Places = data.MapPlaces();
-            _position.Frame = data.Frame;
+            Session.MineralKeys = minerals.Select(m => m.Key).ToList();
+            Session.Radius = data.Terrain.Radius;
+            Session.Places = data.MapPlaces();
+            _positionService.Frame = data.Frame;
             if (Tiles?.Data != data)
             {
                 Tiles?.Dispose();
                 Tiles = new PlanetMapTiles(data, PlanetMapTiles.DefaultCacheRoot, _logger);
             }
-            BuildContextFilters();
-            BuildLayers();
-            if (_summary.ContextVersion?.Key != data.GameVersion.Key)
+            UpdateContext();
+            if (Session.Summary.ContextVersion?.Key != data.GameVersion.Key)
             {
                 // signatures lues en tâche de fond : le contexte est enregistré quand elles sont prêtes
-                var summary = _summary;
+                var summary = Session.Summary;
                 var context = await Task.Run(() => data.ContextAsync(new PlanetRockPlacement(data.Terrain, data.Catalog), minerals, summary), cts.Token);
                 cts.Token.ThrowIfCancellationRequested();
                 await _store.SaveContextAsync(context, cts.Token);
                 await RefreshSummaryAsync();
-                Places = _summary.Places;
-                BuildContextFilters();
-                BuildLayers();
-                UpdateSelection();
+                Session.Places = Session.Summary.Places;
+                UpdateContext();
+                Selection.Update();
             }
         }
         catch (OperationCanceledException)
@@ -269,192 +254,35 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
             {
                 IsLoadingData = false;
             }
-            UpdatePanel();
+            Compute.Update();
         }
     }
 
     /// <summary>Lieux, rayon et repère enregistrés : la carte s'affiche avant la lecture du p4k.</summary>
     private void ApplySummaryContext()
     {
-        if (_summary.Radius > 0)
+        if (Session.Summary.Radius > 0)
         {
-            Radius = _summary.Radius;
+            Session.Radius = Session.Summary.Radius;
         }
-        Places = _summary.Places;
-        BuildContextFilters();
-        BuildLayers();
-        if (_position.Frame is null && _summary.Frame is { } frame)
+        Session.Places = Session.Summary.Places;
+        UpdateContext();
+        if (_positionService.Frame is null && Session.Summary.Frame is { } frame)
         {
-            _position.Frame = frame;
+            _positionService.Frame = frame;
         }
+    }
+
+    /// <summary>Met les filtres et les couches à jour d'après la base de la carte.</summary>
+    private void UpdateContext()
+    {
+        Filters.SetModels(Session.Summary.Models);
+        Layers.Update();
     }
 
     private async Task RefreshSummaryAsync()
     {
-        try
-        {
-            _summary = await _store.GetSummaryAsync();
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Lecture de la base de la carte impossible");
-            _summary = PlanetMapSummary.Empty;
-        }
-        UpdatePanel();
+        await Session.RefreshSummaryAsync();
+        Compute.Update();
     }
-
-    [RelayCommand]
-    private void Start()
-    {
-        _compute.Start();
-        UpdatePanel();
-    }
-
-    /// <summary>« Recalculer » du pied de Couches : tous les minerais de la version chargée.</summary>
-    [RelayCommand]
-    private void Recompute()
-    {
-        _compute.Start(recomputeAll: true);
-        IsLayersOpen = false;
-        UpdatePanel();
-    }
-
-    [RelayCommand]
-    private void ToggleLayers() => IsLayersOpen = !IsLayersOpen;
-
-    [RelayCommand]
-    private void Stop() => _compute.Stop();
-
-    [RelayCommand]
-    private async Task SkipAsync()
-    {
-        var failed = FailedMineral();
-        if (failed is not null)
-        {
-            await _compute.SkipAndContinueAsync(failed.Value.Key);
-        }
-    }
-
-    private (string Key, string Message)? FailedMineral()
-    {
-        var current = _dataService.CurrentVersion;
-        if (_compute.LastFailure is { } failure && failure.GameVersion == current)
-        {
-            return (failure.Mineral, failure.Message);
-        }
-        var record = _summary.Minerals.FirstOrDefault(m => m.Status == PlanetMineralStatus.Failed && m.GameVersion.Key == current?.Key);
-        return record is null ? null : (record.Key, record.Error ?? "");
-    }
-
-    /// <summary>Nom du minerai pour l'infobulle des amas de la carte.</summary>
-    public string MineralLabel(string key) => MineralName(key);
-
-    private string MineralName(string key) =>
-        _mineralNames.TryGetValue(key, out var name) ? name : key.Length == 0 ? key : char.ToUpperInvariant(key[0]) + key[1..];
-
-    /// <summary>Choisit l'état du panneau de calcul (maquette, section 6).</summary>
-    private void UpdatePanel()
-    {
-        var current = _dataService.CurrentVersion;
-        IsStopping = _compute.IsStopping;
-        var total = _mineralKeys.Count > 0 ? _mineralKeys.Count : PlanetMineral.KnownCount;
-        var finishedKeys = _summary.FinishedMinerals(current);
-        PanelBadge = "";
-        CanSkip = false;
-        var last = _summary.Minerals.Where(m => m.Status == PlanetMineralStatus.Done).MaxBy(m => m.UpdatedUtc);
-        ComputedFooter = last is null ? ""
-            : $"Rochers calculés le {last.UpdatedUtc.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)} · {last.GameVersion.Label}";
-        CanStart = current is not null;
-
-        if (_compute.IsRunning)
-        {
-            ShowRunning(finishedKeys.Count, total);
-        }
-        else if (FailedMineral() is { } failure)
-        {
-            ShowFailed(failure.Key, failure.Message, finishedKeys.Count, current is not null);
-        }
-        else if (current is null)
-        {
-            Panel = last is not null ? PlanetComputePanel.None : PlanetComputePanel.NoP4k;
-            PanelTitle = "Aucun Data.p4k chargé";
-            PanelText = "Choisissez une version du jeu dans la barre du haut : le calcul et le fond de carte lisent le Data.p4k.";
-            PrimaryLabel = "Calculer les rochers de Nyx I";
-        }
-        else if (finishedKeys.Count >= total)
-        {
-            Panel = PlanetComputePanel.None;
-        }
-        else
-        {
-            ShowIncomplete(current, finishedKeys, total);
-        }
-    }
-
-    private void ShowRunning(int doneCurrent, int total)
-    {
-        Panel = PlanetComputePanel.Running;
-        var p = _compute.Progress;
-        var done = p?.Done ?? doneCurrent;
-        var count = p?.Total ?? total;
-        ProgressTitle = $"Calcul des rochers · {done} sur {count} minerais";
-        ProgressValue = count == 0 ? 0 : 100.0 * done / count;
-        ProgressTime = p is null ? "" : $"{FormatDuration(p.Elapsed)} · reste ≈ {FormatDuration(p.Remaining)}";
-        var finished = p is { DoneKeys.Count: > 0 } ? " · finis : " + string.Join(", ", p.DoneKeys.Select(MineralName)) : "";
-        ProgressDetail = IsStopping ? "Arrêt en cours…"
-            : p?.Current is { } key ? $"{MineralName(key)} en cours{finished}"
-            : $"Préparation : terrain et cellules gagnantes{finished}";
-    }
-
-    private void ShowFailed(string mineral, string message, int doneCurrent, bool hasVersion)
-    {
-        Panel = PlanetComputePanel.Failed;
-        PanelTitle = "Échec du calcul";
-        PanelBadge = mineral.Length > 0 ? MineralName(mineral) : "Préparation";
-        IsBadgeDanger = true;
-        var kept = doneCurrent > 0 ? $" Les {doneCurrent} minerais finis sont gardés." : "";
-        PanelText = $"{message}{kept} Détail dans le journal de l'application.";
-        PrimaryLabel = "Réessayer";
-        CanSkip = mineral.Length > 0 && hasVersion;
-    }
-
-    /// <summary>Il manque des minerais pour la version chargée : calcul arrêté en route, fait pour une autre version, ou jamais lancé.</summary>
-    private void ShowIncomplete(PlanetGameVersion current, IReadOnlyCollection<string> finishedKeys, int total)
-    {
-        var remainingKeys = _mineralKeys.Where(k => !finishedKeys.Contains(k)).ToList();
-        var remainingCost = PlanetMineral.PreparationCost + (_mineralKeys.Count == 0 ? PlanetMineral.KnownCost : remainingKeys.Sum(PlanetMineral.CostOf));
-        var remainingTime = FormatDuration(PlanetMineral.Estimate(remainingCost));
-        if (finishedKeys.Count > 0)
-        {
-            Panel = PlanetComputePanel.Stopped;
-            PanelTitle = "Calcul arrêté";
-            PanelBadge = $"{finishedKeys.Count} sur {total}";
-            IsBadgeDanger = false;
-            var nextText = remainingKeys.Count == 0 ? "" : $" ({MineralName(remainingKeys[0])})";
-            PanelText = $"Les {finishedKeys.Count} minerais finis sont gardés et s'affichent. Le calcul reprend au minerai suivant{nextText} ; " +
-                        $"reste environ {remainingTime}.";
-            PrimaryLabel = "Reprendre le calcul";
-        }
-        else if (_summary.Minerals.FirstOrDefault(m => m.Status == PlanetMineralStatus.Done) is { } old)
-        {
-            Panel = PlanetComputePanel.NewVersion;
-            PanelTitle = "Nouvelle version du jeu";
-            PanelBadge = "À recalculer";
-            IsBadgeDanger = false;
-            PanelText = $"Les amas affichés ont été calculés pour {old.GameVersion.Label}. La version chargée est {current.Label} : les positions ont pu changer.";
-            PrimaryLabel = $"Recalculer (≈ {remainingTime})";
-        }
-        else
-        {
-            Panel = PlanetComputePanel.ToCompute;
-            PanelTitle = "Rochers de Nyx I à calculer";
-            PanelText = $"Calculés sur ce PC à partir du Data.p4k ({current.Label}), une fois par version du jeu. Environ {remainingTime} ; la carte se remplit minerai par minerai.";
-            PrimaryLabel = "Calculer les rochers de Nyx I";
-        }
-    }
-
-    internal static string FormatDuration(TimeSpan t) =>
-        t.TotalSeconds < 60 ? $"{Math.Max(0, (int)t.TotalSeconds)} s"
-        : t.TotalMinutes < 60 ? $"{(int)Math.Round(t.TotalMinutes)} min"
-        : $"{(int)t.TotalHours} h {t.Minutes:00}";
 }

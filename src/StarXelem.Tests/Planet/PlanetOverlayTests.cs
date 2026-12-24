@@ -383,7 +383,7 @@ public class PlanetOverlayTests
     }
 
     [Fact]
-    public void SCU_des_cristaux_avec_deux_decimales() => Assert.Equal((0.01).ToString("0.00"), PlanetMapTabViewModel.FormatScu(0.012));
+    public void SCU_des_cristaux_avec_deux_decimales() => Assert.Equal((0.01).ToString("0.00"), PlanetMapFormat.Scu(0.012));
 
     private sealed class MemorySettings : ISettingsService
     {

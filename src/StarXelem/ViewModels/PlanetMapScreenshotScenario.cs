@@ -49,13 +49,13 @@ public sealed class PlanetMapScreenshotScenario
         }
         if (AppConfig.MapPlayer is { } player)
         {
-            await Dispatcher.UIThread.InvokeAsync(() => SimulatePlayer(map.Radius, player));
+            await Dispatcher.UIThread.InvokeAsync(() => SimulatePlayer(map.Session.Radius, player));
         }
         if (AppConfig.MapOverlay)
         {
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                map.ToggleTargetCommand.Execute(null);
+                map.Selection.ToggleTargetCommand.Execute(null);
                 map.ToggleOverlayCommand.Execute(null);
             });
         }
@@ -65,7 +65,7 @@ public sealed class PlanetMapScreenshotScenario
     /// <summary>Coche les minerais donnés dans « Couches ».</summary>
     private static void CheckLayers(PlanetMapTabViewModel map, IReadOnlySet<string> keys)
     {
-        foreach (var item in map.LayerGroups.SelectMany(g => g.Items).Where(i => keys.Contains(i.Key)))
+        foreach (var item in map.Layers.Items.Where(i => keys.Contains(i.Key)))
         {
             item.IsChecked = true;
         }
@@ -74,12 +74,12 @@ public sealed class PlanetMapScreenshotScenario
     /// <summary>Ouvre la fiche de l'amas affiché le plus proche du centre demandé.</summary>
     private static void SelectClusterNearCenter(PlanetMapTabViewModel map)
     {
-        if (map.CenterRequest is not { } center || map.Marks.Count == 0)
+        if (map.CenterRequest is not { } center || map.Layers.Marks.Count == 0)
         {
             return;
         }
         var c = PlanetMapView.ToVector(center.Latitude, center.Longitude);
-        map.OnMapItemClicked(map.Marks.MaxBy(m => m.Point.Dot(c)));
+        map.OnMapItemClicked(map.Layers.Marks.MaxBy(m => m.Point.Dot(c)));
     }
 
     /// <summary>Passe au service une copie <c>/showlocation</c> fabriquée, sans toucher au presse-papiers.</summary>

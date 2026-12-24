@@ -1,6 +1,6 @@
 using Avalonia;
 using Microsoft.Extensions.Logging.Abstractions;
-using StarXelem.Components;
+using StarXelem.Components.PlanetMap;
 using StarXelem.Services.Planet;
 using StarXelem.Services.Planet.Map;
 
@@ -48,7 +48,7 @@ public class PlanetMapTests
     public void Etiquette_de_distance_a_cote_des_cercles(double px, double py, double tx, double ty)
     {
         const double width = 70, height = 16, radius = 11;
-        var at = PlanetMapControl.TargetLabelPosition(new Point(px, py), new Point(tx, ty), width, height);
+        var at = PlanetMapOverlayLayer.TargetLabelPosition(new Point(px, py), new Point(tx, ty), width, height);
         var label = new Rect(at.X - 4, at.Y - height / 2 - 2, width + 8, height + 4);
         foreach (var c in new[] { new Point(px, py), new Point(tx, ty) })
         {

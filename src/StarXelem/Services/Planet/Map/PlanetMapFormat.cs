@@ -49,6 +49,9 @@ public static class PlanetMapFormat
     /// <summary>« 1 rocher prévu », « 3 rochers prévus ».</summary>
     public static string PlannedRocks(int count) => count == 1 ? "1 rocher prévu" : $"{count} rochers prévus";
 
+    /// <summary>SCU ; deux décimales sous 0,1 : un cristal à miner à pied n'en donne que quelques centièmes.</summary>
+    public static string Scu(double value) => value.ToString(value < 0.1 ? "0.00" : value < 10 ? "0.0" : "0", CultureInfo.CurrentCulture);
+
     /// <summary>Nombre sans décimale, avec les séparateurs de milliers.</summary>
     public static string Integer(double value) => value.ToString("N0", CultureInfo.CurrentCulture);
 
