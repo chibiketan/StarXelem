@@ -9,7 +9,8 @@ namespace StarXelem.Tests.Planet;
 /// Position du joueur : repère tournant de Nyx I, lecture de <c>/showlocation</c>, heure SNTP. Données de la note
 /// d'implémentation (§ 4 et annexe) ; seul le test du repère lu dans le p4k est ignoré sans p4k.
 /// </summary>
-public class Nyx1PositionTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
+[Collection(Nyx1Collection.Name)]
+public class Nyx1PositionTests(Nyx1Fixture fx)
 {
     private const double Cx = 6_469_339_219.7629251, Cy = -3_794_425_469.1674671;
 

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 using SkiaSharp;
 using StarXelem.Constants;
 using StarXelem.Models;
-using StarXelem.Services.Scan.Win32;
+using StarXelem.Services.Win32;
 
 namespace StarXelem.Services.Scan;
 

@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:StarXelem.ViewModels"
+             xmlns:comp="clr-namespace:StarXelem.Components"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
+             x:DataType="vm:PlanetMapComputeViewModel"
+             x:Class="StarXelem.Views.PlanetMapComputeView">
+    <UserControl.Resources>
+        <StreamGeometry x:Key="Pm.CpuIcon">M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4</StreamGeometry>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- Pastille du panneau de calcul -->
+        <Style Selector="comp|NotchedBorder.pm-act">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="CutSize" Value="11" />
+            <Setter Property="Background" Value="{DynamicResource Sx.AccentSoftBrush}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act Path">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.AccentBrush}" />
+            <Setter Property="StrokeThickness" Value="1.8" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Stretch" Value="None" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act Viewbox">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.warning">
+            <Setter Property="Background" Value="{DynamicResource Sx.WarningSoftBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.warning Path">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.WarningBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.danger">
+            <Setter Property="Background" Value="{DynamicResource Sx.DangerSoftBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.danger Path">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.DangerBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.neutral">
+            <Setter Property="Background" Value="{DynamicResource Sx.ReliefBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-act.neutral Path">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.SecondaryBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <!-- Panneau de calcul (états A, C, D, E, F) -->
+        <comp:NotchedBorder CutSize="14" Background="{DynamicResource Sx.OverlaySurfaceBrush}" Padding="20,18" Width="470"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasCenterPanel}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                <comp:NotchedBorder Classes="pm-act" Classes.warning="{Binding IsToneWarning}" Classes.danger="{Binding IsToneDanger}"
+                                    Classes.neutral="{Binding IsToneNeutral}">
+                    <Viewbox><Path Data="{StaticResource Pm.CpuIcon}" /></Viewbox>
+                </comp:NotchedBorder>
+                <StackPanel Grid.Column="1">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Classes="pm-t16" Text="{Binding PanelTitle}" />
+                        <comp:NotchedBorder Classes="sx-badge" Classes.warning="{Binding !IsBadgeDanger}" Classes.danger="{Binding IsBadgeDanger}"
+                                            VerticalAlignment="Center" IsVisible="{Binding HasPanelBadge}">
+                            <TextBlock Text="{Binding PanelBadge}" />
+                        </comp:NotchedBorder>
+                    </StackPanel>
+                    <TextBlock Classes="pm-cap" Margin="0,4,0,0" Text="{Binding PanelText}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
+                        <Button Classes="sx primary" Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}" Content="{Binding PrimaryLabel}" />
+                        <Button Classes="sx" Command="{Binding SkipCommand}" IsVisible="{Binding CanSkip}" Content="Passer ce minerai" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </comp:NotchedBorder>
+
+        <!-- Calcul en cours (état B) : barre compacte en bas, la carte reste utilisable -->
+        <comp:NotchedBorder CutSize="14" Background="{DynamicResource Sx.OverlaySurfaceBrush}" Padding="18,14" Width="600"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,14" IsVisible="{Binding IsRunning}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding ProgressTitle}" />
+                        <TextBlock Grid.Column="1" Classes="sx-count" FontSize="12" Foreground="{DynamicResource Sx.MutedBrush}"
+                                   Text="{Binding ProgressTime}" />
+                    </Grid>
+                    <ProgressBar Classes="sx-quality" Maximum="100" Value="{Binding ProgressValue}" Margin="0,8,0,6" />
+                    <TextBlock Classes="pm-cap" Text="{Binding ProgressDetail}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="sx small" VerticalAlignment="Center" Command="{Binding StopCommand}"
+                        IsEnabled="{Binding !IsStopping}" Content="Arrêter" />
+            </Grid>
+        </comp:NotchedBorder>
+    </Panel>
+</UserControl>

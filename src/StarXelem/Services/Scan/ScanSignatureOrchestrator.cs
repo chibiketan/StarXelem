@@ -4,31 +4,26 @@ using Microsoft.Extensions.Logging;
 using StarXelem.Constants;
 using StarXelem.Data;
 using StarXelem.Models;
+using StarXelem.Services.Triggers;
 
 namespace StarXelem.Services.Scan;
 
 public class ScanSignatureOrchestrator : IScanSignatureOrchestrator
 {
-    private readonly IGlobalHotkeyService _hotkeyService;
-    private readonly IJoystickTriggerService _joystickService;
-    private ScanTriggerKind _currentKind = ScanTriggerKind.Keyboard;
+    private readonly GlobalTrigger _trigger;
     private readonly IScreenCaptureService _captureService;
     private readonly ISignatureReaderService _readerService;
     private readonly IMineralSignatureRepository _signatureRepository;
     private readonly IOverlayNotificationService _overlayService;
-    private readonly ISettingsService _settingsService;
     private readonly ILogger<ScanSignatureOrchestrator> _logger;
 
     private int _running;
-    private ScanTriggerSettings? _lastAppliedSettings;
 
-    public string? LastError { get; private set; }
+    public string? LastError => _trigger.Error;
 
     public event EventHandler? TriggerStatusChanged;
 
-    public ScanTriggerStatus TriggerStatus => ActiveTrigger.Status;
-
-    private IScanTriggerService ActiveTrigger => _currentKind == ScanTriggerKind.Joystick ? _joystickService : _hotkeyService;
+    public TriggerStatus TriggerStatus => _trigger.Status;
 
     public ScanSignatureOrchestrator(
         IGlobalHotkeyService hotkeyService,
@@ -40,83 +35,26 @@ public class ScanSignatureOrchestrator : IScanSignatureOrchestrator
         ISettingsService settingsService,
         ILogger<ScanSignatureOrchestrator> logger)
     {
-        _hotkeyService = hotkeyService;
-        _joystickService = joystickService;
         _captureService = captureService;
         _readerService = readerService;
         _signatureRepository = signatureRepository;
         _overlayService = overlayService;
-        _settingsService = settingsService;
         _logger = logger;
 
-        _hotkeyService.Triggered += (_, _) => _ = RunOnceAsync();
-        _joystickService.Triggered += (_, _) => _ = RunOnceAsync();
-        _hotkeyService.StatusChanged += OnTriggerStatusChanged;
-        _joystickService.StatusChanged += OnTriggerStatusChanged;
+        _trigger = new GlobalTrigger(hotkeyService, joystickService, settingsService, TriggerSettingKeys.Scan, TriggerSettings.Default, logger);
+        _trigger.Triggered += (_, _) => _ = RunOnceAsync();
+        _trigger.StatusChanged += (_, _) => TriggerStatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnTriggerStatusChanged(object? sender, EventArgs e)
-    {
-        if (ReferenceEquals(sender, ActiveTrigger))
-        {
-            TriggerStatusChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
+    public Task StartAsync() => _trigger.StartAsync();
 
-    public async Task StartAsync()
-    {
-        var settings = await ScanTriggerSettings.LoadAsync(_settingsService).ConfigureAwait(false);
-        var ok = ApplyTriggers(settings, out var error);
-        if (!ok)
-        {
-            _logger.LogWarning("Impossible d'installer le déclencheur de scan au démarrage : {Error}", error);
-        }
-    }
+    public Task<(bool Success, string? Error)> ApplySettingsAsync(TriggerSettings settings) => _trigger.ApplySettingsAsync(settings);
 
-    public async Task<(bool Success, string? Error)> ApplySettingsAsync(ScanTriggerSettings settings)
-    {
-        await settings.SaveAsync(_settingsService).ConfigureAwait(false);
-        var ok = ApplyTriggers(settings, out var error);
-        return (ok, error);
-    }
+    public void StopTriggers() => _trigger.Stop();
 
-    /// <summary>
-    /// Applique les paramètres à tous les déclencheurs : chacun ne s'active que si le type le concerne
-    /// et se désactive sinon, ce qui garantit qu'un seul déclencheur est actif à la fois.
-    /// </summary>
-    private bool ApplyTriggers(ScanTriggerSettings settings, out string? error)
-    {
-        _currentKind = settings.Kind;
-        _lastAppliedSettings = settings;
-        var hotkeyOk = _hotkeyService.TryApply(settings, out var hotkeyError);
-        var joystickOk = _joystickService.TryApply(settings, out var joystickError);
-        error = hotkeyError ?? joystickError;
-        LastError = error;
-        TriggerStatusChanged?.Invoke(this, EventArgs.Empty);
-        return hotkeyOk && joystickOk;
-    }
+    public void PauseTriggers() => _trigger.Stop();
 
-    public void StopTriggers()
-    {
-        _hotkeyService.Stop();
-        _joystickService.Stop();
-    }
-
-    /// <summary>
-    /// Suspend temporairement le déclencheur actif (ex. pendant la saisie d'un nouveau déclencheur dans les
-    /// Paramètres) : sans cela, la combinaison clavier ou le bouton joystick actuellement configurés
-    /// resteraient interceptés au niveau OS et ne parviendraient jamais au champ de saisie.
-    /// </summary>
-    public void PauseTriggers() => StopTriggers();
-
-    /// <summary>Réinstalle le dernier déclencheur appliqué (annule une pause), sans re-sauvegarder ni recharger depuis le registre.</summary>
-    public void ResumeTriggers()
-    {
-        if (_lastAppliedSettings != null)
-        {
-            ApplyTriggers(_lastAppliedSettings, out _);
-        }
-    }
+    public void ResumeTriggers() => _trigger.Resume();
 
     public async Task RunOnceAsync()
     {

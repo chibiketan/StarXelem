@@ -21,6 +21,9 @@ public sealed record PlanetMineral(string Key, string ResourceGuid, IReadOnlyLis
     /// <summary>Durée relative de tous les minerais connus, tant que ceux de la version du jeu ne sont pas lus.</summary>
     public static double KnownCost => Costs.Values.Sum();
 
+    /// <summary>Nombre de minerais connus, tant que ceux de la version du jeu ne sont pas lus.</summary>
+    public static int KnownCount => Costs.Count;
+
     /// <summary>Durée relative de la préparation (lecture du catalogue et cellules gagnantes), dans la même unité que <see cref="Cost"/>.</summary>
     public const double PreparationCost = 11;
 

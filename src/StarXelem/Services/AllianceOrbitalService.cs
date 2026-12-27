@@ -36,7 +36,7 @@ public class AllianceOrbitalService : IAllianceOrbitalService
     public async Task<List<ProfilItem>> GetProfilesAsync()
     {
         // Récupération du jeton JWT stocké dans le registre Windows via les settings
-        var token = await _settingsService.GetAsync("ApiKey");
+        var token = await _settingsService.GetAsync(SettingNames.ApiKey);
 
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -107,7 +107,7 @@ public class AllianceOrbitalService : IAllianceOrbitalService
     /// </summary>
     public async Task<SyncResult> SyncBlueprintsAsync(string rsiProfilGuid, List<string> blueprintIds)
     {
-        var token = await _settingsService.GetAsync("ApiKey");
+        var token = await _settingsService.GetAsync(SettingNames.ApiKey);
 
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -195,7 +195,7 @@ public class AllianceOrbitalService : IAllianceOrbitalService
     /// </summary>
     public async Task<SyncResult> SyncFleetAsync(string rsiProfilGuid, List<FleetSyncItem> fleetItems)
     {
-        var token = await _settingsService.GetAsync("ApiKey");
+        var token = await _settingsService.GetAsync(SettingNames.ApiKey);
 
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -282,7 +282,7 @@ public class AllianceOrbitalService : IAllianceOrbitalService
     /// </summary>
     public async Task<List<SyncResult>> SyncItemsAsync(string rsiProfilGuid, List<ItemSyncItem> items, DateTime syncedAt)
     {
-        var token = await _settingsService.GetAsync("ApiKey");
+        var token = await _settingsService.GetAsync(SettingNames.ApiKey);
 
         if (string.IsNullOrWhiteSpace(token))
         {

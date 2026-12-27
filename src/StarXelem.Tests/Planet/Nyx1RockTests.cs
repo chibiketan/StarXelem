@@ -13,14 +13,15 @@ namespace StarXelem.Tests.Planet;
 /// (4 rochers) sont dans des cellules données à un autre minerai : ce sont les seuls écarts attendus.
 /// Les listes antérieures au 2026-12-23 (<c>Documents/2026-12-19-nyx1-*.csv</c>) utilisaient la latitude exacte : elles sont fausses près de l'équateur.
 /// </remarks>
-public class Nyx1RockTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
+[Collection(Nyx1Collection.Name)]
+public class Nyx1RockTests(Nyx1Fixture fx)
 {
     [Fact]
     public void Niveaux_des_points_deduits_des_tailles()
     {
         Assert.SkipUnless(fx.Available, fx.SkipReason);
 
-        var draws = PlanetDistributionThresholds.Compute(fx.Data, fx.Catalog);
+        var draws = fx.Draws;
         var placement = new PlanetRockPlacement(fx.Terrain, fx.Catalog);
         Assert.Equal([3, 4, 5, 6], placement.Levels(draws[14].Distribution));
         Assert.Equal([7, 8], placement.Levels(draws[20].Distribution));
@@ -33,8 +34,8 @@ public class Nyx1RockTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
     {
         Assert.SkipUnless(fx.Available, fx.SkipReason);
 
-        var draws = PlanetDistributionThresholds.Compute(fx.Data, fx.Catalog);
-        var res = PlanetCellWinners.Compute(fx.Terrain, draws, fx.Catalog.ResourceZones(fx.Ale));
+        var draws = fx.Draws;
+        var res = fx.WinnersWithoutTags;
         var placement = new PlanetRockPlacement(fx.Terrain, fx.Catalog);
         var rocks = placement.Place(draws[14], res.Cells);
         Assert.Equal(0, placement.CountUnsupportedModels(draws[14].Distribution));
@@ -44,7 +45,7 @@ public class Nyx1RockTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
         Assert.Equal(40_172, without.Length);
         Assert.Equal(25_226, without.Select(r => (r.Face, r.Cx, r.Cy)).Distinct().Count());
         Assert.Equal(18_648, with.Length);
-        var clusters = placement.Clusters(with);
+        var clusters = PlanetRockCluster.Group(placement, with);
         Assert.Equal(12_430, clusters.Length);
         var withoutCount = without.GroupBy(r => (r.Face, r.Cx, r.Cy)).ToDictionary(g => g.Key, g => g.Count());
         var confidence = placement.Confidence(draws[14], res.Cells, rocks);
@@ -104,33 +105,27 @@ public class Nyx1RockTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
     {
         Assert.SkipUnless(fx.Available, fx.SkipReason);
 
-        var draws = PlanetMineral.FromDraws(PlanetDistributionThresholds.Compute(fx.Data, fx.Catalog), fx.Catalog).Single(m => m.Key == mineral).Draws;
+        var draws = PlanetMineral.FromDraws(fx.Draws, fx.Catalog).Single(m => m.Key == mineral).Draws;
         var placement = new PlanetRockPlacement(fx.Terrain, fx.Catalog);
         var radius = fx.Terrain.Radius;
-        var cellSize = 2 * radius / PlanetCellDraw.CellsPerSide;
-        double ax = Math.Abs(x), ay = Math.Abs(y), az = Math.Abs(z);
-        var (face, u, v) = ax >= ay && ax >= az ? (x >= 0 ? 0 : 1, y / ax, z / ax)
-            : ay >= az ? (y >= 0 ? 2 : 3, x / ay, z / ay)
-            : (z >= 0 ? 4 : 5, x / az, y / az);
-        int cx = (int)Math.Floor(u * radius / cellSize), cy = (int)Math.Floor(v * radius / cellSize);
+        var (face, cx, cy) = fx.Terrain.Grid.CellAt(UnitVector.FromPosition(x, y, z));
 
         var zones = fx.Catalog.ResourceZones(fx.Ale);
-        var tags = new PlanetBiomeTags(fx.Terrain, fx.Catalog);
+        var tags = fx.Tags;
         var found = 0;
         foreach (var draw in draws)
         {
             var zone = zones.FirstOrDefault(z => ReferenceEquals(z.Distribution, draw.Distribution));
             var cells = from a in Enumerable.Range(cx - 25, 51)
                 from b in Enumerable.Range(cy - 25, 51)
-                where PlanetCellDraw.U(unchecked(PlanetCellDraw.CellHash(a, b) + 29u * (uint)draw.Index)) < PlanetCellDraw.LocalThreshold(draw.Threshold, a, b, cellSize, radius)
+                where PlanetCellDraw.CellDraw(a, b, draw.Index) * PlanetCellDraw.DrawStep < PlanetCellDraw.LocalThreshold(draw.Threshold, a, b, fx.Terrain.Grid)
                 where PlanetCellWinners.IsAllowedAt(fx.Terrain, draw, zone, tags, face, a, b)
                 select new PlanetWinningCell((byte)face, a, b, (byte)draw.Index);
             found += placement.Place(draw, cells.ToArray()).Count(r =>
             {
                 var p = fx.Terrain.CubeToSphere(r.Face, r.U, r.V);
                 var h = radius + r.Altitude;
-                double dx = p.X * h - x, dy = p.Y * h - y, dz = p.Z * h - z;
-                return r.WithRule && Math.Sqrt(dx * dx + dy * dy + dz * dz) <= distance;
+                return r.WithRule && PlanetMath.Distance(p.X * h, p.Y * h, p.Z * h, x, y, z) <= distance;
             });
         }
         Assert.Equal(rocks, found);
@@ -144,8 +139,8 @@ public class Nyx1RockTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
 
         var errors = fx.Pois.Select(p =>
         {
-            var r = Math.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z);
-            return (Latitude: Math.Abs(Math.Asin(p.Z / r)) * 180 / Math.PI, Error: Math.Abs(r - fx.Terrain.Radius - fx.Terrain.Altitude(new UnitVector(p.X / r, p.Y / r, p.Z / r))));
+            var r = PlanetMath.Length(p.X, p.Y, p.Z);
+            return (Latitude: Math.Abs(Math.Asin(p.Z / r)) * 180 / Math.PI, Error: Math.Abs(r - fx.Terrain.Radius - fx.Terrain.Altitude(UnitVector.FromPosition(p.X, p.Y, p.Z))));
         }).ToArray();
         foreach (var (from, to) in new[] { (0, 23), (23, 30), (30, 90) })
         {
@@ -156,9 +151,5 @@ public class Nyx1RockTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
 
     private static (long, long, long) Box(double x, double y, double z) => ((long)Math.Floor(x / 1000), (long)Math.Floor(y / 1000), (long)Math.Floor(z / 1000));
 
-    private static double Dist(PlanetRockCluster c, double[] v)
-    {
-        double dx = c.X - v[0], dy = c.Y - v[1], dz = c.Z - v[2];
-        return Math.Sqrt(dx * dx + dy * dy + dz * dz);
-    }
+    private static double Dist(PlanetRockCluster c, double[] v) => PlanetMath.Distance(c.X, c.Y, c.Z, v[0], v[1], v[2]);
 }

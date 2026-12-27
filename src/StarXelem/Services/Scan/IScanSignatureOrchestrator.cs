@@ -1,3 +1,4 @@
+using StarXelem.Services.Triggers;
 namespace StarXelem.Services.Scan;
 
 /// <summary>
@@ -10,7 +11,7 @@ public interface IScanSignatureOrchestrator
     Task StartAsync();
 
     /// <summary>Sauvegarde et applique de nouveaux paramètres de déclencheur (appelé depuis la page Paramètres).</summary>
-    Task<(bool Success, string? Error)> ApplySettingsAsync(ScanTriggerSettings settings);
+    Task<(bool Success, string? Error)> ApplySettingsAsync(TriggerSettings settings);
 
     /// <summary>Exécute une fois le pipeline complet (capture → lecture → recherche → overlay). Utilisable par le déclencheur ou un bouton "Tester".</summary>
     Task RunOnceAsync();
@@ -25,7 +26,7 @@ public interface IScanSignatureOrchestrator
     void ResumeTriggers();
 
     /// <summary>État du déclencheur correspondant au type configuré.</summary>
-    ScanTriggerStatus TriggerStatus { get; }
+    TriggerStatus TriggerStatus { get; }
 
     event EventHandler? TriggerStatusChanged;
 

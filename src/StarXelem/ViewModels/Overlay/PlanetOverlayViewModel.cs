@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using StarXelem.Services.Planet.Map;
 using StarXelem.Services.Planet.Overlay;
 using StarXelem.Services.Position;
 using StarXelem.Services.Position.Screen;
@@ -77,9 +78,11 @@ public sealed partial class PlanetOverlayViewModel : ObservableObject, IDisposab
 
     public bool IsTurnLeft => State.Turn <= 0 && !IsAhead;
 
-    public string TargetHeadingText => Mark(PlanetOverlayState.FormatHeading(State.TargetHeading));
+    public string TargetHeadingText => Mark(HeadingText(State.TargetHeading));
 
-    public string VehicleHeadingText => PlanetOverlayState.FormatHeading(State.VehicleHeading);
+    public string VehicleHeadingText => HeadingText(State.VehicleHeading);
+
+    private static string HeadingText(double? heading) => heading is { } h ? PlanetMapFormat.Heading(h) : "";
 
     private string Mark(string value) => State.IsEstimated ? $"~ {value}" : value;
 

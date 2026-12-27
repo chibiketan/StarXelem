@@ -118,21 +118,6 @@ public sealed class PlanetMapTiles : IDisposable
         }
     }
 
-    /// <summary>Face et position (u, v) sur la face, en mètres, d'un point de la sphère unité (inverse de <see cref="PlanetTerrain.CubeToSphere"/>).</summary>
-    public static (int Face, double U, double V) FromVector(UnitVector p, double radius)
-    {
-        double ax = Math.Abs(p.X), ay = Math.Abs(p.Y), az = Math.Abs(p.Z);
-        if (ax >= ay && ax >= az)
-        {
-            return (p.X >= 0 ? 0 : 1, p.Y / ax * radius, p.Z / ax * radius);
-        }
-        if (ay >= az)
-        {
-            return (p.Y >= 0 ? 2 : 3, p.X / ay * radius, p.Z / ay * radius);
-        }
-        return (p.Z >= 0 ? 4 : 5, p.X / az * radius, p.Y / az * radius);
-    }
-
     /// <summary>Tuile du niveau indiqué qui contient (u, v).</summary>
     public static PlanetTileKey KeyAt(int face, double u, double v, int level, double radius)
     {
@@ -321,7 +306,7 @@ public sealed class PlanetMapTiles : IDisposable
         var nx = uy * vz - uz * vy;
         var ny = uz * vx - ux * vz;
         var nz = ux * vy - uy * vx;
-        var len = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+        var len = PlanetMath.Length(nx, ny, nz);
         if (len < 1e-12)
         {
             return .7;
@@ -336,29 +321,11 @@ public sealed class PlanetMapTiles : IDisposable
             ny = -ny;
             nz = -nz;
         }
-        // repère local : haut, nord, ouest
-        var hor = Math.Sqrt(p.X * p.X + p.Y * p.Y);
-        double northX, northY, northZ, westX, westY;
-        if (hor < 1e-9)
-        {
-            northX = 1;
-            northY = 0;
-            northZ = 0;
-            westX = 0;
-            westY = 1;
-        }
-        else
-        {
-            northX = -p.Z * p.X / hor;
-            northY = -p.Z * p.Y / hor;
-            northZ = hor;
-            westX = p.Y / hor;
-            westY = -p.X / hor;
-        }
         const double c = 0.70710678118654752;
-        var lx = c * p.X + c * c * (northX + westX);
-        var ly = c * p.Y + c * c * (northY + westY);
-        var lz = c * p.Z + c * c * northZ;
+        var (_, east, north) = LocalFrame.At(p);
+        var lx = c * p.X + c * c * (north.X - east.X);
+        var ly = c * p.Y + c * c * (north.Y - east.Y);
+        var lz = c * p.Z + c * c * north.Z;
         return Math.Clamp(nx * lx + ny * ly + nz * lz, 0, 1);
     }
 

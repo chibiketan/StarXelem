@@ -2,6 +2,8 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using StarXelem.Extensions;
+using StarXelem.Services.Planet.Map;
 
 namespace StarXelem.Components;
 
@@ -44,12 +46,12 @@ public class CompassBar : Control
             return;
         }
         double w = Bounds.Width, h = Bounds.Height;
-        var line = Brush("Sx.LineBrush");
-        var secondary = Brush("Sx.SecondaryBrush");
+        var line = this.FindBrush("Sx.LineBrush");
+        var secondary = this.FindBrush("Sx.SecondaryBrush");
         context.FillRectangle(line, new Rect(0, 0, w, 1));
         context.FillRectangle(line, new Rect(0, h - 1, w, 1));
 
-        double X(double degrees) => w / 2 + Delta(heading, degrees) * w / Span;
+        double X(double degrees) => w / 2 + PlanetMapGeo.TurnAngle(heading, degrees) * w / Span;
         var typeface = new Typeface(this.TryFindResource("Sx.FontMono", ActualThemeVariant, out var f) && f is FontFamily mono ? mono : FontFamily.Default);
         for (var d = (int)Math.Ceiling((heading - Span / 2) / 5) * 5; d <= heading + Span / 2; d += 5)
         {
@@ -65,7 +67,7 @@ public class CompassBar : Control
         }
 
         // sous les libellés, sinon le trait cache celui du cap suivi
-        context.FillRectangle(Brush("Sx.TextBrush"), new Rect(w / 2 - 1, 16, 2, h - 16));
+        context.FillRectangle(this.FindBrush("Sx.TextBrush"), new Rect(w / 2 - 1, 16, 2, h - 16));
         if (Target is { } target)
         {
             const double r = 7;
@@ -79,11 +81,9 @@ public class CompassBar : Control
                 g.LineTo(new Point(x - r, 20));
                 g.EndFigure(true);
             }
-            context.DrawGeometry(Brush("Sx.AccentBrush"), null, diamond);
+            context.DrawGeometry(this.FindBrush("Sx.AccentBrush"), null, diamond);
         }
     }
-
-    private static double Delta(double from, double to) => ((to - from) % 360 + 540) % 360 - 180;
 
     private static string Label(int degrees) => ((degrees % 360 + 360) % 360) switch
     {
@@ -93,6 +93,4 @@ public class CompassBar : Control
         270 => "O",
         var d => d.ToString(CultureInfo.InvariantCulture),
     };
-
-    private IBrush Brush(string key) => this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush ? brush : Brushes.Gray;
 }

@@ -48,9 +48,6 @@ public sealed class PlanetBiomeTags
 {
     public const double LooseRockThreshold = .1;
 
-    /// <summary>Décalage d'un indice de cellule (2R / 2¹⁸) vers la tuile de niveau 14 qui la contient.</summary>
-    private const int TileShift = 4;
-
     // Eau stagnante : au coin de la tuile, poids du sol saturé > 0,5 et altitude < 15 m ; au centre de la cellule, altitude > −8 m.
     public const double StagnantWaterMinWeight = .5;
     public const double StagnantWaterMaxTileAltitude = 15;
@@ -59,33 +56,32 @@ public sealed class PlanetBiomeTags
     /// <summary>Numéro du sol saturé (<c>saturated_01</c>) dans la carte des sols.</summary>
     public const byte SaturatedSoil = 4;
 
-    /// <summary>Côté d'une tuile de biome (niveau 14) : 2R / 2¹⁴, soit 122 m sur Nyx I.</summary>
-    public double BiomeTileSize { get; }
-
     private readonly PlanetTerrain _terrain;
     private readonly (double[] Probs, (PlanetGeoAsset Asset, int SizeClass, double SlopeMax)[] Rocks)[] _geo;
 
     public PlanetBiomeTags(PlanetTerrain terrain, PlanetGeoCatalog catalog)
     {
         _terrain = terrain;
-        BiomeTileSize = 2 * terrain.Radius / (1 << 14);
         var ale = terrain.Data.Ale;
         _geo = new (double[], (PlanetGeoAsset, int, double)[])[ale.GeologySetGuids.Count];
         for (var g = 0; g < _geo.Length; g++)
         {
             var set = catalog.Geologies[ale.GeologySetGuids[g]];
             var probs = set.SizeProbabilities.Take(16).ToArray();
-            var n = probs.Length;
             var rocks = set.ScatteredAssets.Select(a => catalog.Assets.GetValueOrDefault(a)).OfType<PlanetGeoAsset>()
                 .Where(a => !a.GroundCover)
-                .Select(a => (a, Math.Min(Math.Max((int)((float)n * (float)a.AggregateSize), 0), n - 1), 1 - Math.Cos(a.SlopeMaxDeg * Math.PI / 180)))
+                .Select(a => (a, PlanetMath.SizeClass(probs.Length, a.AggregateSize), PlanetMath.SlopeFromDegrees(a.SlopeMaxDeg)))
                 .ToArray();
             _geo[g] = (probs, rocks);
         }
     }
 
     /// <summary>Valeurs au coin de la tuile qui contient la cellule <c>(cx, cy)</c> de la face (point lu par le jeu).</summary>
-    public PlanetRockTagValues AtCellTile(int face, int cx, int cy) => At(face, (cx >> TileShift) * BiomeTileSize, (cy >> TileShift) * BiomeTileSize);
+    public PlanetRockTagValues AtCellTile(int face, int cx, int cy)
+    {
+        var (u, v) = _terrain.Grid.TileCorner(cx, cy);
+        return At(face, u, v);
+    }
 
     /// <summary>
     /// Étiquette Loose Rock de la cellule <c>(cx, cy)</c> (cellules de 2R / 2¹⁸) : valeur ≥ 0,1 au coin de sa tuile de 122 m.
@@ -99,13 +95,12 @@ public sealed class PlanetBiomeTags
     /// </summary>
     public bool IsStagnantWaterAtCell(int face, int cx, int cy)
     {
-        var q = _terrain.CubeToSphere(face, (cx >> TileShift) * BiomeTileSize, (cy >> TileShift) * BiomeTileSize);
+        var q = _terrain.TileCorner(face, cx, cy);
         if (SaturatedSoilWeight(q) <= StagnantWaterMinWeight || _terrain.Altitude(q) >= StagnantWaterMaxTileAltitude)
         {
             return false;
         }
-        var cell = 2 * _terrain.Radius / PlanetCellDraw.CellsPerSide;
-        return _terrain.Altitude(_terrain.CubeToSphere(face, (cx + .5) * cell, (cy + .5) * cell)) > StagnantWaterMinCellAltitude;
+        return _terrain.Altitude(_terrain.CellCenter(face, cx, cy)) > StagnantWaterMinCellAltitude;
     }
 
     /// <summary>
@@ -115,7 +110,7 @@ public sealed class PlanetBiomeTags
     /// </summary>
     public bool IsGrassPossibleAtCell(int face, int cx, int cy)
     {
-        var (u, v) = PlanetTerrain.GameUv(_terrain.CubeToSphere(face, (cx >> TileShift) * BiomeTileSize, (cy >> TileShift) * BiomeTileSize));
+        var (u, v) = PlanetTerrain.GameUv(_terrain.TileCorner(face, cx, cy));
         var x = (int)(u * PlanetTerrainData.GlobalWidth) & (PlanetTerrainData.GlobalWidth - 1);
         var y = Math.Clamp((int)(v * PlanetTerrainData.GlobalHeight), 0, PlanetTerrainData.GlobalHeight - 1);
         return _terrain.Data.GrassRainfall[y * PlanetTerrainData.GlobalWidth + x];
@@ -167,9 +162,9 @@ public sealed class PlanetBiomeTags
     {
         var p = _terrain.CubeToSphere(face, u, v);
         var c = _terrain.Context(p);
-        var d = _terrain.MediumLayer(face, u, v, p);
-        var agg = Math.Clamp(_terrain.Aggregate(c) + .5 * Math.Clamp(d, 0, 127) / 255, 0, 1);
-        var soil = Math.Clamp(_terrain.SoilDepth(c) / 2 + .1 * 257 * d / 65535, 0, 1) * 2;
+        var layer = _terrain.MediumLayer(face, u, v, p);
+        var agg = PlanetTerrain.AddLayerToAggregate(_terrain.Aggregate(c), layer);
+        var soil = PlanetTerrain.AddLayerToSoil(_terrain.SoilDepth(c), layer);
         var slope = _terrain.Slope(face, u, v);
         var geo = _terrain.Data.Geology[PlanetTerrain.ZoneIndex(p)];
         return new PlanetRockTagValues(RockValue(geo, agg, soil, slope), agg, soil, slope, geo);
@@ -197,21 +192,14 @@ public sealed class PlanetBiomeTags
             return 0;
         }
         var m = a.MaxSoilDepth;
-        var t = Math.Clamp((soil - m) / (m / 2 - m), 0, 1);
-        var s = Math.Sqrt(t * t * (3 - 2 * t));
+        var s = Math.Sqrt(PlanetMath.Smooth((soil - m) / (m / 2 - m)));
         if (s <= 1e-6)
         {
             return 0;
         }
         var mid = (a.AggregateSize + a.AggregateSizeMax) / 2;
-        var v = Smooth((agg - a.AggregateSize) / (mid - a.AggregateSize)) * Smooth((agg - a.AggregateSizeMax) / (mid - a.AggregateSizeMax));
+        var v = PlanetMath.Smooth((agg - a.AggregateSize) / (mid - a.AggregateSize)) * PlanetMath.Smooth((agg - a.AggregateSizeMax) / (mid - a.AggregateSizeMax));
         var infl = v > 0 ? Math.Sqrt(v) : 0;
         return sizeProb * s * infl;
-    }
-
-    private static double Smooth(double t)
-    {
-        t = Math.Clamp(t, 0, 1);
-        return t * t * (3 - 2 * t);
     }
 }

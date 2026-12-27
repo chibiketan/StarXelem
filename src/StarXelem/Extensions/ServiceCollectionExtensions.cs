@@ -15,6 +15,7 @@ using StarXelem.Services.Position;
 using StarXelem.Services.Position.Screen;
 using StarXelem.Services.Scan;
 using StarXelem.Services.Telemetry;
+using StarXelem.Services.Triggers;
 using StarXelem.ViewModels;
 using StarXelem.ViewModels.Popup;
 
@@ -53,6 +54,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<ReputationTabViewModel>();
         services.AddTransient<MiningTabViewModel>();
         services.AddTransient<PlanetMapTabViewModel>();
+        services.AddTransient<PlanetMapScreenshotScenario>();
 
         if (isDesignMode)
         {

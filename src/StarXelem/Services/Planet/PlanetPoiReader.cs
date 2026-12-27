@@ -97,10 +97,10 @@ public static class PlanetPoiReader
 
         var root = ParseXml(xmlBytes)?.Root ?? throw new InvalidDataException($"{main} illisible");
         var result = new List<PlanetPoi>();
-        Walk(root, new D3(0, 0, 0), Q.Identity, 0);
+        Walk(root, new Vector3D(0, 0, 0), Rotation3D.Identity, 0);
         return result;
 
-        void Walk(XElement e, D3 p, Q q, int depth)
+        void Walk(XElement e, Vector3D p, Rotation3D q, int depth)
         {
             foreach (var c in e.Elements())
             {
@@ -146,54 +146,27 @@ public static class PlanetPoiReader
         return CryXml.TryOpen(ms, out var xml) ? xml.ToXml() : null;
     }
 
-    internal static D3 ParseVec(string? s)
+    internal static Vector3D ParseVec(string? s)
     {
         if (string.IsNullOrEmpty(s))
         {
-            return new D3(0, 0, 0);
+            return new Vector3D(0, 0, 0);
         }
         var p = s.Split(',');
-        return new D3(Dbl(p[0]), Dbl(p[1]), Dbl(p[2]));
+        return new Vector3D(Dbl(p[0]), Dbl(p[1]), Dbl(p[2]));
     }
 
     // Format CryEngine « w,x,y,z »
-    internal static Q ParseQuat(string? s)
+    internal static Rotation3D ParseQuat(string? s)
     {
         if (string.IsNullOrEmpty(s))
         {
-            return Q.Identity;
+            return Rotation3D.Identity;
         }
         var p = s.Split(',');
-        return new Q(Dbl(p[0]), Dbl(p[1]), Dbl(p[2]), Dbl(p[3]));
+        return new Rotation3D(Dbl(p[0]), Dbl(p[1]), Dbl(p[2]), Dbl(p[3]));
     }
 
     private static double Dbl(string s) => double.Parse(s, CultureInfo.InvariantCulture);
 
-    internal readonly record struct D3(double X, double Y, double Z)
-    {
-        public static D3 operator +(D3 a, D3 b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
-
-        public double Length => Math.Sqrt(X * X + Y * Y + Z * Z);
-    }
-
-    /// <summary>Quaternion en double (w, x, y, z), sans normalisation.</summary>
-    internal readonly record struct Q(double W, double X, double Y, double Z)
-    {
-        public static readonly Q Identity = new(1, 0, 0, 0);
-
-        public static Q operator *(Q a, Q b) => new(
-            a.W * b.W - a.X * b.X - a.Y * b.Y - a.Z * b.Z,
-            a.W * b.X + a.X * b.W + a.Y * b.Z - a.Z * b.Y,
-            a.W * b.Y - a.X * b.Z + a.Y * b.W + a.Z * b.X,
-            a.W * b.Z + a.X * b.Y - a.Y * b.X + a.Z * b.W);
-
-        /// <summary>v + 2·u × (u × v + w·v), avec u = (x, y, z).</summary>
-        public D3 Rotate(D3 v)
-        {
-            var cx = Y * v.Z - Z * v.Y + W * v.X;
-            var cy = Z * v.X - X * v.Z + W * v.Y;
-            var cz = X * v.Y - Y * v.X + W * v.Z;
-            return new D3(v.X + 2 * (Y * cz - Z * cy), v.Y + 2 * (Z * cx - X * cz), v.Z + 2 * (X * cy - Y * cx));
-        }
-    }
 }

@@ -1,4 +1,4 @@
-using StarXelem.Services.Scan;
+using StarXelem.Services.Triggers;
 
 namespace StarXelem.Services.Planet.Overlay;
 
@@ -13,7 +13,7 @@ public interface IPlanetOverlayService
     /// <summary>L'overlay s'est ouvert ou fermé (fil de l'interface).</summary>
     event EventHandler? IsOpenChanged;
 
-    ScanTriggerStatus TriggerStatus { get; }
+    TriggerStatus TriggerStatus { get; }
 
     /// <summary>Raison pour laquelle Windows a refusé le déclencheur enregistré, ou <c>null</c>.</summary>
     string? TriggerError { get; }
@@ -25,7 +25,7 @@ public interface IPlanetOverlayService
     Task StartAsync();
 
     /// <summary>Enregistre et installe un déclencheur.</summary>
-    Task<(bool Success, string? Error)> ApplySettingsAsync(ScanTriggerSettings settings);
+    Task<(bool Success, string? Error)> ApplySettingsAsync(TriggerSettings settings);
 
     /// <summary>Suspend le déclencheur pendant la saisie d'un autre dans Paramètres.</summary>
     void PauseTriggers();
@@ -46,7 +46,7 @@ public sealed class DesignPlanetOverlayService : IPlanetOverlayService
 
     public event EventHandler? IsOpenChanged { add { } remove { } }
 
-    public ScanTriggerStatus TriggerStatus => ScanTriggerStatus.Disabled;
+    public TriggerStatus TriggerStatus => TriggerStatus.Disabled;
 
     public string? TriggerError => null;
 
@@ -54,7 +54,7 @@ public sealed class DesignPlanetOverlayService : IPlanetOverlayService
 
     public Task StartAsync() => Task.CompletedTask;
 
-    public Task<(bool Success, string? Error)> ApplySettingsAsync(ScanTriggerSettings settings) => Task.FromResult((true, (string?)null));
+    public Task<(bool Success, string? Error)> ApplySettingsAsync(TriggerSettings settings) => Task.FromResult((true, (string?)null));
 
     public void PauseTriggers()
     {

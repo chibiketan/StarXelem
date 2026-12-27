@@ -1,4 +1,3 @@
-using System.Globalization;
 using StarXelem.Services.Planet.Map;
 using StarXelem.Services.Position;
 using StarXelem.Services.Position.Screen;
@@ -85,54 +84,53 @@ public sealed record PlanetOverlayState(
         var hasMoved = estimate is { Travelled: >= EstimatedFrom };
         var isEstimated = hasMoved && !isFresh;
         var (x, y, z) = hasMoved ? (estimate!.X, estimate.Y, estimate.Z) : (player.X, player.Y, player.Z);
-        var distance = PlanetMapGeo.Distance(x, y, z, target.X, target.Y, target.Z);
-        var (value, unit) = FormatDistance(distance, isEstimated);
+        var distance = PlanetMath.Distance(x, y, z, target.X, target.Y, target.Z);
+        var (value, unit) = PlanetMapFormat.DistanceParts(distance, isEstimated);
         var cap = PlanetMapGeo.Heading(x, y, z, target.X, target.Y, target.Z);
-        double? turn = vehicleHeading is { } h ? TurnAngle(h, cap) : null;
-        var dz = Math.Round(Math.Sqrt(target.X * target.X + target.Y * target.Y + target.Z * target.Z) - Math.Sqrt(x * x + y * y + z * z));
+        double? turn = vehicleHeading is { } h ? PlanetMapGeo.TurnAngle(h, cap) : null;
+        var dz = PlanetMath.Length(target.X, target.Y, target.Z) - PlanetMath.Length(x, y, z);
         var isInterrupted = !isFresh && estimate is { Stop: not EstimateStop.None };
         var isOld = isInterrupted || estimate is null && (age > PlayerPosition.OldAfter || isScreen && screen?.Status == ScreenReadStatus.Unreadable);
-        var askAgain = screen is not null ? ScreenHint(screen.Status) : isListening ? "refaites /showlocation" : "écoute arrêtée, relancez-la depuis la carte";
-        string note;
-        if (isFresh)
-        {
-            note = "Position lue à l'écran";
-            note += vehicleHeading is null ? " · sans télémétrie" : "";
-        }
-        else if (isInterrupted)
-        {
-            note = $"Estimation interrompue ({StopLabel(estimate!.Stop)}) : {askAgain}";
-        }
-        else if (estimate is not null)
-        {
-            note = $"{(isScreen ? "Position lue" : "Relevé")} il y a {FormatAge(age)}";
-            if (isScreen && screen is { Status: not ScreenReadStatus.Reading })
-            {
-                note += $" · {askAgain}";
-            }
-            else if (isEstimated && distance < estimate.Travelled * RemainingShare)
-            {
-                note += $" · cible proche : {askAgain}";
-            }
-        }
-        else
-        {
-            note = $"Position d'il y a {FormatAge(age)}";
-            note += isOld ? $" : {askAgain}" : vehicleHeading is null ? " · sans télémétrie" : "";
-        }
-        if (!player.ClockSynchronized)
-        {
-            note += " · heure du PC (NTP indisponible)";
-        }
-        var travelled = "";
-        if (estimate is not null && !isFresh)
-        {
-            var (length, lengthUnit) = FormatDistance(estimate.Travelled, true);
-            travelled = $"{length} {lengthUnit}";
-        }
+        var situation = isFresh ? NoteKind.Fresh : isInterrupted ? NoteKind.Interrupted : estimate is not null ? NoteKind.Estimated : NoteKind.Plain;
+        var isNear = isEstimated && distance < estimate!.Travelled * RemainingShare;
+        var note = BuildNote(situation, player, age, estimate, screen, isListening, isOld, isNear, hasTelemetry: vehicleHeading is not null);
+        var travelled = estimate is not null && !isFresh ? PlanetMapFormat.Distance(estimate.Travelled, isEstimated: true) : "";
         return new PlanetOverlayState(isOld ? PlanetOverlayKind.OldPosition : PlanetOverlayKind.Guiding, value, unit, target.Name, cap, vehicleHeading, turn,
             turn is { } t ? TurnLabel(t) : "",
-            $"{(dz >= 0 ? "+" : "−")}{Math.Abs(dz).ToString("N0", CultureInfo.CurrentCulture)} m", note, isEstimated, travelled);
+            PlanetMapFormat.AltitudeGap(dz), note, isEstimated, travelled);
+    }
+
+    private enum NoteKind
+    {
+        /// <summary>L'écran vient d'être lu.</summary>
+        Fresh,
+
+        /// <summary>L'estimation s'est arrêtée (sortie du vaisseau, voyage quantique, vitesse non reçue).</summary>
+        Interrupted,
+
+        /// <summary>La position suit la vitesse du vaisseau.</summary>
+        Estimated,
+
+        /// <summary>Dernier relevé, sans estimation.</summary>
+        Plain,
+    }
+
+    /// <summary>Ligne du bas : d'où vient la position, son âge, et s'il faut en refaire une.</summary>
+    private static string BuildNote(NoteKind kind, PlayerPosition player, TimeSpan age, PositionEstimate? estimate, ScreenReadInfo? screen, bool isListening,
+        bool isOld, bool isNear, bool hasTelemetry)
+    {
+        var isScreen = player.Source == PlayerPositionSource.Screen;
+        var askAgain = screen is not null ? ScreenHint(screen.Status) : isListening ? "refaites /showlocation" : "écoute arrêtée, relancez-la depuis la carte";
+        var telemetry = hasTelemetry ? "" : " · sans télémétrie";
+        var note = kind switch
+        {
+            NoteKind.Fresh => $"Position lue à l'écran{telemetry}",
+            NoteKind.Interrupted => $"Estimation interrompue ({StopLabel(estimate!.Stop)}) : {askAgain}",
+            NoteKind.Estimated => $"{(isScreen ? "Position lue" : "Relevé")} il y a {PlanetMapFormat.Age(age)}"
+                                  + (isScreen && screen is { Status: not ScreenReadStatus.Reading } ? $" · {askAgain}" : isNear ? $" · cible proche : {askAgain}" : ""),
+            _ => $"Position d'il y a {PlanetMapFormat.Age(age)}{(isOld ? $" : {askAgain}" : telemetry)}",
+        };
+        return player.ClockSynchronized ? note : note + " · heure du PC (NTP indisponible)";
     }
 
     /// <summary>Ce qu'il faut faire pour que la lecture de l'écran fonctionne.</summary>
@@ -150,23 +148,9 @@ public sealed record PlanetOverlayState(
         _ => "vitesse non reçue",
     };
 
-    /// <summary>Angle à tourner pour passer du cap <paramref name="from"/> au cap <paramref name="to"/>, de −180 à 180° (positif vers la droite).</summary>
-    public static double TurnAngle(double from, double to) => ((to - from) % 360 + 540) % 360 - 180;
-
     private static bool IsAheadAt(double turn) => Math.Abs(turn) <= AheadDegrees;
 
     private static string TurnLabel(double turn) => IsAheadAt(turn)
         ? "Droit devant"
         : $"Tourner de {Math.Round(Math.Abs(turn)):0}° à {(turn > 0 ? "droite" : "gauche")}";
-
-    /// <summary>Cap affiché, de 0 à 359°.</summary>
-    public static string FormatHeading(double? heading) => heading is { } h ? $"{Math.Round(h) % 360:0}°" : "";
-
-    private static (string Value, string Unit) FormatDistance(double d, bool isEstimated) => d >= 1000
-        ? ((d / 1000).ToString(d >= 100_000 ? "N0" : isEstimated ? "N1" : "N2", CultureInfo.CurrentCulture), "km")
-        : (d.ToString("N0", CultureInfo.CurrentCulture), "m");
-
-    private static string FormatAge(TimeSpan age) => age.TotalSeconds < 60 ? $"{age.TotalSeconds:0} s"
-        : age.TotalMinutes < 60 ? $"{Math.Floor(age.TotalMinutes):0} min"
-        : $"{Math.Floor(age.TotalHours):0} h {age.Minutes:00}";
 }

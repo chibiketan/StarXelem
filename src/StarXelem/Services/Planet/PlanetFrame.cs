@@ -45,11 +45,7 @@ public sealed record PlanetFrame(
     }
 
     /// <summary>Distance au centre de la planète d'un point du repère du système, en mètres.</summary>
-    public double DistanceToCenter(double x, double y, double z)
-    {
-        double dx = x - CenterX, dy = y - CenterY, dz = z - CenterZ;
-        return Math.Sqrt(dx * dx + dy * dy + dz * dz);
-    }
+    public double DistanceToCenter(double x, double y, double z) => PlanetMath.Distance(CenterX, CenterY, CenterZ, x, y, z);
 
     /// <summary>Rotation d'angle <paramref name="deg"/> autour de l'axe (formule de Rodrigues).</summary>
     private (double X, double Y, double Z) Rotate(double x, double y, double z, double deg)
@@ -78,7 +74,7 @@ public sealed record PlanetFrame(
         var sys = source.ReadSocpak(systemSocpak, n => n == systemXml);
         var sysRoot = (sys.TryGetValue(systemXml, out var sb) ? PlanetPoiReader.ParseXml(sb)?.Root : null)
                       ?? throw new InvalidDataException($"{systemXml} illisible dans {systemSocpak}");
-        var center = FindChild(sysRoot, planet.Planet, new PlanetPoiReader.D3(0, 0, 0), PlanetPoiReader.Q.Identity)
+        var center = FindChild(sysRoot, planet.Planet, new Vector3D(0, 0, 0), Rotation3D.Identity)
                      ?? throw new InvalidDataException($"Enfant « {planet.Planet} » absent de {systemXml}");
 
         var planetXml = planet.Planet + ".xml";
@@ -99,7 +95,7 @@ public sealed record PlanetFrame(
     /// <summary>Repère de Nyx I, avec l'angle de départ mesuré en jeu.</summary>
     public static PlanetFrame ReadNyx1(PlanetFileSource source) => Read(source, PlanetId.Nyx1, Nyx1ThetaRefDeg, Nyx1RefUtc);
 
-    private static PlanetPoiReader.D3? FindChild(XElement e, string entityName, PlanetPoiReader.D3 p, PlanetPoiReader.Q q)
+    private static Vector3D? FindChild(XElement e, string entityName, Vector3D p, Rotation3D q)
     {
         foreach (var c in e.Elements())
         {

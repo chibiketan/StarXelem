@@ -265,7 +265,7 @@ public class P4kService : IP4kService, INotifyPropertyChanged
         {
             if (File.Exists(Path.Combine(directoryName, BuildManifest)))
             {
-                await using var fileStream = File.Open(Path.Combine(directoryName, BuildManifest), FileMode.Open, FileAccess.Read);
+                await using var fileStream = File.Open(Path.Combine(directoryName, BuildManifest), FileMode.Open, FileAccess.Read, FileShare.Read);
                 manifest = await JsonSerializer.DeserializeAsync<BuildManifestModel>(fileStream);
             }
         }

@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:StarXelem.ViewModels"
+             xmlns:comp="clr-namespace:StarXelem.Components"
+             mc:Ignorable="d" d:DesignWidth="340" d:DesignHeight="700"
+             x:DataType="vm:PlanetMapFiltersViewModel"
+             x:Class="StarXelem.Views.PlanetMapFiltersView">
+    <UserControl.Resources>
+        <!-- Puce de filtre -->
+        <DataTemplate x:Key="Pm.Chip" x:DataType="vm:FilterChipViewModel">
+            <Button Classes="sx-chip" Classes.on="{Binding IsSelected}" Command="{Binding ToggleCommand}" Padding="11,0" Content="{Binding Label}" />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- Filtres : libellé à gauche, réglage à droite -->
+        <Style Selector="TextBlock.pm-flabel">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="Margin" Value="0,9,0,0" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer>
+        <StackPanel Margin="20,16">
+            <Grid ColumnDefinitions="74,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
+                <TextBlock Classes="pm-flabel" Text="Confiance" />
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding ConfidenceChips}" ItemTemplate="{StaticResource Pm.Chip}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <TextBlock Grid.Row="1" Classes="pm-flabel" Text="Taille" />
+                <StackPanel Grid.Row="1" Grid.Column="1">
+                    <ItemsControl ItemsSource="{Binding SizeChips}" ItemTemplate="{StaticResource Pm.Chip}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <TextBlock Classes="pm-vp" Text="Amas qui contiennent au moins un rocher de cette taille." />
+                </StackPanel>
+                <TextBlock Grid.Row="2" Classes="pm-flabel" Margin="0,2,0,0" Text="Rochers" />
+                <StackPanel Grid.Row="2" Grid.Column="1">
+                    <comp:RangeSlider Minimum="1" Maximum="9" LowerValue="{Binding RocksMin}" UpperValue="{Binding RocksMax}" />
+                    <TextBlock Classes="pm-vp" Text="{Binding RocksRangeText}" />
+                </StackPanel>
+                <TextBlock Grid.Row="3" Classes="pm-flabel" Margin="0,2,0,0" Text="Pente" />
+                <StackPanel Grid.Row="3" Grid.Column="1">
+                    <comp:RangeSlider Minimum="0" Maximum="60" LowerValue="{Binding SlopeMin}" UpperValue="{Binding SlopeMax}" />
+                    <TextBlock Classes="pm-vp" Text="{Binding SlopeRangeText}" />
+                </StackPanel>
+            </Grid>
+            <Border Classes="pm-hr" />
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" VerticalAlignment="Center"
+                           Text="Appliquer la règle de la roche nue" />
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding ApplyRule}" OnContent="" OffContent="" MinWidth="0" />
+            </Grid>
+            <Grid ColumnDefinitions="74,*" Margin="0,8,0,0">
+                <TextBlock Classes="pm-flabel" Text="Certitude" />
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding CertaintyChips}" ItemTemplate="{StaticResource Pm.Chip}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Grid>
+            <TextBlock Classes="pm-vp" Text="Sûre : l'amas est prévu avec et sans la règle. Incertaine : la règle seule le crée ou le retire." />
+            <Border Classes="pm-hr" />
+            <TextBlock Classes="pm-cap" Text="Rien de coché : tout afficher. Les minerais se choisissent dans « Couches », sur la carte." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

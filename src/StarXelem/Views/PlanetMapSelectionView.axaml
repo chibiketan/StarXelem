@@ -1,0 +1,160 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:StarXelem.ViewModels"
+             xmlns:comp="clr-namespace:StarXelem.Components"
+             mc:Ignorable="d" d:DesignWidth="340" d:DesignHeight="900"
+             x:DataType="vm:PlanetMapSelectionViewModel"
+             x:Class="StarXelem.Views.PlanetMapSelectionView">
+    <UserControl.Resources>
+        <StreamGeometry x:Key="Pm.TargetIcon">M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM12 1v4M12 19v4M1 12h4M19 12h4</StreamGeometry>
+        <StreamGeometry x:Key="Pm.CopyIcon">M9 9h11v11H9zM5 15H4V4h11v1</StreamGeometry>
+        <StreamGeometry x:Key="Pm.PinIcon">M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12zM12 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4z</StreamGeometry>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <!-- Cartes de la fiche d'un amas -->
+        <Style Selector="comp|NotchedBorder.pm-card">
+            <Setter Property="CutSize" Value="10" />
+            <Setter Property="Background" Value="{DynamicResource Sx.ReliefBrush}" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="TextBlock.pm-val">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.pm-unit">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="Margin" Value="4,0,0,3" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+        </Style>
+        <Style Selector="TextBlock.pm-vl">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <Style Selector="TextBlock.pm-h">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="Margin" Value="0,16,0,6" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer>
+        <Panel Margin="20,16">
+            <TextBlock Classes="pm-cap" IsVisible="{Binding HasNothingSelected}"
+                       Text="Cliquez sur un amas ou sur un lieu de la carte pour afficher sa fiche." />
+            <StackPanel IsVisible="{Binding !HasNothingSelected}">
+                <TextBlock Classes="pm-cap" Text="{Binding CardCaption}" />
+                <TextBlock FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Sx.TextBrush}" Margin="0,2,0,8"
+                           TextWrapping="Wrap" Text="{Binding CardTitle}" />
+                <WrapPanel IsVisible="{Binding HasCluster}">
+                    <comp:NotchedBorder Classes="sx-badge" Classes.success="{Binding IsConfidenceStrong}" Classes.warning="{Binding IsConfidenceMedium}"
+                                        Classes.danger="{Binding IsConfidenceWeak}" Margin="0,0,6,6">
+                        <TextBlock Text="{Binding ConfidenceBadge}" />
+                    </comp:NotchedBorder>
+                    <comp:NotchedBorder Classes="sx-badge" Classes.info="{Binding IsRuleSure}" Classes.warning="{Binding !IsRuleSure}" Margin="0,0,6,6">
+                        <TextBlock Text="{Binding RuleBadge}" />
+                    </comp:NotchedBorder>
+                    <comp:NotchedBorder Classes="sx-badge" Margin="0,0,6,6">
+                        <TextBlock Text="Prévu, non vu" />
+                    </comp:NotchedBorder>
+                </WrapPanel>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,8,0,0">
+                    <Button Classes="sx primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ToggleTargetCommand}">
+                        <comp:IconLabel Icon="{StaticResource Pm.TargetIcon}" Text="{Binding TargetLabel}" />
+                    </Button>
+                    <Button Grid.Column="1" Classes="sx pm-square" Click="OnCopyCoordinates" ToolTip.Tip="Copier les coordonnées">
+                        <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.CopyIcon}" /></Viewbox>
+                    </Button>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,8,Auto" Margin="0,14,0,0">
+                    <comp:NotchedBorder Classes="pm-card">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Classes="pm-val" Text="{Binding FromYouValue}" />
+                                <TextBlock Classes="pm-unit" Text="{Binding FromYouUnit}" />
+                            </StackPanel>
+                            <TextBlock Classes="pm-vl" Text="{Binding FromYouLabel}" />
+                            <TextBlock Classes="pm-vp" Text="{Binding FromYouDetail}" />
+                        </StackPanel>
+                    </comp:NotchedBorder>
+                    <comp:NotchedBorder Grid.Column="2" Classes="pm-card" IsVisible="{Binding HasCluster}">
+                        <StackPanel>
+                            <TextBlock Classes="pm-val" Text="{Binding SignatureValue}" />
+                            <TextBlock Classes="pm-vl" Text="Signature" />
+                            <TextBlock Classes="pm-vp" Text="{Binding SignatureDetail}" />
+                        </StackPanel>
+                    </comp:NotchedBorder>
+                    <comp:NotchedBorder Grid.Row="2" Classes="pm-card" IsVisible="{Binding HasCluster}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Classes="pm-val" Text="{Binding ScuValue}" />
+                                <TextBlock Classes="pm-unit" Text="SCU" />
+                            </StackPanel>
+                            <TextBlock Classes="pm-vl" Text="Estimés" />
+                            <TextBlock Classes="pm-vp" Text="Somme des modèles" />
+                        </StackPanel>
+                    </comp:NotchedBorder>
+                    <comp:NotchedBorder Grid.Row="2" Grid.Column="2" Classes="pm-card" IsVisible="{Binding HasCluster}">
+                        <StackPanel>
+                            <TextBlock Classes="pm-val" Text="{Binding SlopeValue}" />
+                            <TextBlock Classes="pm-vl" Text="Pente" />
+                            <TextBlock Classes="pm-vp" Text="{Binding SlopeDetail}" />
+                        </StackPanel>
+                    </comp:NotchedBorder>
+                </Grid>
+
+                <StackPanel IsVisible="{Binding HasCluster}">
+                    <TextBlock Classes="pm-h" Text="Rochers par modèle" />
+                    <Grid ColumnDefinitions="58,*,Auto">
+                        <TextBlock Classes="pm-vp" Text="Nombre" />
+                        <TextBlock Grid.Column="1" Classes="pm-vp" Text="Taille" />
+                        <TextBlock Grid.Column="2" Classes="pm-vp" Text="SCU par rocher" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding ModelRows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PlanetModelRow">
+                                <Grid ColumnDefinitions="58,*,Auto" Margin="0,4,0,0">
+                                    <TextBlock Classes="sx-mono" FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding Count}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                        <TextBlock FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding Size}" />
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource Sx.MutedBrush}" VerticalAlignment="Center" Text="{Binding Model}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Classes="sx-mono" FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding Scu}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="pm-vp" Margin="0,6,0,0" Text="{Binding OtherRuleText}" />
+                    <TextBlock Classes="pm-vp" Text="SCU estimés : à l'échelle 1, × 0,57 à 1,73 (le jeu tire l'échelle de chaque rocher au hasard)." />
+                </StackPanel>
+
+                <TextBlock Classes="pm-h" Text="Repères" />
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                        <Path Classes="pm-icon" Stroke="{DynamicResource Sx.InfoBrush}" Data="{StaticResource Pm.PinIcon}" />
+                    </Viewbox>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding NearestHubName}" TextWrapping="Wrap" />
+                        <TextBlock Classes="pm-vp" Text="Cap depuis le hub le plus proche" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="sx-mono" FontSize="12" Foreground="{DynamicResource Sx.SecondaryBrush}"
+                               Text="{Binding NearestHubDistance}" />
+                </Grid>
+                <Border Classes="pm-hr" />
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="pm-vp" Text="Position nyx1 (km)" />
+                    <TextBlock Classes="sx-mono" FontSize="12" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding PositionText}" />
+                    <TextBlock Classes="pm-vp" Margin="0,6,0,0" Text="Lat / long" />
+                    <TextBlock Classes="sx-mono" FontSize="12" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding LatLonText}" />
+                </StackPanel>
+            </StackPanel>
+        </Panel>
+    </ScrollViewer>
+</UserControl>

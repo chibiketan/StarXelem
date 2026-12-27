@@ -4,7 +4,8 @@ using static StarXelem.Tests.Planet.Nyx1Fixture;
 namespace StarXelem.Tests.Planet;
 
 /// <summary>Seuils et cellules gagnantes de Nyx I comparés aux scripts Python (<c>ri2.json</c>, <c>tags.json</c>, <c>autour.py</c>). Ignorés sans p4k.</summary>
-public class Nyx1CellTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
+[Collection(Nyx1Collection.Name)]
+public class Nyx1CellTests(Nyx1Fixture fx)
 {
     private void RequireP4k() => Assert.SkipUnless(fx.Available, fx.SkipReason);
 
@@ -13,7 +14,7 @@ public class Nyx1CellTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
     {
         RequireP4k();
 
-        var draws = PlanetDistributionThresholds.Compute(fx.Data, fx.Catalog);
+        var draws = fx.Draws;
         var rows = ReadCsv("nyx1-ref-seuils.csv");
         Assert.Equal(26, draws.Count);
         Assert.Equal(rows.Count, draws.Count);
@@ -31,8 +32,7 @@ public class Nyx1CellTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
     {
         RequireP4k();
 
-        var draws = PlanetDistributionThresholds.Compute(fx.Data, fx.Catalog);
-        var res = PlanetCellWinners.Compute(fx.Terrain, draws, fx.Catalog.ResourceZones(fx.Ale));
+        var res = fx.WinnersWithoutTags;
         Assert.Equal(1_507_278, res.Stats[14].InZone);
 
         var lines = File.ReadAllLines(Nyx1Fixture.ReferencePath("nyx1-ref-cellules.csv")).Skip(1).Select(l => l.Split(';')).ToList();
@@ -57,9 +57,9 @@ public class Nyx1CellTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
     {
         RequireP4k();
 
-        var draws = PlanetDistributionThresholds.Compute(fx.Data, fx.Catalog);
-        var tags = new PlanetBiomeTags(fx.Terrain, fx.Catalog);
-        var res = PlanetCellWinners.Compute(fx.Terrain, draws, fx.Catalog.ResourceZones(fx.Ale), tags: tags);
+        var draws = fx.Draws;
+        var tags = fx.Tags;
+        var res = fx.Winners;
         Assert.Equal([15, 16, 17, 21], draws.Where(PlanetCellWinners.IsLooseRockOnly).Select(d => d.Index));
         Assert.Equal([303_631, 303_789, 6_043, 111_134], new long[] { res.Stats[15].InZone, res.Stats[16].InZone, res.Stats[17].InZone, res.Stats[21].InZone });
         Assert.Equal(1_507_278, res.Stats[14].InZone);
@@ -91,13 +91,7 @@ public class Nyx1CellTests(Nyx1Fixture fx) : IClassFixture<Nyx1Fixture>
     /// <summary>Une cellule de la distribution donnée à une cellule près du point (repère de la planète, en m).</summary>
     private void AssertCellNear(PlanetCellWinnersResult res, double x, double y, double z, int distribution)
     {
-        double ax = Math.Abs(x), ay = Math.Abs(y), az = Math.Abs(z);
-        var (face, u, v) = ax >= ay && ax >= az ? (x >= 0 ? 0 : 1, y / ax, z / ax)
-            : ay >= az ? (y >= 0 ? 2 : 3, x / ay, z / ay)
-            : (z >= 0 ? 4 : 5, x / az, y / az);
-        var cellSize = 2.0 / PlanetCellDraw.CellsPerSide;
-        var cx = (int)Math.Floor(u / cellSize);
-        var cy = (int)Math.Floor(v / cellSize);
+        var (face, cx, cy) = fx.Terrain.Grid.CellAt(UnitVector.FromPosition(x, y, z));
         Assert.True(res.Cells.Any(c => c.Face == face && Math.Abs(c.Cx - cx) <= 1 && Math.Abs(c.Cy - cy) <= 1 && c.Distribution == distribution),
             $"aucune cellule de la distribution {distribution} près de la cellule {face}, {cx}, {cy}");
     }

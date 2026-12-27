@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:StarXelem.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="460" d:DesignHeight="100"
+             x:DataType="vm:PlanetMapPositionViewModel"
+             x:Class="StarXelem.Views.PlanetMapPositionView">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.pm-warn">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.WarningBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="6">
+        <Border Classes="pm-info">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Sx.NeutralBrush}"
+                         IsVisible="{Binding !HasPosition}" />
+                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Sx.InfoBrush}"
+                         IsVisible="{Binding HasPosition}" />
+                <TextBlock FontSize="12" Foreground="{DynamicResource Sx.TextBrush}" Classes.pm-warn="{Binding IsPositionOld}"
+                           Text="{Binding PositionBanner}" />
+            </StackPanel>
+        </Border>
+        <Border Classes="pm-info" Background="{DynamicResource Sx.DangerSoftBrush}" IsVisible="{Binding HasPositionError}">
+            <TextBlock FontSize="12" Foreground="{DynamicResource Sx.DangerBrush}" Text="{Binding PositionError}" TextWrapping="Wrap" />
+        </Border>
+        <Border Classes="pm-info" Background="{DynamicResource Sx.WarningSoftBrush}" IsVisible="{Binding HasScreenHint}">
+            <TextBlock FontSize="12" Foreground="{DynamicResource Sx.WarningBrush}" TextWrapping="Wrap" Text="{Binding ScreenHint}" />
+        </Border>
+    </StackPanel>
+</UserControl>

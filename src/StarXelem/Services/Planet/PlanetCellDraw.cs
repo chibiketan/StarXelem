@@ -6,7 +6,7 @@ namespace StarXelem.Services.Planet;
 public readonly record struct PlanetCell(int Cx, int Cy, uint U24)
 {
     /// <summary>Clé de tri et de comparaison (indépendante de la face).</summary>
-    public long Key => ((long)(Cy + PlanetCellDraw.HalfCells) << 18) | (uint)(Cx + PlanetCellDraw.HalfCells);
+    public long Key => ((long)(Cy + PlanetGrid.HalfCells) << 18) | (uint)(Cx + PlanetGrid.HalfCells);
 }
 
 /// <summary>
@@ -32,12 +32,8 @@ public static class PlanetCellDraw
     public const uint Mix1 = 0x7feb352d;
     public const uint Mix2 = 0x846ca68b;
 
-    /// <summary>Cellules par côté de face (2¹⁸).</summary>
-    public const int CellsPerSide = 1 << 18;
-
-    public const int HalfCells = 1 << 17;
-
-    public const double N24 = 1.0 / (1 << 24);
+    /// <summary>Ce qui sépare deux valeurs d'un tirage : 2⁻²⁴.</summary>
+    public const double DrawStep = 1.0 / (1 << 24);
 
     private static readonly uint InvHashX = ModInverse(HashX);
     private static readonly uint InvMix1 = ModInverse(Mix1);
@@ -105,17 +101,19 @@ public static class PlanetCellDraw
     }
 
     /// <summary>Tirage uniforme : <c>(M(x) >> 8)·2⁻²⁴</c>.</summary>
-    public static double U(uint x) => (Mix(x) >> 8) * N24;
+    public static double U(uint x) => (Mix(x) >> 8) * DrawStep;
 
     /// <summary>Hachage d'une cellule (sans le brassage).</summary>
     public static uint CellHash(int cx, int cy) => unchecked((uint)cx * HashX + (uint)cy * HashY);
 
+    /// <summary>Tirage <c>U·2²⁴</c> d'une distribution dans une cellule.</summary>
+    public static uint CellDraw(int cx, int cy, int distribution) => Mix(unchecked(CellHash(cx, cy) + 29u * (uint)distribution)) >> 8;
+
     /// <summary>Seuil au centre de la cellule : <c>p / (1 + r²)^1,5</c>.</summary>
-    public static double LocalThreshold(double p, int cx, int cy, double cellSize, double radius)
+    public static double LocalThreshold(double p, int cx, int cy, PlanetGrid grid)
     {
-        var x = (cx + .5) * cellSize;
-        var y = (cy + .5) * cellSize;
-        var r2 = (x * x + y * y) / (radius * radius);
+        var (x, y) = grid.CellCenter(cx, cy);
+        var r2 = (x * x + y * y) / (grid.Radius * grid.Radius);
         return p / Math.Pow(1 + r2, 1.5);
     }
 
@@ -196,8 +194,8 @@ public static class PlanetCellDraw
     {
         // solution particulière (x0, 0), puis x0 + a·U + b·V dans [−2¹⁷, 2¹⁷)²
         long x0 = unchecked(c * InvHashX);
-        const long lo = -HalfCells;
-        const long hi = HalfCells - 1;
+        const long lo = -PlanetGrid.HalfCells;
+        const long hi = PlanetGrid.HalfCells - 1;
         double aMin = double.MaxValue, aMax = double.MinValue, bMin = double.MaxValue, bMax = double.MinValue;
         for (var corner = 0; corner < 4; corner++)
         {
