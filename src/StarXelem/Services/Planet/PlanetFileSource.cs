@@ -42,8 +42,6 @@ public sealed class PlanetFileSource
     /// <summary>Normalise un chemin : barres obliques, minuscules.</summary>
     public static string Normalize(string path) => path.Replace('\\', '/').ToLowerInvariant();
 
-    public bool Exists(string path) => _entries.ContainsKey(Normalize(path));
-
     /// <summary>Lit un fichier entier.</summary>
     /// <exception cref="FileNotFoundException">Le fichier n'est pas dans le p4k.</exception>
     public byte[] Read(string path)

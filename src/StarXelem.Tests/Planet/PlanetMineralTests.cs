@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using StarXelem.Services.Mining;
 using StarXelem.Services.Planet;
 using StarXelem.Services.Planet.Map;
 

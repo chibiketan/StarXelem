@@ -6,27 +6,9 @@ namespace StarXelem.Services.Planet.Overlay;
 public interface IPlanetTargetService
 {
     PlanetMapTarget? Target { get; set; }
-
-    event EventHandler? TargetChanged;
 }
 
 public sealed class PlanetTargetService : IPlanetTargetService
 {
-    private PlanetMapTarget? _target;
-
-    public PlanetMapTarget? Target
-    {
-        get => _target;
-        set
-        {
-            if (Equals(_target, value))
-            {
-                return;
-            }
-            _target = value;
-            TargetChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
-    public event EventHandler? TargetChanged;
+    public PlanetMapTarget? Target { get; set; }
 }

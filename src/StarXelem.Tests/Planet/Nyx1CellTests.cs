@@ -32,7 +32,6 @@ public class Nyx1CellTests(Nyx1Fixture fx)
     {
         RequireP4k();
 
-        var draws = fx.Draws;
         var res = fx.WinnersWithoutTags;
         Assert.Equal(1_507_278, res.Stats[14].InZone);
 

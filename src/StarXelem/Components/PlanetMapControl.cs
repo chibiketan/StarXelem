@@ -8,7 +8,6 @@ using Avalonia.Threading;
 using SkiaSharp;
 using StarXelem.Components.PlanetMap;
 using StarXelem.Extensions;
-using StarXelem.Services.Planet;
 using StarXelem.Services.Planet.Map;
 using StarXelem.Services.Position;
 

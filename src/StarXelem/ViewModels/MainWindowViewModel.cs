@@ -20,7 +20,6 @@ using Microsoft.Extensions.Logging;
 using StarXelem.Models;
 using StarXelem.Services;
 using StarXelem.Services.Mining;
-using StarXelem.Services.Planet.Map;
 using StarXelem.ViewModels.Popup;
 using CommunityToolkit.Mvvm.Messaging;
 

@@ -367,10 +367,10 @@ public sealed class PlanetTerrain
         return (F(o1), F(o2));
     }
 
-    /// <summary>Texture (0 à 7) et rotation (0 à 3) de la tuile <c>(ix, iy)</c> de la couche intermédiaire.</summary>
-    public (int Layer, int Rotation) Tile(int face, double ix, double iy) => Tile(face, ix, iy, Grid.MediumTileSize);
-
-    /// <summary>Comme <see cref="Tile(int, double, double)"/>, avec une taille de tuile donnée (variante « tuile 32 m » de la confiance).</summary>
+    /// <summary>
+    /// Texture (0 à 7) et rotation (0 à 3) de la tuile <c>(ix, iy)</c> de la couche intermédiaire, de côté <paramref name="tm"/>
+    /// (<see cref="PlanetGrid.MediumTileSize"/>, ou 32 m pour la confiance).
+    /// </summary>
     public (int Layer, int Rotation) Tile(int face, double ix, double iy, double tm)
     {
         var q0 = CubeToSphere(face, ix * tm, iy * tm);

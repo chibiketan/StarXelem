@@ -2,7 +2,6 @@ using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using StarXelem.Services.Planet;
 using StarXelem.Services.Planet.Map;
 
 namespace StarXelem.ViewModels;

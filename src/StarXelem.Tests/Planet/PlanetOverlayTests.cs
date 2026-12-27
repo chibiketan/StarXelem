@@ -6,7 +6,6 @@ using StarXelem.Services.Planet.Overlay;
 using StarXelem.Services.Position;
 using StarXelem.Services.Telemetry;
 using StarXelem.Services.Triggers;
-using StarXelem.ViewModels;
 
 namespace StarXelem.Tests.Planet;
 
