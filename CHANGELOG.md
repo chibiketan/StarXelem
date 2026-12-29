@@ -1,3 +1,9 @@
+## [0.5.1]
+Version SC : 5.0.0
+
+### Corrigé
+- Carte de Nyx I : StarXelem ne plante plus quand on choisit un lieu dans la recherche
+
 ## [0.5.0]
 Version SC : 5.0.0
 
