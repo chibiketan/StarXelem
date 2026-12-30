@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using StarXelem.Services.Planet.Map;
 
@@ -55,9 +56,13 @@ public sealed partial class PlanetMapSearchViewModel : ObservableObject
         {
             return;
         }
-        IsSearchOpen = false;
-        SearchText = "";
-        PlaceChosen?.Invoke(this, value);
-        SearchedPlace = null;
+        // Vider les résultats pendant que la liste traite encore la sélection fait planter Avalonia : on attend la fin du clic.
+        Dispatcher.UIThread.Post(() =>
+        {
+            IsSearchOpen = false;
+            SearchText = "";
+            SearchedPlace = null;
+            PlaceChosen?.Invoke(this, value);
+        });
     }
 }
