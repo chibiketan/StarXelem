@@ -3,6 +3,8 @@
     python ref_terrain.py <dossier_sortie>
 Depuis le 2026-12-23, terrain.py, savrilium.py et zones.py doivent calculer u et v comme le jeu (0x1429d5090, simple précision, voir
 PlanetTerrain.GameUv), et non avec arctan2 et arcsin ; relancer zones.py d'abord, qui écrit cartes.npz.
+Depuis le 2027-01-01, les colonnes de terrain de nyx1-ref-terrain.csv sont recalculées ensuite par ref_terrain_jeu.py (palette, sol global et
+arrondis du jeu).
 Dans savrilium.py, pix arrondit au pixel le plus proche (floor(u·2048 + 0,5), 0x1428f4910) et terre(P) lit LAND au pixel inférieur.
 """
 import sys, os, csv, json, pickle, numpy as np

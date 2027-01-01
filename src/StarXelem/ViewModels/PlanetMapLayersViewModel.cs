@@ -16,9 +16,6 @@ namespace StarXelem.ViewModels;
 /// <summary>Menu « Couches » (minerais et lieux) et amas dessinés sur la carte.</summary>
 public sealed partial class PlanetMapLayersViewModel : ObservableObject
 {
-    /// <summary>Minerai trouvé en jeu, mais dont des amas prévus étaient vides (défaut signalé au studio, STARC-227257) : bandeau d'avertissement.</summary>
-    private const string UnreliableMineral = "sadaryx";
-
     /// <summary>Minerai qui demande de l'herbe, estimée d'après la pluie seulement : bandeau d'avertissement.</summary>
     private const string GrassMineral = "dolivine";
 
@@ -64,10 +61,6 @@ public sealed partial class PlanetMapLayersViewModel : ObservableObject
     /// <summary>Amas à dessiner : minerais cochés, filtres appliqués.</summary>
     [ObservableProperty]
     private IReadOnlyList<PlanetMapMark> _marks = [];
-
-    /// <summary>Le sadaryx est coché : bandeau d'avertissement.</summary>
-    [ObservableProperty]
-    private bool _isSadaryxChecked;
 
     /// <summary>La dolivine est cochée : bandeau d'avertissement.</summary>
     [ObservableProperty]
@@ -276,7 +269,6 @@ public sealed partial class PlanetMapLayersViewModel : ObservableObject
         var filter = _filters.Build();
         var items = Items.Where(i => i.IsChecked).ToList();
         LayersLabel = $"Couches · {items.Count}";
-        IsSadaryxChecked = items.Any(i => string.Equals(i.Key, UnreliableMineral, StringComparison.OrdinalIgnoreCase));
         IsDolivineChecked = items.Any(i => string.Equals(i.Key, GrassMineral, StringComparison.OrdinalIgnoreCase));
         HasNothingChecked = LayerGroups.Count > 0 && items.Count == 0;
         try

@@ -1,4 +1,5 @@
 """Cellules gagnantes et amas de savrilium de référence (étapes 2 et 3), avec la formule de latitude du jeu.
+Depuis le 2027-01-01, ces listes et nyx1-ref-seuils.csv sont refaites par le C# (palette, sol global et arrondis du jeu, absents de ces scripts).
 Les cartes de géologie et de sol se lisent au pixel le plus proche (V.pix), la carte des terres au pixel inférieur (V.terre) : voir ref_terrain.py.
 À lancer depuis le dossier de travail de l'analyse (cwd), avec PYTHONIOENCODING=utf-8, une fois les fichiers v_*.npz écrits :
 savrilium.lance() avec SAVR_ROCHE=6 (v_regle), sans variable (v_ref), puis les 9 variantes de sensib.py.

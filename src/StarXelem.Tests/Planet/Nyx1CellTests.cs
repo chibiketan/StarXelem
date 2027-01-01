@@ -3,7 +3,11 @@ using static StarXelem.Tests.Planet.Nyx1Fixture;
 
 namespace StarXelem.Tests.Planet;
 
-/// <summary>Seuils et cellules gagnantes de Nyx I comparés aux scripts Python (<c>ri2.json</c>, <c>tags.json</c>, <c>autour.py</c>). Ignorés sans p4k.</summary>
+/// <summary>Seuils et cellules gagnantes de Nyx I comparés à des valeurs figées. Ignorés sans p4k.</summary>
+/// <remarks>
+/// Vérifiées d'abord contre les scripts Python (<c>ri2.json</c>, <c>tags.json</c>, <c>autour.py</c>), puis refaites par le C# le 2027-01-01 : avec la
+/// palette du jeu, l'histogramme de l'affleurement (<c>0x1429ea7c0</c>) baisse les seuils de 0,1 à 0,3 %.
+/// </remarks>
 [Collection(Nyx1Collection.Name)]
 public class Nyx1CellTests(Nyx1Fixture fx)
 {
@@ -26,14 +30,14 @@ public class Nyx1CellTests(Nyx1Fixture fx)
         }
     }
 
-    /// <summary>Six régions de 21 km de côté : mêmes cellules et même distribution gagnante, départage compris (<c>autour.py gagnantes</c>).</summary>
+    /// <summary>Six régions de 21 km de côté : mêmes cellules et même distribution gagnante, départage compris.</summary>
     [Fact]
-    public void Cellules_gagnantes_egales_a_autour_py()
+    public void Cellules_gagnantes_egales_a_la_reference()
     {
         RequireP4k();
 
         var res = fx.WinnersWithoutTags;
-        Assert.Equal(1_507_278, res.Stats[14].InZone);
+        Assert.Equal(1_502_225, res.Stats[14].InZone);
 
         var lines = File.ReadAllLines(Nyx1Fixture.ReferencePath("nyx1-ref-cellules.csv")).Skip(1).Select(l => l.Split(';')).ToList();
         var expected = lines.Where(l => l[0] == "cell").Select(l => (int.Parse(l[1]), int.Parse(l[2]), int.Parse(l[3]), int.Parse(l[4]))).ToHashSet();
@@ -44,7 +48,7 @@ public class Nyx1CellTests(Nyx1Fixture fx)
             var mine = res.Cells.Where(c => c.Face == r[0] && c.Cx >= r[1] && c.Cx <= r[2] && c.Cy >= r[3] && c.Cy <= r[4])
                 .Select(c => ((int)c.Face, c.Cx, c.Cy, (int)c.Distribution)).ToHashSet();
             var theirs = expected.Where(e => e.Item1 == r[0] && e.Item2 >= r[1] && e.Item2 <= r[2] && e.Item3 >= r[3] && e.Item3 <= r[4]).ToHashSet();
-            Assert.True(theirs.SetEquals(mine), $"région face {r[0]} : Python {theirs.Count}, C# {mine.Count}");
+            Assert.True(theirs.SetEquals(mine), $"région face {r[0]} : référence {theirs.Count}, C# {mine.Count}");
         }
     }
 
@@ -61,8 +65,8 @@ public class Nyx1CellTests(Nyx1Fixture fx)
         var tags = fx.Tags;
         var res = fx.Winners;
         Assert.Equal([15, 16, 17, 21], draws.Where(PlanetCellWinners.IsLooseRockOnly).Select(d => d.Index));
-        Assert.Equal([303_631, 303_789, 6_043, 111_134], new long[] { res.Stats[15].InZone, res.Stats[16].InZone, res.Stats[17].InZone, res.Stats[21].InZone });
-        Assert.Equal(1_507_278, res.Stats[14].InZone);
+        Assert.Equal([299_454, 299_808, 5_969, 109_319], new long[] { res.Stats[15].InZone, res.Stats[16].InZone, res.Stats[17].InZone, res.Stats[21].InZone });
+        Assert.Equal(1_502_225, res.Stats[14].InZone);
 
         AssertCellNear(res, -199379.5, -552958.5, 809052.8, 15);
         Assert.True(tags.IsLooseRockAtCell(1, 24013, 18784)); // trois rochers de béryl vus le 2026-12-23
@@ -72,8 +76,8 @@ public class Nyx1CellTests(Nyx1Fixture fx)
 
         // eau stagnante : seul le sadaryx (20) est un minerai
         Assert.Equal([20], draws.Where(PlanetCellWinners.IsStagnantWaterOnly).Select(d => d.Index));
-        Assert.Equal(448_050, res.Stats[20].Winners);
-        Assert.Equal(1_539, res.Stats[20].InZone);
+        Assert.Equal(447_438, res.Stats[20].Winners);
+        Assert.Equal(1_549, res.Stats[20].InZone);
         AssertCellNear(res, -706311.6, -308941.7, 636936.4, 20);
         // amas de 51 et de 5 sadaryx prévus par la lecture au centre de la tuile, trouvés vides en jeu les 2026-12-19 et 2026-12-20
         Assert.False(tags.IsStagnantWaterAtCell(4, -33895, -94828));

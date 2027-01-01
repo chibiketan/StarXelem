@@ -14,8 +14,9 @@ public sealed class PlanetMapStore : IPlanetMapStore
     /// Version de la structure des tables (<c>PRAGMA user_version</c>), à augmenter aussi quand le calcul des rochers change : la version du jeu ne
     /// suffit pas à voir qu'une liste enregistrée est périmée. 3 : latitude calculée comme le jeu (<see cref="PlanetTerrain.GameUv"/>).
     /// 4 : cartes de géologie et de sol au pixel le plus proche, étiquettes de biome au coin de la tuile de 122 m.
+    /// 5 : sol global lu au bon endroit, palette et arrondis des textures du jeu. 6 : points recalés, coordonnées en double, relief et inclinaison du sol.
     /// </summary>
-    public const int LayoutVersion = 4;
+    public const int LayoutVersion = 6;
 
     private const string Planet = "nyx1";
     private const string MetaVersionKey = "VersionKey";

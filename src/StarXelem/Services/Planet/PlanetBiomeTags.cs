@@ -87,7 +87,15 @@ public sealed class PlanetBiomeTags
     /// Étiquette Loose Rock de la cellule <c>(cx, cy)</c> (cellules de 2R / 2¹⁸) : valeur ≥ 0,1 au coin de sa tuile de 122 m.
     /// Conforme aux relevés en jeu : béryl, glacosite et feynmaline vus, deux cellules vides (2026-12-20 au 2026-12-23).
     /// </summary>
-    public bool IsLooseRockAtCell(int face, int cx, int cy) => AtCellTile(face, cx, cy).Rock >= LooseRockThreshold;
+    public bool IsLooseRockAtCell(int face, int cx, int cy)
+    {
+        var (u, v) = _terrain.Grid.TileCorner(cx, cy);
+        var tiles = new MediumTileCache();
+        var (agg, soil, geo) = Layers(face, u, v, tiles);
+        // l'inclinaison du sol coûte cher à mesurer, et ne peut que baisser la valeur
+        return RockValue(geo, agg, soil, 0) >= LooseRockThreshold
+               && RockValue(geo, agg, soil, _terrain.GroundPoint(face, u, v, tiles).Slope) >= LooseRockThreshold;
+    }
 
     /// <summary>
     /// Étiquette eau stagnante de la cellule <c>(cx, cy)</c>, au coin de sa tuile de 122 m. Conforme aux relevés en jeu : un pouchweed vu,
@@ -95,12 +103,14 @@ public sealed class PlanetBiomeTags
     /// </summary>
     public bool IsStagnantWaterAtCell(int face, int cx, int cy)
     {
-        var q = _terrain.TileCorner(face, cx, cy);
-        if (SaturatedSoilWeight(q) <= StagnantWaterMinWeight || _terrain.Altitude(q) >= StagnantWaterMaxTileAltitude)
+        var (tileU, tileV) = _terrain.Grid.TileCorner(cx, cy);
+        if (SaturatedSoilWeight(_terrain.CubeToSphere(face, tileU, tileV)) <= StagnantWaterMinWeight
+            || _terrain.AltitudeWithRelief(face, tileU, tileV) >= StagnantWaterMaxTileAltitude)
         {
             return false;
         }
-        return _terrain.Altitude(_terrain.CellCenter(face, cx, cy)) > StagnantWaterMinCellAltitude;
+        var (u, v) = _terrain.Grid.CellCenter(cx, cy);
+        return _terrain.AltitudeWithRelief(face, u, v) > StagnantWaterMinCellAltitude;
     }
 
     /// <summary>
@@ -122,7 +132,7 @@ public sealed class PlanetBiomeTags
     /// </summary>
     public double SaturatedSoilWeight(UnitVector p)
     {
-        var c = _terrain.Context(p);
+        var c = _terrain.PointContext(p);
         var x = c.U * PlanetTerrainData.ZoneWidth;
         var y = c.V * PlanetTerrainData.ZoneHeight;
         var ix = (int)Math.Floor(x);
@@ -160,14 +170,20 @@ public sealed class PlanetBiomeTags
     /// <summary>Valeurs au point <c>(u, v)</c> de la face.</summary>
     public PlanetRockTagValues At(int face, double u, double v)
     {
-        var p = _terrain.CubeToSphere(face, u, v);
-        var c = _terrain.Context(p);
-        var layer = _terrain.MediumLayer(face, u, v, p);
-        var agg = PlanetTerrain.AddLayerToAggregate(_terrain.Aggregate(c), layer);
-        var soil = PlanetTerrain.AddLayerToSoil(_terrain.SoilDepth(c), layer);
-        var slope = _terrain.Slope(face, u, v);
-        var geo = _terrain.Data.Geology[PlanetTerrain.ZoneIndex(p)];
+        var tiles = new MediumTileCache();
+        var (agg, soil, geo) = Layers(face, u, v, tiles);
+        var slope = _terrain.GroundPoint(face, u, v, tiles).Slope;
         return new PlanetRockTagValues(RockValue(geo, agg, soil, slope), agg, soil, slope, geo);
+    }
+
+    /// <summary>Affleurement et épaisseur du sol, couche intermédiaire comprise, et géologie au point <c>(u, v)</c> de la face.</summary>
+    private (double Aggregate, double Soil, int Geology) Layers(int face, double u, double v, MediumTileCache tiles)
+    {
+        var p = _terrain.CubeToSphere(face, u, v);
+        var c = _terrain.PointContext(p);
+        var layer = _terrain.MediumLayer(face, u, v, p, _terrain.Grid.MediumTileSize, tiles);
+        return (PlanetTerrain.AddLayerToAggregate(_terrain.Aggregate(c), layer), PlanetTerrain.AddLayerToSoil(_terrain.SoilDepth(c), layer),
+            _terrain.Data.Geology[PlanetTerrain.ZoneIndex(p)]);
     }
 
     private double RockValue(int geo, double agg, double soil, double slope)

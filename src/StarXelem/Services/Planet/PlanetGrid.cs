@@ -13,12 +13,15 @@ public sealed class PlanetGrid
     public const int TileShift = 4;
 
     /// <summary>Tuiles de niveau 14 par côté de face.</summary>
-    private const int TilesPerSide = CellsPerSide >> TileShift;
+    public const int TilesPerSide = CellsPerSide >> TileShift;
+
+    private readonly float _inverseCellSize;
 
     public PlanetGrid(double radius)
     {
         Radius = radius;
         CellSize = 2 * radius / CellsPerSide;
+        _inverseCellSize = 1f / (float)CellSize;
         TileSize = 2 * radius / TilesPerSide;
         MediumTileSize = radius / TilesPerSide;
     }
@@ -44,6 +47,13 @@ public sealed class PlanetGrid
         var (face, u, v) = p.ToCube(Radius);
         return (face, (int)Math.Floor(u / CellSize), (int)Math.Floor(v / CellSize));
     }
+
+    /// <summary>Indice de la cellule d'un rocher le long d'un axe de la face.</summary>
+    /// <remarks>
+    /// Le jeu multiplie par l'inverse du côté, en simple précision (<c>0x142a09ef0</c>) : près d'un bord, un point peut compter dans la cellule voisine
+    /// (à quelques centimètres près, loin du centre de la face).
+    /// </remarks>
+    public int SpawnCell(double position) => (int)MathF.Floor(_inverseCellSize * (float)position);
 
     /// <summary>Position sur la face, en mètres, du coin (petits u et v) de la tuile qui contient une cellule.</summary>
     public (double U, double V) TileCorner(int cx, int cy) => ((cx >> TileShift) * TileSize, (cy >> TileShift) * TileSize);

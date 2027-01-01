@@ -91,7 +91,7 @@ public sealed class Nyx1Fixture : IAsyncLifetime
 
     /// <summary>
     /// Chemin d'un fichier de référence. Ces fichiers sont tirés des données du jeu : ils ne sont pas publiés (<c>.gitignore</c>) et le test est ignoré
-    /// quand ils manquent. <c>ref_terrain.py</c> et <c>ref_rochers.py</c> en produisent une partie.
+    /// quand ils manquent. <c>ref_terrain.py</c>, <c>ref_terrain_jeu.py</c> et <c>ref_rochers.py</c> en produisent une partie.
     /// </summary>
     public static string ReferencePath(string name)
     {

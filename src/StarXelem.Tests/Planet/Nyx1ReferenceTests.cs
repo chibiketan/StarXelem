@@ -6,7 +6,7 @@ namespace StarXelem.Tests.Planet;
 
 /// <summary>
 /// Compare la lecture de Nyx I dans le p4k à l'échantillon produit par les scripts Python de la simulation
-/// (<c>Planet/Reference</c>, voir <c>ref_terrain.py</c>). Ignorés sans p4k.
+/// (<c>Planet/Reference</c>, voir <c>ref_terrain.py</c> et <c>ref_terrain_jeu.py</c>). Ignorés sans p4k.
 /// </summary>
 [Collection(Nyx1Collection.Name)]
 public class Nyx1ReferenceTests(Nyx1Fixture fx)
@@ -136,6 +136,29 @@ public class Nyx1ReferenceTests(Nyx1Fixture fx)
         [1, .846, .281, .194, .119, .256, .644, 1], [1, .846, .281, .194, .119, .239, .655, 1], [1, .846, .281, .194, .119, .209, .66, .989],
         [1, .798, .281, .181, .066, .309, .729, 1],
     ];
+
+    /// <summary>Sol mesuré comme le jeu le fait pour placer un rocher : coordonnées en double, relief et inclinaison (référence écrite par le Python).</summary>
+    [Fact]
+    public void Sol_aux_points_egal_a_la_reference()
+    {
+        RequireP4k();
+        var t = fx.Terrain;
+
+        foreach (var r in ReadCsv("nyx1-ref-points.csv"))
+        {
+            var face = int.Parse(r["face"]);
+            var u = Num(r["u"]);
+            var v = Num(r["v"]);
+            var c = t.PointContext(t.CubeToSphere(face, u, v));
+            var ground = t.GroundPoint(face, u, v);
+            var at = $"face {face}, u {r["u"]}, v {r["v"]}";
+
+            Assert.True(Math.Abs(Num(r["agregat"]) - t.Aggregate(c)) < 1e-12, $"affleurement, {at}");
+            Assert.True(Math.Abs(Num(r["sol"]) - t.SoilDepth(c)) < 1e-12, $"épaisseur du sol, {at}");
+            Assert.True(Math.Abs(Num(r["altitude"]) - ground.Altitude) < 1e-8, $"altitude, {at}");
+            Assert.True(Math.Abs(Num(r["montee_x"]) - ground.RiseX) < 1e-8 && Math.Abs(Num(r["montee_y"]) - ground.RiseY) < 1e-8, $"inclinaison, {at}");
+        }
+    }
 
     [Fact]
     public void Geologies_et_modeles_egaux_aux_constantes_de_la_simulation()
