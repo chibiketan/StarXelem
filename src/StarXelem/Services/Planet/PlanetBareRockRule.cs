@@ -15,9 +15,6 @@ public sealed class PlanetBareRockRule(PlanetTerrain terrain)
     /// <summary>Taille de point sous laquelle un rocher reste permis sur sol.</summary>
     public const double MaxPointSizeOnSoil = 6.0;
 
-    /// <summary>Demi-pas des différences centrées de la normale du sol, en mètres.</summary>
-    private const double NormalStep = 2.0;
-
     /// <summary>Répétitions des textures de roche sur la projection stéréographique.</summary>
     private const double TextureRepeat = PlanetTerrain.MediumRepeat;
 
@@ -28,10 +25,10 @@ public sealed class PlanetBareRockRule(PlanetTerrain terrain)
     public static bool IsKept(sbyte type, double pointSize) => type == NotTested || (type == Soil && pointSize < MaxPointSizeOnSoil);
 
     /// <summary>Classe du point : <see cref="NotTested"/>, 0 à 2 pour une face de roche, <see cref="Soil"/> pour le sol.</summary>
-    public sbyte Classify(int face, double u, double v)
+    public sbyte Classify(int face, double u, double v, MediumTileCache? tiles = null)
     {
         var p = terrain.CubeToSphere(face, u, v);
-        var c = terrain.Context(p);
+        var c = terrain.PointContext(p);
         var globalSoil = Math.Clamp(terrain.GlobalSoil(c), 0, 1);
         var soil = terrain.LocalSoilRaw(c) / 255 - ((1 - globalSoil) * .65 + globalSoil * .25) + .5;
         var rockWeight = PlanetMath.Smooth((soil - .5) / -.175);
@@ -41,14 +38,14 @@ public sealed class PlanetBareRockRule(PlanetTerrain terrain)
             return NotTested;
         }
 
-        var altitude = terrain.GlobalAltitude(c) + terrain.LocalAltitude(c);
-        var (sideX, sideY, top) = ProjectionWeights(p, GroundNormal(face, u, v, p));
+        var ground = terrain.GroundPoint(face, u, v, tiles);
+        var (sideX, sideY, top) = ProjectionWeights(ground);
 
         // coordonnées des textures : stéréographiques, et hauteur ondulée pour les deux projections de côté
         var (stereoX, stereoY) = PlanetTerrain.Stereo(p);
         var wave = Math.Sin(PlanetMath.Frac(stereoX * TextureRepeat / 40) * 2 * Math.PI) + Math.Sin(PlanetMath.Frac(stereoY * TextureRepeat / 40) * 2 * Math.PI)
-                   + Math.Sin(altitude * .5 * .0125);
-        var height = -(TextureRepeat * .5 * 160 / ((1 + Math.Abs(p.Z)) * 2 * terrain.Radius)) * (wave * 24 + altitude * .5) * .0125;
+                   + Math.Sin(ground.Altitude * .5 * .0125);
+        var height = -(TextureRepeat * .5 * 160 / ((1 + Math.Abs(p.Z)) * 2 * terrain.Radius)) * (wave * 24 + ground.Altitude * .5) * .0125;
         var textureX = PlanetMath.Frac(stereoX * TextureRepeat / 2);
         var textureY = PlanetMath.Frac(stereoY * TextureRepeat / 2);
         double Score(double relief, double weight) => (relief - Math.Clamp(1 - 2 * weight, 0, 1) - .35 - (1 - rockWeight) * .5) * 10;
@@ -66,40 +63,13 @@ public sealed class PlanetBareRockRule(PlanetTerrain terrain)
         return Math.Max(best, scoreTop) < soilScore ? Soil : type;
     }
 
-    /// <summary>Normale du sol, unitaire et tournée vers l'extérieur de la planète.</summary>
-    private Vector3D GroundNormal(int face, double u, double v, UnitVector up)
+    /// <summary>Poids des trois projections de la texture (deux de côté, une du dessus), d'après la normale du sol dans le repère stéréographique du point.</summary>
+    private static (double SideX, double SideY, double Top) ProjectionWeights(PlanetGroundPoint ground)
     {
-        var (ax, ay, az) = SurfaceStep(Surface(face, u + NormalStep, v), Surface(face, u - NormalStep, v));
-        var (bx, by, bz) = SurfaceStep(Surface(face, u, v + NormalStep), Surface(face, u, v - NormalStep));
-        double x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
-        var length = PlanetMath.Length(x, y, z);
-        x /= length;
-        y /= length;
-        z /= length;
-        // l'ordre des voisins dépend de la face
-        var outward = Math.Sign(x * up.X + y * up.Y + z * up.Z);
-        return new Vector3D(x * outward, y * outward, z * outward);
-    }
-
-    private static Vector3D SurfaceStep(Vector3D to, Vector3D from) => new(to.X - from.X, to.Y - from.Y, to.Z - from.Z);
-
-    private Vector3D Surface(int face, double u, double v)
-    {
-        var p = terrain.CubeToSphere(face, u, v);
-        var r = terrain.Radius + terrain.Altitude(p);
-        return new Vector3D(p.X * r, p.Y * r, p.Z * r);
-    }
-
-    /// <summary>Poids des trois projections de la texture (deux de côté, une du dessus), d'après la normale dans le repère stéréographique du point.</summary>
-    private static (double SideX, double SideY, double Top) ProjectionWeights(UnitVector p, Vector3D normal)
-    {
-        var hemisphere = p.Z > 0 ? 1.0 : -1.0;
-        var a = p.X / (Math.Abs(p.Z) + 1);
-        var b = p.Y / (Math.Abs(p.Z) + 1);
-        var k = 1 / (1 + a * a + b * b);
-        var nx = ((1 + b * b - a * a) * normal.X - 2 * a * b * normal.Y - 2 * a * hemisphere * normal.Z) * k;
-        var ny = ((1 + a * a - b * b) * normal.Y - 2 * a * b * normal.X - 2 * b * hemisphere * normal.Z) * k;
-        var nz = (2 * b * normal.Y + 2 * a * normal.X + (1 - a * a - b * b) * hemisphere * normal.Z) * k * .75;
+        var upward = 1 / PlanetMath.Length(ground.RiseX, ground.RiseY, 1);
+        var nx = -ground.RiseX * upward;
+        var ny = -ground.RiseY * upward;
+        var nz = upward * .75;
 
         // le jeu range la normale en projection octaédrique, sur 8 bits par axe
         var octahedral = 1 / (Math.Abs(nx) + Math.Abs(ny) + Math.Max(nz, 0));

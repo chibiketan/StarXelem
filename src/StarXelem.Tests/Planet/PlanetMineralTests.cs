@@ -58,10 +58,10 @@ public class PlanetMineralTests(Nyx1Fixture fx)
 
         var (record, clusters) = PlanetRockComputeService.ComputeMineral(placement, res.Cells, savrilium, version, CancellationToken.None);
         Assert.Equal(PlanetMineralStatus.Done, record.Status);
-        Assert.Equal(40_172, record.Rocks);
-        Assert.Equal(25_226, record.Clusters);
-        Assert.Equal(40_172, clusters.Sum(c => c.Rocks));
-        Assert.Equal(18_648, clusters.Sum(c => c.RocksWithRule));
+        Assert.Equal(39_908, record.Rocks);
+        Assert.Equal(25_246, record.Clusters);
+        Assert.Equal(39_908, clusters.Sum(c => c.Rocks));
+        Assert.Equal(18_865, clusters.Sum(c => c.RocksWithRule));
         Assert.Equal(clusters.Count, clusters.Select(c => (c.Face, c.Cx, c.Cy)).Distinct().Count());
         Assert.All(clusters, c => Assert.Equal(c.Rocks, c.Models.Count));
 
@@ -100,7 +100,7 @@ public class PlanetMineralTests(Nyx1Fixture fx)
 
         var seen = Near(-694892.4, -694944.0, -197908.9); // position du joueur, à 12 m du sol : 36 cristaux comptés
         Assert.InRange(Gap(seen, -694892.4, -694944.0, -197908.9), 0, 25);
-        Assert.Equal(34, seen.RocksWithRule);
+        Assert.Equal(36, seen.RocksWithRule);
         var first = Near(-194639.6, -548831.0, 813142.5); // position du joueur : 13 cristaux comptés
         Assert.InRange(Gap(first, -194639.6, -548831.0, 813142.5), 0, 25);
         Assert.Equal(15, first.RocksWithRule);

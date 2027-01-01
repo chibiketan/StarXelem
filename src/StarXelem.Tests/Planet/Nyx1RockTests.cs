@@ -5,12 +5,11 @@ using StarXelem.Services.Planet.Map;
 namespace StarXelem.Tests.Planet;
 
 /// <summary>
-/// Rochers du savrilium comparés à la liste calculée en Python avec la formule de latitude du jeu (<c>ref_rochers.py</c>,
-/// <c>nyx1-ref-savrilium-amas.csv</c>), et rochers vus en jeu. Ignorés sans p4k.
+/// Rochers du savrilium comparés à une liste figée (<c>nyx1-ref-savrilium-amas.csv</c>), et rochers vus en jeu. Ignorés sans p4k.
 /// </summary>
 /// <remarks>
-/// Le C# départage les cellules disputées, comme le jeu ; <c>savrilium.py</c> ne le faisait pas. Quatre amas de la liste
-/// (4 rochers) sont dans des cellules données à un autre minerai : ce sont les seuls écarts attendus.
+/// Depuis le 2027-01-01 (sol global, palette et arrondis du jeu), la liste figée vient du C# lui-même : c'est une non-régression. Le portage du
+/// placement avait été vérifié contre une liste calculée en Python (<c>ref_rochers.py</c>) ; le terrain l'est encore (<c>ref_terrain_jeu.py</c>).
 /// Les listes antérieures au 2026-12-23 (<c>Documents/2026-12-19-nyx1-*.csv</c>) utilisaient la latitude exacte : elles sont fausses près de l'équateur.
 /// </remarks>
 [Collection(Nyx1Collection.Name)]
@@ -42,14 +41,14 @@ public class Nyx1RockTests(Nyx1Fixture fx)
 
         var without = rocks.Where(r => r.WithoutRule).ToArray();
         var with = rocks.Where(r => r.WithRule).ToArray();
-        Assert.Equal(40_172, without.Length);
-        Assert.Equal(25_226, without.Select(r => (r.Face, r.Cx, r.Cy)).Distinct().Count());
-        Assert.Equal(18_648, with.Length);
+        Assert.Equal(39_908, without.Length);
+        Assert.Equal(25_246, without.Select(r => (r.Face, r.Cx, r.Cy)).Distinct().Count());
+        Assert.Equal(18_865, with.Length);
         var clusters = PlanetRockCluster.Group(placement, with);
-        Assert.Equal(12_430, clusters.Length);
+        Assert.Equal(12_567, clusters.Length);
         var withoutCount = without.GroupBy(r => (r.Face, r.Cx, r.Cy)).ToDictionary(g => g.Key, g => g.Count());
         var confidence = placement.Confidence(draws[14], res.Cells, rocks);
-        Assert.Equal(25_226, confidence.Count);
+        Assert.Equal(25_246, confidence.Count);
 
         var grid = clusters.GroupBy(c => Box(c.X, c.Y, c.Z)).ToDictionary(g => g.Key, g => g.ToList());
         var matched = new HashSet<PlanetRockCluster>();
@@ -84,7 +83,7 @@ public class Nyx1RockTests(Nyx1Fixture fx)
                 _ => "faible",
             });
         }
-        Assert.Equal(4, unmatched);
+        Assert.Equal(0, unmatched);
         Assert.Equal(clusters.Length, matched.Count);
     }
 
@@ -101,6 +100,11 @@ public class Nyx1RockTests(Nyx1Fixture fx)
     [InlineData("savrilium", -971539.5, 244778.0, 66081.2, 60, 1)] // second savrilium de 15,9 m, 21 SCU, vu à 52,1 m du joueur le 2026-12-23
     [InlineData("gold", -977220.0, 179052.9, 140024.1, 60, 2)] // or vu à 41 m, au bord d'une géologie : absent avec la carte lue au pixel inférieur
     [InlineData("beryl", -977220.0, 179052.9, 140024.1, 60, 3)] // trois rochers de béryl vus à 41 m du même endroit
+    [InlineData("sadaryx", -341563, -322204, 882909, 60, 3)] // trois sadaryx trouvés par des joueurs (2027-01-01) : manquait avec le sol global lu au demi-pixel
+    [InlineData("sadaryx", -842841, -350728, 408189, 60, 3)] // trois vus : le troisième manquait avec les coordonnées des textures en simple précision
+    [InlineData("sadaryx", 18063.4, 992098.8, -124189.1, 60, 0)] // amas de huit annoncé par l'ancien calcul, trouvé vide
+    [InlineData("sadaryx", -818198.9, -433027.7, 378248.8, 60, 0)] // amas d'un rocher annoncé par l'ancien calcul, trouvé vide
+    [InlineData("sadaryx", -706311.7, -308941.8, 636936.5, 60, 0)] // idem
     public void Rochers_vus_en_jeu(string mineral, double x, double y, double z, double distance, int rocks)
     {
         Assert.SkipUnless(fx.Available, fx.SkipReason);
@@ -131,7 +135,10 @@ public class Nyx1RockTests(Nyx1Fixture fx)
         Assert.Equal(rocks, found);
     }
 
-    /// <summary>Le sol calculé passe au pied des 1 794 lieux de la carte, à l'équateur comme ailleurs (écart médian de 2 à 3 m avec la latitude exacte).</summary>
+    /// <summary>
+    /// Le sol calculé passe au pied des 1 794 lieux de la carte, à l'équateur comme ailleurs : à 2 cm près en médiane
+    /// (32 cm sans le relief de la couche intermédiaire, 2 à 3 m avec la latitude exacte).
+    /// </summary>
     [Fact]
     public void Altitude_du_sol_aux_lieux_a_toutes_les_latitudes()
     {
@@ -140,12 +147,13 @@ public class Nyx1RockTests(Nyx1Fixture fx)
         var errors = fx.Pois.Select(p =>
         {
             var r = PlanetMath.Length(p.X, p.Y, p.Z);
-            return (Latitude: Math.Abs(Math.Asin(p.Z / r)) * 180 / Math.PI, Error: Math.Abs(r - fx.Terrain.Radius - fx.Terrain.Altitude(UnitVector.FromPosition(p.X, p.Y, p.Z))));
+            var (face, u, v) = UnitVector.FromPosition(p.X, p.Y, p.Z).ToCube(fx.Terrain.Radius);
+            return (Latitude: Math.Abs(Math.Asin(p.Z / r)) * 180 / Math.PI, Error: Math.Abs(r - fx.Terrain.Radius - fx.Terrain.GroundPoint(face, u, v).Altitude));
         }).ToArray();
         foreach (var (from, to) in new[] { (0, 23), (23, 30), (30, 90) })
         {
             var e = errors.Where(p => p.Latitude >= from && p.Latitude < to).Select(p => p.Error).Order().ToArray();
-            Assert.True(e[e.Length / 2] < .4, $"latitudes {from} à {to}° : écart médian {e[e.Length / 2]:F2} m sur {e.Length} lieux");
+            Assert.True(e[e.Length / 2] < .03, $"latitudes {from} à {to}° : écart médian {e[e.Length / 2]:F2} m sur {e.Length} lieux");
         }
     }
 

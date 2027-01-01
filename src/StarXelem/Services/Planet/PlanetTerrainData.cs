@@ -40,8 +40,8 @@ public sealed class PlanetTerrainData
     /// <summary>Côté des textures <see cref="EcoAggregate"/> et <see cref="EcoSoil"/> (1024).</summary>
     public required int EcoDataSize { get; init; }
 
-    /// <summary>Taille d'affleurement de la roche, par écosystème (premier canal des <c>_data.dds</c>, octet tronqué).</summary>
-    public required byte[][] EcoAggregate { get; init; }
+    /// <summary>Taille d'affleurement de la roche, par écosystème (premier canal des <c>_data.dds</c>, de 0 à 65 535).</summary>
+    public required ushort[][] EcoAggregate { get; init; }
 
     /// <summary>
     /// Histogramme en 10 cases de l'affleurement, par écosystème : part des texels dont <c>int(valeur / 256 × 10)</c> vaut la case,
@@ -49,8 +49,8 @@ public sealed class PlanetTerrainData
     /// </summary>
     public required double[][] EcoAggregateHistogram { get; init; }
 
-    /// <summary>Sol local, par écosystème (second canal des <c>_data.dds</c>, octet tronqué).</summary>
-    public required byte[][] EcoSoil { get; init; }
+    /// <summary>Sol local, par écosystème (second canal des <c>_data.dds</c>, de 0 à 65 535).</summary>
+    public required ushort[][] EcoSoil { get; init; }
 
     /// <summary>Côté des textures <see cref="EcoElevation"/> (2048).</summary>
     public required int EcoElevationSize { get; init; }
@@ -61,8 +61,8 @@ public sealed class PlanetTerrainData
     /// <summary>Altitude globale (<c>_elev.dds</c>, 4096 × 2048, 16 bits, amplitude <see cref="PlanetAle.ScaleH"/>).</summary>
     public required ushort[] GlobalElevation { get; init; }
 
-    /// <summary>Quantité de sol globale (<c>_soil_amount.dds</c>, 2048 × 1024, premier canal, octet tronqué).</summary>
-    public required byte[] SoilAmount { get; init; }
+    /// <summary>Quantité de sol globale (<c>_soil_amount.dds</c>, 2048 × 1024, premier canal, de 0 à 65 535).</summary>
+    public required ushort[] SoilAmount { get; init; }
 
     /// <summary>Géologie (0 à 3) : 2 bits hauts de l'octet 2 de <c>_geo_soil_type.dds</c>.</summary>
     public required byte[] Geology { get; init; }
@@ -94,8 +94,11 @@ public sealed class PlanetTerrainData
     /// <summary>Terres émergées (2048 × 1024), voir <see cref="PlanetTerrainLoader.ComputeLand"/>.</summary>
     public bool[] Land { get; set; } = [];
 
-    /// <summary>Couche intermédiaire : huit textures <c>soil_01_*</c> (second canal, 1024²), dans l'ordre de <see cref="PlanetTerrainLoader.MediumLayerNames"/>.</summary>
+    /// <summary>Couche intermédiaire : huit textures <c>soil_01_*</c> (second canal, 1024², de 0 à 255), dans l'ordre de <see cref="PlanetTerrainLoader.MediumLayerNames"/>.</summary>
     public required float[][] MediumLayers { get; init; }
+
+    /// <summary>Relief de la couche intermédiaire : textures <c>soil_01_*_displ</c> (1024², de 0 à 255), dans le même ordre que <see cref="MediumLayers"/>.</summary>
+    public required byte[][] MediumReliefs { get; init; }
 
     /// <summary>Relief de la roche, côtés (<c>rock_02_side_02_displ</c>, 2048², de 0 à 1).</summary>
     public required float[] RockSide { get; init; }
@@ -129,9 +132,9 @@ public static class PlanetTerrainLoader
     public static PlanetTerrainData Load(PlanetFileSource source, PlanetId planet, PlanetAle ale)
     {
         var ecoNames = ResolveEcoSystems(source, ale);
-        var agg = new byte[ecoNames.Count][];
+        var agg = new ushort[ecoNames.Count][];
         var aggHist = new double[ecoNames.Count][];
-        var soil = new byte[ecoNames.Count][];
+        var soil = new ushort[ecoNames.Count][];
         var elev = new ushort[ecoNames.Count][];
         var elevSize = 0;
         for (var i = 0; i < ecoNames.Count; i++)
@@ -140,16 +143,14 @@ public static class PlanetTerrainLoader
             var n = ecoNames[i];
             var stem = n.Split('/')[^1].Replace("_data", "", StringComparison.Ordinal);
             var data = source.Read(Find(source, $"/{n}.dds.6", "data/textures/planets/terrain/"));
-            var aggF = Bc4Decoder.Decode(data, 1024, 1024, 16, 0);
-            agg[i] = new byte[aggF.Length];
+            agg[i] = Bc4Decoder.Decode(data, 1024, 1024, 16, 0);
             var counts = new long[10];
-            for (var k = 0; k < aggF.Length; k++)
+            foreach (var x in agg[i])
             {
-                agg[i][k] = (byte)aggF[k];
-                counts[(int)(aggF[k] / 256f * 10f)]++;
+                counts[(int)(x / 257f / 256f * 10f)]++;
             }
-            aggHist[i] = counts.Select(c => (double)c / aggF.Length).ToArray();
-            soil[i] = Bc4Decoder.DecodeBytes(data, 1024, 1024, 16, 8);
+            aggHist[i] = counts.Select(c => (double)c / agg[i].Length).ToArray();
+            soil[i] = Bc4Decoder.Decode(data, 1024, 1024, 16, 8);
             elev[i] = ReadUInt16(source.Read(Find(source, $"/{stem}_elev.dds", "data/textures/planets/terrain/")), DdsHeader);
             var side = (int)Math.Round(Math.Sqrt(elev[i].Length));
             if (side * side != elev[i].Length || (elevSize != 0 && side != elevSize))
@@ -161,9 +162,9 @@ public static class PlanetTerrainLoader
 
         var p = planet.GlobalTexturePrefix;
         var globalElev = ReadUInt16(source.Read(p + "_elev.dds"), DdsHeader);
-        var soilAmount = Bc4Decoder.DecodeBytes(source.Read(p + "_soil_amount.dds.6"), PlanetTerrainData.ZoneWidth, PlanetTerrainData.ZoneHeight, 16, 0);
+        var soilAmount = Bc4Decoder.Decode(source.Read(p + "_soil_amount.dds.6"), PlanetTerrainData.ZoneWidth, PlanetTerrainData.ZoneHeight, 16, 0);
         var grass = Bc4Decoder.Decode(source.Read(p + "_hum_temp.dds.7"), PlanetTerrainData.GlobalWidth, PlanetTerrainData.GlobalHeight, 16, 0)
-            .Select(x => x / 255f * PlanetTerrainData.MaxAnnualRainfall >= PlanetTerrainData.GrassMinAnnualRainfall).ToArray();
+            .Select(x => x / 65535f * PlanetTerrainData.MaxAnnualRainfall >= PlanetTerrainData.GrassMinAnnualRainfall).ToArray();
         var raw = source.Read(p + "_geo_soil_type.dds");
         var n2 = PlanetTerrainData.ZoneWidth * PlanetTerrainData.ZoneHeight;
         var geo = new byte[n2];
@@ -180,16 +181,17 @@ public static class PlanetTerrainLoader
             ss[i] = (byte)(b1 & 63);
         }
 
-        var med = MediumLayerNames.Select(n => Bc4Decoder.Decode(source.Read(Find(source, $"/soil_01_{n}_data.dds.6", "data/textures/planets/surface/medium/")), 1024, 1024, 16, 8))
+        var med = MediumLayerNames
+            .Select(n => Bc4Decoder.Decode(source.Read(Find(source, $"/soil_01_{n}_data.dds.6", "data/textures/planets/surface/medium/")), 1024, 1024, 16, 8)
+                .Select(x => x / 257f).ToArray())
+            .ToArray();
+        var relief = MediumLayerNames
+            .Select(n => Bc4Decoder.DecodeToBytes(source.Read(Find(source, $"/soil_01_{n}_displ.dds.6", "data/textures/planets/surface/medium/")), 1024, 1024))
             .ToArray();
         float[] Rock(string name)
         {
-            var f = Bc4Decoder.Decode(source.Read(Find(source, $"/{name}.dds.7", "data/textures/planets/surface/bedrock/")), 2048, 2048, 8, 0);
-            for (var i = 0; i < f.Length; i++)
-            {
-                f[i] /= 255f;
-            }
-            return f;
+            return Bc4Decoder.Decode(source.Read(Find(source, $"/{name}.dds.7", "data/textures/planets/surface/bedrock/")), 2048, 2048, 8, 0)
+                .Select(x => x / 65535f).ToArray();
         }
 
         return new PlanetTerrainData
@@ -210,6 +212,7 @@ public static class PlanetTerrainLoader
             Soil = so,
             SoilSubZone = ss,
             MediumLayers = med,
+            MediumReliefs = relief,
             RockSide = Rock("rock_02_side_02_displ"),
             RockTop = Rock("rock_02_top_01_displ"),
         };

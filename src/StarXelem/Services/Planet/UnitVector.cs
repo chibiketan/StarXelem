@@ -36,6 +36,14 @@ public readonly record struct UnitVector(double X, double Y, double Z)
         return (Z >= 0 ? 4 : 5, X / az * radius, Y / az * radius);
     }
 
+    /// <summary>Position (u, v) sur le plan d'une face donnée, en mètres, même si le point est juste au-delà de son bord.</summary>
+    public (double U, double V) ToCube(int face, double radius)
+    {
+        var axis = face / 2;
+        var scale = radius / Math.Abs(axis == 0 ? X : axis == 1 ? Y : Z);
+        return ((axis == 0 ? Y : X) * scale, (axis == 2 ? Y : Z) * scale);
+    }
+
     /// <summary>Produit scalaire.</summary>
     public double Dot(UnitVector other) => X * other.X + Y * other.Y + Z * other.Z;
 }

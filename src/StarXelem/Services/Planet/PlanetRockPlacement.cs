@@ -11,6 +11,7 @@ namespace StarXelem.Services.Planet;
 /// <b>Points.</b> Tuile de niveau 14 (122,07 m, 16 × 16 cellules) de hachage <c>T = M(ix·0x1f123bb5 + iy·0x05491333)</c>. Au niveau L, un point
 /// par carré de 122,07 / 2^L m, numéroté <c>(4^L − 1)/3 + rang de Morton</c>. Un modèle de taille S ne peut naître que sur un point de taille
 /// p = 2 × 122,07 / 2^L comprise entre S/2 et 2S : les niveaux se déduisent donc des tailles des modèles de la distribution.
+/// Chaque point est ensuite recalé sur une grille de 16 cm (<see cref="PlanetSpawnLattice"/>), et c'est là que la cellule et le terrain sont lus.
 /// </para>
 /// <para>
 /// <b>Choix du modèle.</b> Candidats : les modèles de la géologie de la cellule, dans l'ordre du fichier. Un modèle minable dont la taille est
@@ -48,6 +49,7 @@ public sealed partial class PlanetRockPlacement
     private readonly PlanetTerrainData _data;
     private readonly PlanetGrid _grid;
     private readonly PlanetBareRockRule _bareRockRule;
+    private readonly PlanetSpawnLattice _lattice;
     private readonly double[][] _sizeProbabilities;
     private readonly Dictionary<int, PlanetRockModel> _byIndex;
 
@@ -57,6 +59,7 @@ public sealed partial class PlanetRockPlacement
         _data = terrain.Data;
         _grid = terrain.Grid;
         _bareRockRule = new PlanetBareRockRule(terrain);
+        _lattice = new PlanetSpawnLattice(terrain);
         var ale = _data.Ale;
         var models = new List<PlanetRockModel[]>();
         var probs = new List<double[]>();
@@ -178,6 +181,19 @@ public sealed partial class PlanetRockPlacement
         public readonly List<bool> WithoutRule = [];
         public readonly List<bool> WithRule = [];
         public readonly MediumTileCache Tiles = new();
+        private (int Face, int X, int Y) _frameTile = (-1, 0, 0);
+        private PlanetSpawnLattice.TileFrame _frame;
+
+        /// <summary>Repère de recalage de la tuile, gardé tant que les points demandés sont dans la même tuile.</summary>
+        public ref readonly PlanetSpawnLattice.TileFrame Frame(PlanetSpawnLattice lattice, int face, int tileX, int tileY)
+        {
+            if (_frameTile != (face, tileX, tileY))
+            {
+                _frame = lattice.Frame(face, tileX, tileY);
+                _frameTile = (face, tileX, tileY);
+            }
+            return ref _frame;
+        }
     }
 
     private double MinAggregate(PlanetDistribution d) => Models.SelectMany(m => m).Where(m => Carries(m.Asset, d)).Min(m => m.Asset.AggregateSize);
@@ -212,8 +228,8 @@ public sealed partial class PlanetRockPlacement
     private struct Point
     {
         public int Level;
-        public int Qx;
-        public int Qy;
+        public int SquareX;
+        public int SquareY;
         public double U;
         public double V;
         public int Model;
@@ -268,13 +284,9 @@ public sealed partial class PlanetRockPlacement
         }
         geology = _data.Geology[PlanetTerrain.ZoneIndex(center)];
 
-        // tuile de 122 m, et place de la cellule dans la tuile
-        const int shift = PlanetGrid.TileShift;
-        const int cellMask = (1 << shift) - 1;
-        var ix = cx >> shift;
-        var iy = cy >> shift;
-        var t = PlanetCellDraw.Mix(PlanetCellDraw.CellHash(ix, iy));
-        int px = cx & cellMask, py = cy & cellMask;
+        // le recalage peut faire entrer dans la cellule un point né juste à côté, même dans une autre tuile : carrés et marges en coordonnées de la face, sans en sortir
+        double minU = cx * _grid.CellSize - PlanetSpawnLattice.MaxShift, maxU = (cx + 1) * _grid.CellSize + PlanetSpawnLattice.MaxShift;
+        double minV = cy * _grid.CellSize - PlanetSpawnLattice.MaxShift, maxV = (cy + 1) * _grid.CellSize + PlanetSpawnLattice.MaxShift;
         for (var l = 0; l < ctx.Levels.Length; l++)
         {
             var candidates = ctx.Candidates[geology][l];
@@ -285,25 +297,17 @@ public sealed partial class PlanetRockPlacement
             var level = ctx.Levels[l];
             var pointSize = PointSize(level);
             var side = pointSize / 2;
-            int f, x0, y0;
-            if (level <= shift)
+            var mask = (1 << level) - 1;
+            var edge = PlanetGrid.TilesPerSide / 2 << level;
+            int firstX = Math.Max((int)Math.Floor(minU / side), -edge), lastX = Math.Min((int)Math.Floor(maxU / side), edge - 1);
+            int firstY = Math.Max((int)Math.Floor(minV / side), -edge), lastY = Math.Min((int)Math.Floor(maxV / side), edge - 1);
+            for (var squareY = firstY; squareY <= lastY; squareY++)
             {
-                f = 1;
-                x0 = px >> (shift - level);
-                y0 = py >> (shift - level);
-            }
-            else
-            {
-                f = 1 << (level - shift);
-                x0 = px * f;
-                y0 = py * f;
-            }
-            for (var ky = 0; ky < f; ky++)
-            {
-                for (var kx = 0; kx < f; kx++)
+                for (var squareX = firstX; squareX <= lastX; squareX++)
                 {
-                    int qx = x0 + kx, qy = y0 + ky;
-                    var idx = ((1L << (2 * level)) - 1) / 3 + Morton(qx, qy, level);
+                    int tileX = squareX >> level, tileY = squareY >> level;
+                    var t = PlanetCellDraw.Mix(PlanetCellDraw.CellHash(tileX, tileY));
+                    var idx = ((1L << (2 * level)) - 1) / 3 + Morton(squareX & mask, squareY & mask, level);
                     var h = PlanetCellDraw.Mix(unchecked((uint)idx + t * Golden));
                     var seed = PlanetCellDraw.Mix(unchecked(h + 0x1d) ^ Golden) >> 8;
                     var keepDraw = PlanetCellDraw.U(unchecked(seed * 0x30u + 0x8b7u) ^ DrawXor);
@@ -311,22 +315,28 @@ public sealed partial class PlanetRockPlacement
                     {
                         continue;
                     }
-                    var jx = PlanetCellDraw.U(h ^ Golden);
-                    var jy = PlanetCellDraw.U(unchecked(h + 0xd) ^ Golden);
-                    var pu = ix * _grid.TileSize + (qx + jx) * side;
-                    var pv = iy * _grid.TileSize + (qy + jy) * side;
-                    if (Math.Floor(pu / _grid.CellSize) != cx || Math.Floor(pv / _grid.CellSize) != cy)
+                    var pu = (squareX + PlanetCellDraw.U(h ^ Golden)) * side;
+                    var pv = (squareY + PlanetCellDraw.U(unchecked(h + 0xd) ^ Golden)) * side;
+                    if (pu < minU || pu > maxU || pv < minV || pv > maxV)
                     {
                         continue;
                     }
-                    var p = new Point { Level = level, Qx = qx, Qy = qy, U = pu, V = pv, KeepDraw = keepDraw, BareRock = PlanetBareRockRule.NotTested, KeptByRule = true };
+                    (pu, pv) = scratch.Frame(_lattice, face, tileX, tileY).Snap(pu, pv);
+                    if (_grid.SpawnCell(pu) != cx || _grid.SpawnCell(pv) != cy)
+                    {
+                        continue;
+                    }
+                    var p = new Point
+                    {
+                        Level = level, SquareX = squareX, SquareY = squareY, U = pu, V = pv, KeepDraw = keepDraw, BareRock = PlanetBareRockRule.NotTested, KeptByRule = true,
+                    };
                     if (!TryChooseModel(ref p, face, candidates.Models, seed, ctx, scratch.Tiles))
                     {
                         continue;
                     }
                     if (ctx.BareRock)
                     {
-                        p.BareRock = _bareRockRule.Classify(face, pu, pv);
+                        p.BareRock = _bareRockRule.Classify(face, pu, pv, scratch.Tiles);
                         p.KeptByRule = PlanetBareRockRule.IsKept(p.BareRock, pointSize);
                     }
                     points.Add(p);
@@ -353,7 +363,7 @@ public sealed partial class PlanetRockPlacement
         {
             if (!rule || p.KeptByRule)
             {
-                carrying.Add((p.Level, p.Qx, p.Qy));
+                carrying.Add((p.Level, p.SquareX, p.SquareY));
             }
         }
         foreach (var p in points)
@@ -363,7 +373,7 @@ public sealed partial class PlanetRockPlacement
                 keep.Add(false);
                 continue;
             }
-            int l = p.Level, x = p.Qx, y = p.Qy;
+            int l = p.Level, x = p.SquareX, y = p.SquareY;
             var blocked = false;
             while (l > firstLevel && !blocked)
             {
@@ -392,33 +402,50 @@ public sealed partial class PlanetRockPlacement
     {
         var variant = ctx.Variant;
         var q = _terrain.CubeToSphere(face, p.U, p.V);
-        var c = _terrain.Context(q);
+        var c = _terrain.PointContext(q);
         var ag = _terrain.Aggregate(c);
         if (ag < ctx.PointPrefilter)
         {
             return false;
         }
-        p.Altitude = _terrain.GlobalAltitude(c) + _terrain.LocalAltitude(c);
-        if (p.Altitude <= 0)
+        // le relief, mesuré plus bas, peut relever un point juste sous le niveau de la mer
+        if (_terrain.GlobalAltitude(c) + _terrain.LocalAltitude(c) <= -PlanetTerrain.MediumReliefAmplitude)
         {
             return false;
         }
         var layer = variant.MediumScale == 0 ? 0 : _terrain.MediumLayer(face, p.U, p.V, q, ctx.MediumTileSize, tiles) * variant.MediumScale;
         p.Aggregate = PlanetTerrain.AddLayerToAggregate(ag, layer, variant.AggregateOffset);
         p.Soil = PlanetTerrain.AddLayerToSoil(_terrain.SoilDepth(c), layer) + variant.SoilOffset;
-        p.Slope = _terrain.Slope(face, p.U, p.V, variant.SlopeStep);
+
+        // l'inclinaison du sol coûte cher à mesurer : seulement si un modèle au moins passe le tirage
+        Span<double> weights = stackalloc double[models.Length];
+        var best = 0.0;
+        for (var i = 0; i < models.Length; i++)
+        {
+            weights[i] = ModelWeight(models[i], p.Soil, p.Aggregate);
+            best = Math.Max(best, weights[i]);
+        }
+        if (p.KeepDraw >= best)
+        {
+            return false;
+        }
+        var ground = _terrain.GroundPoint(face, p.U, p.V, tiles);
+        p.Altitude = ground.Altitude;
+        if (p.Altitude <= 0)
+        {
+            return false;
+        }
+        p.Slope = variant.SlopeStep is { } step ? _terrain.Slope(face, p.U, p.V, step) : ground.Slope;
 
         double total = 0;
-        foreach (var m in models)
+        for (var i = 0; i < models.Length; i++)
         {
+            var m = models[i];
             if (p.Slope > m.SlopeMax || p.Slope < m.SlopeMin)
             {
                 continue;
             }
-            var soilWeight = Math.Sqrt(PlanetMath.Smooth((p.Soil - m.MaxSoilDepth) / (m.MaxSoilDepth / 2 - m.MaxSoilDepth)));
-            var aggregateWeight = Math.Sqrt(PlanetMath.Smooth((p.Aggregate - m.AggregateMin) / (1 - m.AggregateMin))
-                                            * PlanetMath.Smooth((p.Aggregate - m.AggregateMax) / (1 - m.AggregateMax)));
-            var w = (double)(Half)(m.SizeProbability * soilWeight * aggregateWeight);
+            var w = weights[i];
             total += w;
             var x = PlanetCellDraw.U(unchecked(seed * 0x32bu + 0x13u + (uint)m.Index * 0x25u) ^ DrawXor);
             if (w > 0 && x * total < w)
@@ -428,5 +455,14 @@ public sealed partial class PlanetRockPlacement
             }
         }
         return p.KeepDraw < p.Weight;
+    }
+
+    /// <summary>Poids d'un modèle au point, d'après le sol et l'affleurement (la pente l'annule ou non), arrondi en demi-précision comme le jeu.</summary>
+    private static double ModelWeight(Candidate m, double soil, double aggregate)
+    {
+        var soilWeight = Math.Sqrt(PlanetMath.Smooth((soil - m.MaxSoilDepth) / (m.MaxSoilDepth / 2 - m.MaxSoilDepth)));
+        var aggregateWeight = Math.Sqrt(PlanetMath.Smooth((aggregate - m.AggregateMin) / (1 - m.AggregateMin))
+                                        * PlanetMath.Smooth((aggregate - m.AggregateMax) / (1 - m.AggregateMax)));
+        return (double)(Half)(m.SizeProbability * soilWeight * aggregateWeight);
     }
 }
