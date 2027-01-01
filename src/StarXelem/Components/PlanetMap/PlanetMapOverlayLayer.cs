@@ -244,6 +244,20 @@ internal sealed class PlanetMapOverlayLayer
         context.DrawText(ft, new Point(x + 8, y + 4));
     }
 
+    /// <summary>Zones et étiquettes du point sous la souris, en bas à gauche, quand le calque « Terrain » est affiché.</summary>
+    public void DrawTerrainInfo(DrawingContext context, Point? cursor)
+    {
+        if (_map.Terrain.IsEmpty || _map.Tiles is not { } tiles || cursor is not { } c || View.Unproject(c.X, c.Y) is not { } p)
+        {
+            return;
+        }
+        var text = tiles.TerrainOverlay.Describe(p, PlanetMapBackground.AreTagsVisible(View));
+        var ft = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface(FontWeight.Normal), 12, _map.FindBrush("Sx.TextBrush"));
+        var y = _map.Bounds.Height - 14 - ft.Height - 8;
+        context.DrawRectangle(_map.FindBrush("Sx.OverlaySurfaceBrush"), null, new Rect(14, y, ft.Width + 16, ft.Height + 8));
+        context.DrawText(ft, new Point(22, y + 4));
+    }
+
     /// <summary>Police de la charte.</summary>
     public static Typeface Typeface(FontWeight weight)
     {

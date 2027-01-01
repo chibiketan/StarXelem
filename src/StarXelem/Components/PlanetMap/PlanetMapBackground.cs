@@ -8,7 +8,7 @@ namespace StarXelem.Components.PlanetMap;
 internal static class PlanetMapBackground
 {
     /// <summary>Nombre de niveaux remontés pour remplacer une tuile absente par une tuile parente.</summary>
-    private const double MaxTileFallback = 5;
+    private const int MaxTileFallback = 5;
 
     /// <summary>Dessine le fond de la vue et demande les tuiles qui manquent.</summary>
     public static void Draw(SKCanvas canvas, PlanetMapView view, PlanetMapTiles tiles)
@@ -24,14 +24,76 @@ internal static class PlanetMapBackground
         // les tuiles absentes sont remplacées par l'image globale, puis par une tuile parente déjà en mémoire
         DrawGlobal(canvas, view, tiles);
         using var paint = new SKPaint { IsAntialias = false };
+        DrawTiles(canvas, view, keys, tiles.Get, MaxTileFallback, SKFilterMode.Linear, paint);
+        tiles.Trim();
+    }
+
+    /// <summary>Dessine le calque « Terrain » par-dessus le fond et demande les tuiles qui manquent.</summary>
+    public static void DrawTerrain(SKCanvas canvas, PlanetMapView view, PlanetTerrainOverlay overlay, PlanetTerrainStyle style)
+    {
+        if (style.Zone == PlanetTerrainZoneKind.None)
+        {
+            overlay.ZoneTiles.Clear();
+        }
+        else
+        {
+            using var paint = new SKPaint { IsAntialias = false, BlendMode = SKBlendMode.Overlay };
+            var colors = overlay.ZoneColors(style);
+            if (view.IsAzimuthal)
+            {
+                DrawTerrainTiles(canvas, view, overlay.ZoneTiles, colors, SKFilterMode.Linear, paint);
+            }
+            else
+            {
+                overlay.ZoneTiles.Request([PlanetTerrainTileSet.Global]);
+                if (overlay.ZoneTiles.Get(PlanetTerrainTileSet.Global, colors) is { } image)
+                {
+                    DrawGlobalImage(canvas, view, image, paint);
+                }
+            }
+        }
+        if (style.Tags == PlanetTerrainTags.None)
+        {
+            overlay.TagTiles.Clear();
+        }
+        else if (AreTagsVisible(view))
+        {
+            using var paint = new SKPaint { IsAntialias = false };
+            // sans lissage : de près, chaque tuile de 122 m reste un carré net
+            DrawTerrainTiles(canvas, view, overlay.TagTiles, overlay.TagColors(style.Tags), SKFilterMode.Nearest, paint);
+        }
+        else
+        {
+            // vue trop large : les tuiles déjà calculées sont gardées pour le prochain zoom
+            overlay.TagTiles.Request([]);
+        }
+    }
+
+    /// <summary>La vue est assez proche pour les étiquettes de biome.</summary>
+    public static bool AreTagsVisible(PlanetMapView view) => view.ViewWidthMeters <= PlanetTerrainStyle.TagsMaxWidth;
+
+    private static void DrawTerrainTiles(SKCanvas canvas, PlanetMapView view, PlanetTerrainTileSet tiles, int[] colors, SKFilterMode filter, SKPaint paint)
+    {
+        var level = PlanetMapTiles.LevelFor(view.MetersPerPixel, view.Radius);
+        var keys = VisibleTiles(view, level);
+        // au-delà du niveau le plus fin, la carte agrandit une partie de la tuile qui contient celle de la vue
+        var beyond = Math.Max(0, level - tiles.MaxLevel);
+        tiles.Request(keys.Select(k => new PlanetTileKey(k.Face, k.Level - beyond, k.I >> beyond, k.J >> beyond)).Distinct().ToList());
+        DrawTiles(canvas, view, keys, key => tiles.Get(key, colors), beyond + MaxTileFallback, filter, paint);
+    }
+
+    /// <summary>Dessine les tuiles de la vue ; une tuile absente est remplacée par une partie d'une tuile parente, jusqu'à <paramref name="fallback"/> niveaux plus haut.</summary>
+    private static void DrawTiles(SKCanvas canvas, PlanetMapView view, IReadOnlyList<PlanetTileKey> keys, Func<PlanetTileKey, SKImage?> get, int fallback, SKFilterMode filter,
+        SKPaint paint)
+    {
         foreach (var key in keys)
         {
             var source = key;
             SKImage? image = null;
             var sub = SKRect.Create(0, 0, PlanetMapTiles.TilePixels, PlanetMapTiles.TilePixels);
-            for (var up = 0; up <= MaxTileFallback && source.Level >= 0; up++)
+            for (var up = 0; up <= fallback && source.Level >= 0; up++)
             {
-                image = tiles.Get(source);
+                image = get(source);
                 if (image is not null)
                 {
                     break;
@@ -49,10 +111,9 @@ internal static class PlanetMapBackground
             }
             if (image is not null)
             {
-                DrawTile(canvas, view, paint, image, key, sub);
+                DrawTile(canvas, view, paint, image, key, sub, filter);
             }
         }
-        tiles.Trim();
     }
 
     private static void DrawGlobal(SKCanvas canvas, PlanetMapView view, PlanetMapTiles tiles)
@@ -62,17 +123,23 @@ internal static class PlanetMapBackground
         {
             return;
         }
-        // l'image couvre les longitudes 0 à 360° et les latitudes 90 à −90°
-        view.ProjectLatLon(90, 0, out var x0, out var y0);
-        view.ProjectLatLon(-90, 0, out _, out var y1);
-        var k = (y1 - y0) / 180;
-        var width = 360 * k * Math.Cos(view.CenterLatitude * Math.PI / 180);
         if (view.IsAzimuthal)
         {
             DrawGlobalMesh(canvas, view, image);
             return;
         }
         using var paint = new SKPaint();
+        DrawGlobalImage(canvas, view, image, paint);
+    }
+
+    /// <summary>Vue lointaine : image en latitude et longitude, répétée de part et d'autre.</summary>
+    private static void DrawGlobalImage(SKCanvas canvas, PlanetMapView view, SKImage image, SKPaint paint)
+    {
+        // l'image couvre les longitudes 0 à 360° et les latitudes 90 à −90°
+        view.ProjectLatLon(90, 0, out var x0, out var y0);
+        view.ProjectLatLon(-90, 0, out _, out var y1);
+        var k = (y1 - y0) / 180;
+        var width = 360 * k * Math.Cos(view.CenterLatitude * Math.PI / 180);
         var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
         for (var copy = -1; copy <= 1; copy++)
         {
@@ -156,7 +223,7 @@ internal static class PlanetMapBackground
     }
 
     /// <summary>Dessine une tuile du cube, déformée par la projection sur une grille de 8 × 8 quadrilatères.</summary>
-    private static void DrawTile(SKCanvas canvas, PlanetMapView view, SKPaint paint, SKImage image, PlanetTileKey key, SKRect sub)
+    private static void DrawTile(SKCanvas canvas, PlanetMapView view, SKPaint paint, SKImage image, PlanetTileKey key, SKRect sub, SKFilterMode filter)
     {
         const int n = 8;
         var r = view.Radius;
@@ -193,7 +260,7 @@ internal static class PlanetMapBackground
                 indices[k++] = (ushort)(a + n + 1);
             }
         }
-        using var shader = image.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, new SKSamplingOptions(SKFilterMode.Linear));
+        using var shader = image.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, new SKSamplingOptions(filter));
         paint.Shader = shader;
         using var vertices = SKVertices.CreateCopy(SKVertexMode.Triangles, positions, texs, null, indices);
         canvas.DrawVertices(vertices, SKBlendMode.Modulate, paint);

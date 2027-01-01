@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace StarXelem.ViewModels;
@@ -12,7 +13,7 @@ public partial class PlanetLayerItemViewModel : ObservableObject
         Key = key;
         Name = name;
         Color = color;
-        Swatch = new SolidColorBrush(color);
+        Swatch = new ImmutableSolidColorBrush(color);
     }
 
     public string Key { get; }

@@ -48,6 +48,9 @@ public sealed class PlanetBiomeTags
 {
     public const double LooseRockThreshold = .1;
 
+    /// <summary>Seuil lu dans l'exe, pas encore vérifié en jeu. Sur Nyx I, les mêmes rochers comptent pour les deux étiquettes.</summary>
+    public const double RockFieldThreshold = .4;
+
     // Eau stagnante : au coin de la tuile, poids du sol saturé > 0,5 et altitude < 15 m ; au centre de la cellule, altitude > −8 m.
     public const double StagnantWaterMinWeight = .5;
     public const double StagnantWaterMaxTileAltitude = 15;
@@ -111,6 +114,30 @@ public sealed class PlanetBiomeTags
         }
         var (u, v) = _terrain.Grid.CellCenter(cx, cy);
         return _terrain.AltitudeWithRelief(face, u, v) > StagnantWaterMinCellAltitude;
+    }
+
+    /// <summary>
+    /// Étiquettes Loose Rock, Rock Field et eau stagnante de la tuile de 122 m <c>(tx, ty)</c>, pour la carte. Mêmes règles que les méthodes par cellule,
+    /// sauf l'altitude minimale de l'eau stagnante, que le jeu mesure dans chaque cellule.
+    /// </summary>
+    public PlanetBiomeTag MapTagsAtTile(int face, int tx, int ty)
+    {
+        var tags = PlanetBiomeTag.None;
+        var u = tx * _terrain.Grid.TileSize;
+        var v = ty * _terrain.Grid.TileSize;
+        var tiles = new MediumTileCache();
+        var (agg, soil, geo) = Layers(face, u, v, tiles);
+        if (RockValue(geo, agg, soil, 0) >= LooseRockThreshold)
+        {
+            var value = RockValue(geo, agg, soil, _terrain.GroundPoint(face, u, v, tiles).Slope);
+            tags |= value >= LooseRockThreshold ? PlanetBiomeTag.LooseRock : 0;
+            tags |= value >= RockFieldThreshold ? PlanetBiomeTag.RockField : 0;
+        }
+        if (SaturatedSoilWeight(_terrain.CubeToSphere(face, u, v)) > StagnantWaterMinWeight && _terrain.AltitudeWithRelief(face, u, v) < StagnantWaterMaxTileAltitude)
+        {
+            tags |= PlanetBiomeTag.StagnantWater;
+        }
+        return tags;
     }
 
     /// <summary>

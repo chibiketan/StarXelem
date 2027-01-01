@@ -40,13 +40,33 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
         Compute = new PlanetMapComputeViewModel(compute, dataService, Session);
         Filters = new PlanetMapFiltersViewModel();
         Layers = new PlanetMapLayersViewModel(Session, Filters, Compute, store, logger);
+        Terrain = new PlanetMapTerrainViewModel();
         Selection = new PlanetMapSelectionViewModel(Session, Filters, position, targetService);
         Position = new PlanetMapPositionViewModel(position, screenPosition, ntp);
         Search = new PlanetMapSearchViewModel(Session);
         Rocks = new PlanetMapRocksViewModel(logger);
 
         Compute.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsEmptyHintVisible));
-        Layers.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsEmptyHintVisible));
+        Layers.PropertyChanged += (_, e) =>
+        {
+            OnPropertyChanged(nameof(IsEmptyHintVisible));
+            // « Couches » et « Terrain » s'ouvrent au même endroit
+            if (e.PropertyName == nameof(PlanetMapLayersViewModel.IsOpen) && Layers.IsOpen)
+            {
+                Terrain.IsOpen = false;
+            }
+        };
+        Terrain.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PlanetMapTerrainViewModel.IsOpen) && Terrain.IsOpen)
+            {
+                Layers.IsOpen = false;
+            }
+            else if (e.PropertyName == nameof(PlanetMapTerrainViewModel.Style))
+            {
+                OnPropertyChanged(nameof(IsEmptyHintVisible));
+            }
+        };
         Position.Moved += (_, _) => Selection.Update();
         Search.PlaceChosen += (_, place) => ShowPlace(place);
         _overlay.IsOpenChanged += (_, _) => IsOverlayOpen = _overlay.IsOpen;
@@ -79,6 +99,9 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
     /// <summary>Menu « Couches » et amas dessinés.</summary>
     public PlanetMapLayersViewModel Layers { get; }
 
+    /// <summary>Panneau « Terrain » : zones et étiquettes de biome.</summary>
+    public PlanetMapTerrainViewModel Terrain { get; }
+
     /// <summary>Onglet « Filtres ».</summary>
     public PlanetMapFiltersViewModel Filters { get; }
 
@@ -98,7 +121,11 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
     [ObservableProperty]
     private PlanetMapTiles? _tiles;
 
-    partial void OnTilesChanged(PlanetMapTiles? value) => Rocks.SetData(value?.Data);
+    partial void OnTilesChanged(PlanetMapTiles? value)
+    {
+        Rocks.SetData(value?.Data);
+        Terrain.SetLegend(value?.TerrainLegend);
+    }
 
     /// <summary>Demande de centrage de la carte (« Centrer sur moi », capture du CLI…).</summary>
     [ObservableProperty]
@@ -108,8 +135,8 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(IsEmptyHintVisible))]
     private bool _isLoadingData;
 
-    /// <summary>Aucun minerai coché, et pas de panneau de calcul : « Aucun minerai affiché ».</summary>
-    public bool IsEmptyHintVisible => Compute.Panel == PlanetComputePanel.None && !IsLoadingData && Layers.HasNothingChecked;
+    /// <summary>Ni minerai ni terrain affiché, et pas de panneau de calcul : « Aucun minerai affiché ».</summary>
+    public bool IsEmptyHintVisible => Compute.Panel == PlanetComputePanel.None && !IsLoadingData && Layers.HasNothingChecked && Terrain.Style.IsEmpty;
 
     /// <summary>Onglet du panneau de droite : vrai pour « Amas », faux pour « Filtres ».</summary>
     [ObservableProperty]

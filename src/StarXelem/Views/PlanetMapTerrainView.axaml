@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:StarXelem.ViewModels"
+             xmlns:comp="clr-namespace:StarXelem.Components"
+             mc:Ignorable="d" d:DesignWidth="360" d:DesignHeight="600"
+             x:DataType="vm:PlanetMapTerrainViewModel"
+             x:Class="StarXelem.Views.PlanetMapTerrainView">
+    <UserControl.Styles>
+        <Style Selector="CheckBox.pm-lay">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="6,0,0,0" />
+        </Style>
+        <Style Selector="TextBlock.pm-lay-text">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- Zone de la légende : un clic la masque -->
+        <Style Selector="Button.pm-zone">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter Background="{TemplateBinding Background}" Content="{TemplateBinding Content}" Padding="4,4" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.pm-zone TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.pm-zone:pointerover TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.AccentBrush}" />
+        </Style>
+        <Style Selector="Button.pm-zone.off">
+            <Setter Property="Opacity" Value="0.4" />
+        </Style>
+        <Style Selector="Button.pm-zone.off TextBlock">
+            <Setter Property="TextDecorations" Value="Strikethrough" />
+        </Style>
+    </UserControl.Styles>
+
+    <comp:NotchedBorder CutSize="14" Background="{DynamicResource Sx.OverlaySurfaceBrush}" Padding="16,14" Width="360"
+                        HorizontalAlignment="Right" IsVisible="{Binding IsOpen}">
+        <StackPanel>
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="pm-t16" Text="Terrain" />
+                <Button Grid.Column="1" Classes="sx-link" Padding="0" Foreground="{DynamicResource Sx.SecondaryBrush}" FontSize="12"
+                        Content="Tout retirer" Command="{Binding ClearCommand}" />
+            </Grid>
+
+            <TextBlock Classes="pm-cap" Margin="0,8,0,6" Text="Zones" />
+            <ItemsControl ItemsSource="{Binding Choices}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PlanetTerrainChoiceViewModel">
+                        <Button Classes="sx-chip" Classes.on="{Binding IsSelected}" Command="{Binding SelectCommand}" Content="{Binding Label}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <ItemsControl ItemsSource="{Binding Groups}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PlanetTerrainGroupViewModel">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Classes="pm-cap" IsVisible="{Binding HasLabel}" Text="{Binding Label}" />
+                            <ItemsControl ItemsSource="{Binding Items}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PlanetTerrainZoneViewModel">
+                                        <Button Classes="pm-zone" Classes.off="{Binding IsHidden}" Command="{Binding ToggleCommand}">
+                                            <Grid ColumnDefinitions="16,*" Background="Transparent">
+                                                <Rectangle Width="9" Height="9" Fill="{Binding Swatch}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="pm-vp" Margin="0,4,0,0" IsVisible="{Binding HasZones}" Text="Cliquez sur une zone pour la masquer." />
+
+            <Border Classes="pm-hr" />
+
+            <TextBlock Classes="pm-cap" Text="Étiquettes de biome" />
+            <ItemsControl ItemsSource="{Binding Tags}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PlanetLayerItemViewModel">
+                        <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding IsChecked}">
+                            <Grid ColumnDefinitions="16,*">
+                                <Rectangle Width="9" Height="9" Fill="{Binding Swatch}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Classes="pm-lay-text" Text="{Binding Name}" />
+                            </Grid>
+                        </CheckBox>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="pm-vp" Margin="0,4,0,0" Text="En vue de moins de 200 km. Tuiles de 122 m, comme dans le jeu." />
+        </StackPanel>
+    </comp:NotchedBorder>
+</UserControl>

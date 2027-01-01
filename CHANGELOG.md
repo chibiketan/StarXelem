@@ -1,6 +1,9 @@
 ## [0.5.1]
 Version SC : 5.0.0
 
+### Ajouté
+- Carte de Nyx I : bouton « Terrain », qui colore la carte par écosystème, géologie ou sol, et affiche de près les étiquettes de biome (roches éparses, champ de rochers, eau stagnante, trop sec pour l'herbe)
+
 ### Corrigé
 - Carte de Nyx I : StarXelem ne plante plus quand on choisit un lieu dans la recherche
 - Carte de Nyx I : positions des rochers plus justes (relief et pente mesurés comme le jeu), avec l'amas de sadaryx qui manquait à 272 km de Nam's Hub ; les amas de sadaryx annoncés mais vides en jeu ont disparu. La carte redemande un calcul

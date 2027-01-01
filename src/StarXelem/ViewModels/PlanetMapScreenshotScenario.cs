@@ -42,6 +42,12 @@ public sealed class PlanetMapScreenshotScenario
             await Dispatcher.UIThread.InvokeAsync(() => CheckLayers(map, AppConfig.MapLayers));
             await Task.Delay(3000).ConfigureAwait(false);
         }
+        if (AppConfig.MapTerrain.Count > 0)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => map.Terrain.Apply(AppConfig.MapTerrain));
+            // la vue de 200 km est la plus longue à calculer
+            await Task.Delay(8000).ConfigureAwait(false);
+        }
         if (AppConfig.MapSelect)
         {
             await Dispatcher.UIThread.InvokeAsync(() => SelectClusterNearCenter(map));
