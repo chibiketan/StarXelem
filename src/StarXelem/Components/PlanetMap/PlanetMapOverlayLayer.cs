@@ -5,6 +5,7 @@ using Avalonia.Media;
 using StarXelem.Extensions;
 using StarXelem.Services.Planet;
 using StarXelem.Services.Planet.Map;
+using StarXelem.Services.Planet.Points;
 using StarXelem.Services.Position;
 
 namespace StarXelem.Components.PlanetMap;
@@ -19,6 +20,12 @@ internal sealed class PlanetMapOverlayLayer
 
     /// <summary>Rayon de l'anneau de la cible, en pixels (le rond du joueur est plus petit).</summary>
     private const double TargetRadius = 11;
+
+    /// <summary>Côté du carré d'un point de l'utilisateur, en pixels.</summary>
+    private const double PointSize = 24;
+
+    /// <summary>Rayon de l'anneau d'un point choisi, ciblé ou en cours de saisie : il entoure son carré.</summary>
+    private const double PointRingRadius = 20;
 
     private readonly PlanetMapControl _map;
 
@@ -62,6 +69,10 @@ internal sealed class PlanetMapOverlayLayer
                && x > -50 && y > -50 && x < View.Width + 50 && y < View.Height + 50;
     }
 
+    /// <summary>Début du nom d'un lieu, à droite de son anneau s'il est choisi ou ciblé.</summary>
+    private double PlaceLabelX(PlanetMapPlace place, double x) =>
+        x + (place == _map.Selected?.Place || place == _map.Target?.Place ? TargetRadius + 8 : HubRadius + 6);
+
     /// <summary>Hubs, lieux cachés et lieux sans fiche.</summary>
     public void DrawPlaces(DrawingContext context)
     {
@@ -88,7 +99,7 @@ internal sealed class PlanetMapOverlayLayer
                 context.DrawEllipse(fill, pen, new Point(x, y), HubRadius, HubRadius);
                 if (labels)
                 {
-                    DrawLabel(context, place.Name, x + HubRadius + 6, y);
+                    DrawLabel(context, place.Name, PlaceLabelX(place, x), y);
                 }
             }
             else
@@ -96,6 +107,54 @@ internal sealed class PlanetMapOverlayLayer
                 context.DrawRectangle(null, place.Kind.Length > 0 ? hiddenPen : noSheetPen, new Rect(x - 4, y - 4, 8, 8));
             }
         }
+    }
+
+    /// <summary>Point de l'utilisateur dessiné sous un point de l'écran.</summary>
+    public PlanetUserPoint? PointAt(Point p)
+    {
+        PlanetUserPoint? best = null;
+        var bestD = PointSize / 2 + 1;
+        foreach (var point in _map.Points ?? [])
+        {
+            if (ProjectPosition(point.X, point.Y, point.Z, out var x, out var y) && Point.Distance(p, new Point(x, y)) is var d && d <= bestD)
+            {
+                bestD = d;
+                best = point;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Points de l'utilisateur, visibles à tous les zooms, puis celui qu'on est en train de saisir.</summary>
+    public void DrawPoints(DrawingContext context)
+    {
+        foreach (var point in _map.Points ?? [])
+        {
+            DrawPoint(context, point, isDraft: false);
+        }
+        if (_map.Draft is { } draft)
+        {
+            using (context.PushOpacity(0.75))
+            {
+                DrawPoint(context, draft, isDraft: true);
+            }
+        }
+    }
+
+    private void DrawPoint(DrawingContext context, PlanetUserPoint point, bool isDraft)
+    {
+        if (!ProjectPosition(point.X, point.Y, point.Z, out var x, out var y) || x < -300 || y < -50 || x > View.Width + 50 || y > View.Height + 50)
+        {
+            return;
+        }
+        if (isDraft)
+        {
+            context.DrawEllipse(null, new Pen(_map.FindBrush("Sx.AccentBrush"), 2.5), new Point(x, y), PointRingRadius, PointRingRadius);
+        }
+        var color = new SolidColorBrush(Color.FromUInt32(PlanetUserPointLook.ColorOf(point.Color).Argb));
+        PlanetPointTile.Draw(context, point.Icon, new Rect(x - PointSize / 2, y - PointSize / 2, PointSize, PointSize), 7, 15, _map.FindBrush("Sx.SurfaceBrush"),
+            new Pen(color, 1.5, isDraft ? new DashStyle([2.7, 2], 0) : null), color);
+        DrawLabel(context, point.Name, x + PointRingRadius + 6, y);
     }
 
     private bool ProjectPosition(double px, double py, double pz, out double x, out double y)
@@ -150,37 +209,65 @@ internal sealed class PlanetMapOverlayLayer
         }
     }
 
+    /// <summary>Anneau d'un élément choisi ou ciblé : autour du carré d'un point de l'utilisateur, ou des rochers d'un amas dessinés un par un.</summary>
+    private (Point Center, double Radius) Ring(PlanetMapTarget item, Point at, PlanetMapMarkLayer marks)
+    {
+        if (item.UserPoint is { } own && (_map.Draft?.Id == own.Id || _map.Points?.Any(p => p.Id == own.Id) == true))
+        {
+            return (at, PointRingRadius);
+        }
+        return item.Cluster is { } cluster && marks.RocksCircle(cluster) is { } rocks ? (rocks.Center, Math.Max(TargetRadius, rocks.Radius + 6)) : (at, TargetRadius);
+    }
+
+    /// <summary>
+    /// Élément dont la fiche est ouverte : anneau blanc bordé de sombre, même si son calque est masqué. Rien s'il est ciblé (il a déjà l'anneau or) ou pendant une saisie.
+    /// </summary>
+    public void DrawSelected(DrawingContext context, PlanetMapMarkLayer marks)
+    {
+        if (_map.Selected is not { } selected || _map.Draft is not null || selected.IsSame(_map.Target) || !ProjectPosition(selected.X, selected.Y, selected.Z, out var x, out var y))
+        {
+            return;
+        }
+        var (center, radius) = Ring(selected, new Point(x, y), marks);
+        context.DrawEllipse(null, new Pen(_map.FindBrush("Sx.BackgroundBrush"), 5), center, radius, radius);
+        context.DrawEllipse(null, new Pen(_map.FindBrush("Sx.TextBrush"), 2.5), center, radius, radius);
+    }
+
     /// <summary>Cible : anneau or ; trait pointillé depuis le joueur, avec la distance en ligne droite et le cap (comme le HUD).</summary>
-    public void DrawTarget(DrawingContext context)
+    public void DrawTarget(DrawingContext context, PlanetMapMarkLayer marks)
     {
         if (_map.Target is not { } target || !ProjectPosition(target.X, target.Y, target.Z, out var tx, out var ty))
         {
             return;
         }
         var accent = _map.FindBrush("Sx.AccentBrush");
+        var (center, radius) = Ring(target, new Point(tx, ty), marks);
         if (_map.Player is { } player && ProjectPosition(player.X, player.Y, player.Z, out var px, out var py))
         {
-            context.DrawLine(new Pen(accent, 2, new DashStyle([3, 3], 0)), new Point(px, py), new Point(tx, ty));
+            // la ligne s'arrête au bord d'un grand anneau, pour laisser voir l'icône du point ou les rochers
+            var length = Point.Distance(new Point(px, py), new Point(tx, ty));
+            var end = radius > TargetRadius ? Math.Max(0, 1 - radius / Math.Max(length, 1)) : 1;
+            context.DrawLine(new Pen(accent, 2, new DashStyle([3, 3], 0)), new Point(px, py), new Point(px + (tx - px) * end, py + (ty - py) * end));
             var d = PlanetMath.Distance(player.X, player.Y, player.Z, target.X, target.Y, target.Z);
             var cap = PlanetMapGeo.Heading(player.X, player.Y, player.Z, target.X, target.Y, target.Z);
             var text = $"{PlanetMapFormat.Distance(d)} · {PlanetMapFormat.Heading(cap)}";
             var ft = LabelText(text);
-            var at = TargetLabelPosition(new Point(px, py), new Point(tx, ty), ft.Width, ft.Height);
+            var at = TargetLabelPosition(new Point(px, py), new Point(tx, ty), ft.Width, ft.Height, radius);
             DrawLabel(context, text, at.X, at.Y);
         }
-        context.DrawEllipse(null, new Pen(accent, 2.5), new Point(tx, ty), TargetRadius, TargetRadius);
+        context.DrawEllipse(null, new Pen(accent, 2.5), center, radius, radius);
     }
 
     /// <summary>
     /// Début de l'étiquette de distance (milieu de la hauteur) : au milieu du trait, ou à droite des deux cercles si elle en recouvrait un
     /// (joueur tout près de la cible : le rond du joueur masquait le premier chiffre).
     /// </summary>
-    internal static Point TargetLabelPosition(Point player, Point target, double width, double height)
+    internal static Point TargetLabelPosition(Point player, Point target, double width, double height, double radius = TargetRadius)
     {
         var middle = new Point((player.X + target.X) / 2 + 8, (player.Y + target.Y) / 2);
-        var label = new Rect(middle.X - 4, middle.Y - height / 2 - 2, width + 8, height + 4).Inflate(TargetRadius + 2);
+        var label = new Rect(middle.X - 4, middle.Y - height / 2 - 2, width + 8, height + 4).Inflate(radius + 2);
         return label.Contains(player) || label.Contains(target)
-            ? new Point(Math.Max(player.X, target.X) + TargetRadius + 8, middle.Y)
+            ? new Point(Math.Max(player.X, target.X) + radius + 8, middle.Y)
             : middle;
     }
 
@@ -189,7 +276,7 @@ internal sealed class PlanetMapOverlayLayer
     {
         if (ProjectPlace(place, out var px, out var py) && !(place.IsHub && View.IsAzimuthal))
         {
-            DrawLabel(context, place.Name, px + HubRadius + 6, py);
+            DrawLabel(context, place.Name, PlaceLabelX(place, px), py);
         }
     }
 

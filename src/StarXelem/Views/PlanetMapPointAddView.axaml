@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:StarXelem.ViewModels"
+             xmlns:comp="clr-namespace:StarXelem.Components"
+             mc:Ignorable="d" d:DesignWidth="290" d:DesignHeight="200"
+             x:DataType="vm:PlanetMapPointsViewModel"
+             x:Class="StarXelem.Views.PlanetMapPointAddView">
+    <UserControl.Resources>
+        <StreamGeometry x:Key="Pm.TargetIcon">M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM12 1v4M12 19v4M1 12h4M19 12h4</StreamGeometry>
+        <StreamGeometry x:Key="Pm.PinIcon">M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12zM12 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4z</StreamGeometry>
+        <StreamGeometry x:Key="Pm.ClipIcon">M9 4h6v3H9zM7 5H5v16h14V5h-2M8 12h8M8 16h5</StreamGeometry>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="comp|NotchedBorder.pm-tile">
+            <Setter Property="CutSize" Value="7" />
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Background" Value="{DynamicResource Sx.AccentSoftBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-tile Path.pm-icon">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.AccentBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <comp:NotchedBorder CutSize="14" Background="{DynamicResource Sx.OverlaySurfaceBrush}" Padding="8" Width="300" IsVisible="{Binding IsAddOpen}">
+        <StackPanel>
+            <Button Classes="pm-row" Command="{Binding AddAtPlayerCommand}" IsEnabled="{Binding CanAddAtPlayer}">
+                <Grid ColumnDefinitions="24,*" ColumnSpacing="10">
+                    <comp:NotchedBorder Classes="pm-tile"><Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.TargetIcon}" /></Viewbox></comp:NotchedBorder>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock FontSize="13" Text="À ma position" />
+                        <TextBlock Classes="pm-vp" Text="{Binding AddAtPlayerText}" />
+                    </StackPanel>
+                </Grid>
+            </Button>
+            <Button Classes="pm-row" Command="{Binding AddOnMapCommand}" IsEnabled="{Binding CanAddOnMap}">
+                <Grid ColumnDefinitions="24,*" ColumnSpacing="10">
+                    <comp:NotchedBorder Classes="pm-tile"><Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.PinIcon}" /></Viewbox></comp:NotchedBorder>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock FontSize="13" Text="Sur la carte" />
+                        <TextBlock Classes="pm-vp" Text="{Binding AddOnMapText}" />
+                    </StackPanel>
+                </Grid>
+            </Button>
+            <Button Classes="pm-row" Command="{Binding AddFromTextCommand}">
+                <Grid ColumnDefinitions="24,*" ColumnSpacing="10">
+                    <comp:NotchedBorder Classes="pm-tile"><Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.ClipIcon}" /></Viewbox></comp:NotchedBorder>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock FontSize="13" Text="Coller un point partagé" />
+                        <TextBlock Classes="pm-vp" Text="Texte reçu d'un autre joueur" />
+                    </StackPanel>
+                </Grid>
+            </Button>
+        </StackPanel>
+    </comp:NotchedBorder>
+</UserControl>

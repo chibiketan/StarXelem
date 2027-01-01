@@ -24,6 +24,16 @@ static class AppConfig
     public static string? MapDatabasePath { get; set; }
     /// <summary>Écran carte : position du joueur simulée « latitude,longitude,altitude en m,âge en s » (essais, captures).</summary>
     public static MapPlayerOption? MapPlayer { get; set; }
+    /// <summary>Écran carte : fichier des points personnalisés à utiliser à la place de %LOCALAPPDATA%\StarXelem\map-points.json (essais, captures).</summary>
+    public static string? MapPointsPath { get; set; }
+    /// <summary>Écran carte : serveur du joueur simulé, par exemple <c>pub_euw1b_13459838_130</c> (essais, captures).</summary>
+    public static string? MapServer { get; set; }
+    /// <summary>
+    /// Écran carte : états des points personnalisés à montrer, séparés par des virgules : <c>add</c>, <c>list</c>, <c>layers</c>, <c>place</c>, <c>form-me</c>,
+    /// <c>form-map</c>, <c>import</c>, ou <c>card</c>, <c>edit</c>, <c>delete</c> pour le premier point de la liste. Avec <c>--screenshot carte.png</c>, chaque état est
+    /// aussi capturé à part, dans <c>carte-add.png</c>, etc.
+    /// </summary>
+    public static IReadOnlyList<string> MapPointsScenes { get; set; } = [];
     /// <summary>Overlay de la carte : cap du vaisseau simulé, à la place de la télémétrie du jeu (essais, captures).</summary>
     public static double? MapHeading { get; set; }
     /// <summary>Overlay de la carte : vitesse simulée en m/s, avec <c>--map-heading</c> (essais, captures).</summary>
@@ -116,6 +126,18 @@ static class AppConfig
             else if (arg == "--map-db" && i + 1 < args.Length)
             {
                 MapDatabasePath = Path.GetFullPath(args[++i]);
+            }
+            else if (arg == "--map-points" && i + 1 < args.Length)
+            {
+                MapPointsPath = Path.GetFullPath(args[++i]);
+            }
+            else if (arg == "--map-server" && i + 1 < args.Length)
+            {
+                MapServer = args[++i];
+            }
+            else if (arg == "--map-points-scenes" && i + 1 < args.Length)
+            {
+                MapPointsScenes = args[++i].ToLowerInvariant().Split(',', StringSplitOptions.TrimEntries);
             }
             else if (arg == "--screenshot" && i + 1 < args.Length)
             {

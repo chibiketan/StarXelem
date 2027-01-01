@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using StarXelem.Services.Planet.Map;
 using StarXelem.Services.Planet.Overlay;
+using StarXelem.Services.Planet.Points;
 using StarXelem.Services.Position;
 using StarXelem.Services.Position.Screen;
 using StarXelem.Services.Telemetry;
@@ -20,12 +21,14 @@ public sealed partial class PlanetOverlayViewModel : ObservableObject, IDisposab
     private readonly INetworkTimeService _ntp;
     private readonly IVehicleMotionService _motion;
     private readonly PlayerPositionEstimator _estimator;
+    private readonly ICurrentServerService _server;
     private readonly DispatcherTimer _timer;
     private DateTime _errorUntil;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNeutral), nameof(IsWarning), nameof(HasUnit), nameof(HasName), nameof(HasGuidance), nameof(HasCompass), nameof(IsTurnRight),
-        nameof(IsTurnLeft), nameof(IsAhead), nameof(TargetHeadingText), nameof(VehicleHeadingText), nameof(TabValueText), nameof(HasTravelled))]
+        nameof(IsTurnLeft), nameof(IsAhead), nameof(TargetHeadingText), nameof(VehicleHeadingText), nameof(TabValueText), nameof(HasTravelled),
+        nameof(HasServerWarning))]
     private PlanetOverlayState _state;
 
     /// <summary>Copie refusée ou écoute impossible, affichée quelques secondes.</summary>
@@ -41,7 +44,7 @@ public sealed partial class PlanetOverlayViewModel : ObservableObject, IDisposab
     public Func<PixelRect>? WindowBounds { get; set; }
 
     public PlanetOverlayViewModel(IPlanetTargetService target, IPlayerPositionService position, IScreenPositionService screen, INetworkTimeService ntp,
-        IVehicleMotionService motion, PlayerPositionEstimator estimator)
+        IVehicleMotionService motion, PlayerPositionEstimator estimator, ICurrentServerService server)
     {
         _target = target;
         _position = position;
@@ -49,6 +52,7 @@ public sealed partial class PlanetOverlayViewModel : ObservableObject, IDisposab
         _ntp = ntp;
         _motion = motion;
         _estimator = estimator;
+        _server = server;
         _state = Compute();
         _position.CopyRejected += OnCopyRejected;
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => Refresh());
@@ -65,6 +69,8 @@ public sealed partial class PlanetOverlayViewModel : ObservableObject, IDisposab
     public bool HasTravelled => State.TravelledText.Length > 0;
 
     public bool HasUnit => State.TabUnit.Length > 0;
+
+    public bool HasServerWarning => State.ServerWarning.Length > 0;
 
     public bool HasName => State.Name.Length > 0;
 
@@ -98,7 +104,7 @@ public sealed partial class PlanetOverlayViewModel : ObservableObject, IDisposab
 
     private PlanetOverlayState Compute() =>
         PlanetOverlayState.Build(_target.Target, _position.Last, _motion.Heading, _ntp.Correct(DateTime.UtcNow), _position.IsListening,
-            _estimator.Current, _screen.IsEnabled ? new ScreenReadInfo(_screen.Interval, _screen.Status) : null);
+            _estimator.Current, _screen.IsEnabled ? new ScreenReadInfo(_screen.Interval, _screen.Status) : null, _server.Current);
 
     private void Refresh()
     {

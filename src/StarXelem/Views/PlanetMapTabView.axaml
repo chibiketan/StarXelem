@@ -9,6 +9,7 @@
              x:DataType="vm:PlanetMapTabViewModel"
              x:Class="StarXelem.Views.PlanetMapTabView">
     <UserControl.Resources>
+        <StreamGeometry x:Key="Pm.AddPointIcon">M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12zM12 6v6M9 9h6</StreamGeometry>
         <StreamGeometry x:Key="Pm.LayersIcon">M12 3l9 5-9 5-9-5zM3 13l9 5 9-5</StreamGeometry>
         <StreamGeometry x:Key="Pm.TerrainIcon">M2 19l7-12 4 7 2-3 7 8zM7 10.5l2 2 2-2</StreamGeometry>
         <StreamGeometry x:Key="Pm.PlusIcon">M12 5v14M5 12h14</StreamGeometry>
@@ -63,7 +64,7 @@
         <Style Selector="StackPanel.pm-mapctl Button.sx.on:pointerover">
             <Setter Property="Background" Value="#FF4A3E29" />
         </Style>
-        <!-- Onglets du panneau de droite (Filtres, Amas) -->
+        <!-- Onglets du panneau de droite (Filtres, Fiche) -->
         <Style Selector="Button.pm-tab-btn">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Padding" Value="0" />
@@ -95,6 +96,57 @@
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource Sx.MutedBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <!-- Messages d'une fiche ou d'un formulaire -->
+        <Style Selector="comp|NotchedBorder.pm-box">
+            <Setter Property="CutSize" Value="9" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="Background" Value="{DynamicResource Sx.ReliefBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-box > TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="LineHeight" Value="18" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-box.warn">
+            <Setter Property="Background" Value="{DynamicResource Sx.WarningSoftBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-box.warn > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.WarningBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-box.danger">
+            <Setter Property="Background" Value="{DynamicResource Sx.DangerSoftBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-box.danger > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.DangerBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-box.success">
+            <Setter Property="Background" Value="{DynamicResource Sx.SuccessSoftBrush}" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-box.success > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SuccessBrush}" />
+        </Style>
+        <!-- Lignes cliquables des menus « Ajouter un point » et « Mes points » -->
+        <Style Selector="Button.pm-row">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <comp:NotchedBorder CutSize="9" Background="{TemplateBinding Background}">
+                        <ContentPresenter Content="{TemplateBinding Content}" Padding="{TemplateBinding Padding}" Foreground="{TemplateBinding Foreground}" />
+                    </comp:NotchedBorder>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.pm-row:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Sx.ReliefBrush}" />
+        </Style>
+        <Style Selector="Button.pm-row:disabled">
+            <Setter Property="Opacity" Value="0.5" />
         </Style>
         <!-- Bandeaux posés sur la carte -->
         <Style Selector="Border.pm-info">
@@ -142,7 +194,9 @@
                                                CenterRequest="{Binding CenterRequest}" Marks="{Binding Layers.Marks}" ShowHubs="{Binding Layers.ShowHubs}"
                                                ShowHiddenPlaces="{Binding Layers.ShowHiddenPlaces}" ShowNoSheetPlaces="{Binding Layers.ShowNoSheetPlaces}"
                                                Target="{Binding Selection.Target}" Player="{Binding Position.Player}" Trail="{Binding Position.Trail}"
-                                               Rocks="{Binding Rocks.Rocks}" ApplyRule="{Binding Filters.ApplyRule}" Terrain="{Binding Terrain.Style}" />
+                                               Rocks="{Binding Rocks.Rocks}" ApplyRule="{Binding Filters.ApplyRule}" Terrain="{Binding Terrain.Style}"
+                                               Points="{Binding Points.ShownPoints}" Selected="{Binding Selection.Selected}" Draft="{Binding Points.Draft}"
+                                               IsPicking="{Binding Points.IsPickingPosition}" />
 
                         <!-- Bandeaux : position du joueur, copie refusée, dolivine -->
                         <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14" Spacing="6" MaxWidth="460">
@@ -150,6 +204,9 @@
                             <Border Classes="pm-info" Background="{DynamicResource Sx.WarningSoftBrush}" IsVisible="{Binding Layers.IsDolivineChecked}">
                                 <TextBlock FontSize="12" Foreground="{DynamicResource Sx.WarningBrush}" TextWrapping="Wrap"
                                            Text="Dolivine : elle pousse dans l'herbe, estimée ici d'après le climat. Certains amas prévus peuvent être vides." />
+                            </Border>
+                            <Border Classes="pm-info" Background="{DynamicResource Sx.WarningSoftBrush}" IsVisible="{Binding Points.HasNotice}">
+                                <TextBlock FontSize="12" Foreground="{DynamicResource Sx.WarningBrush}" TextWrapping="Wrap" Text="{Binding Points.Notice}" />
                             </Border>
                         </StackPanel>
 
@@ -162,7 +219,19 @@
                             </StackPanel>
                         </comp:NotchedBorder>
 
-                        <!-- Contrôles de la carte : Couches, Terrain, zoom, planète entière -->
+                        <!-- Placement d'un point -->
+                        <comp:NotchedBorder CutSize="14" Background="{DynamicResource Sx.OverlaySurfaceBrush}" Padding="16,12" Margin="0,66,0,0" HorizontalAlignment="Center"
+                                            VerticalAlignment="Top" IsVisible="{Binding Points.IsPlacing}">
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="Cliquez sur la carte pour placer le point" />
+                                    <TextBlock Classes="pm-cap" Text="{Binding Points.PlacingHint}" />
+                                </StackPanel>
+                                <Button Classes="sx small" Content="Annuler" Command="{Binding Points.CancelCommand}" />
+                            </StackPanel>
+                        </comp:NotchedBorder>
+
+                        <!-- Contrôles de la carte : zoom, planète entière, Ajouter un point, Couches, Terrain -->
                         <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="14" Spacing="6">
                             <StackPanel Classes="pm-mapctl" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
                                 <Button Classes="sx small pm-square" Click="OnWholePlanet" ToolTip.Tip="Planète entière">
@@ -174,6 +243,10 @@
                                 <Button Classes="sx small pm-square" Click="OnZoomIn" ToolTip.Tip="Zoom avant">
                                     <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.PlusIcon}" /></Viewbox>
                                 </Button>
+                                <Button Classes="sx small" Classes.on="{Binding Points.IsAddOpen}" Command="{Binding Points.ToggleAddCommand}"
+                                        ToolTip.Tip="Enregistrer un endroit pour y revenir avec l'overlay">
+                                    <comp:IconLabel Icon="{StaticResource Pm.AddPointIcon}" Text="Ajouter un point" />
+                                </Button>
                                 <Button Classes="sx small" Classes.on="{Binding Layers.IsOpen}" Command="{Binding Layers.ToggleOpenCommand}">
                                     <comp:IconLabel Icon="{StaticResource Pm.LayersIcon}" Text="{Binding Layers.LayersLabel}" />
                                 </Button>
@@ -182,10 +255,15 @@
                                     <comp:IconLabel Icon="{StaticResource Pm.TerrainIcon}" Text="{Binding Terrain.ButtonLabel}" />
                                 </Button>
                             </StackPanel>
-                            <!-- Menu Couches : minerais par type, lieux, puis date et version du calcul -->
-                            <views:PlanetMapLayersView DataContext="{Binding Layers}" HorizontalAlignment="Right" />
-                            <!-- Panneau Terrain : zones avec leur légende, étiquettes de biome -->
-                            <views:PlanetMapTerrainView DataContext="{Binding Terrain}" HorizontalAlignment="Right" />
+                            <!-- Un seul menu est ouvert à la fois, au même endroit -->
+                            <Panel>
+                                <!-- Menu « Ajouter un point » -->
+                                <views:PlanetMapPointAddView DataContext="{Binding Points}" HorizontalAlignment="Right" />
+                                <!-- Menu Couches : minerais par type, lieux, points, puis date et version du calcul -->
+                                <views:PlanetMapLayersView DataContext="{Binding Layers}" HorizontalAlignment="Right" />
+                                <!-- Panneau Terrain : zones avec leur légende, étiquettes de biome -->
+                                <views:PlanetMapTerrainView DataContext="{Binding Terrain}" HorizontalAlignment="Right" />
+                            </Panel>
                         </StackPanel>
 
                         <!-- Panneau de calcul des rochers -->
@@ -194,7 +272,7 @@
                 </Grid>
             </comp:NotchedBorder>
 
-            <!-- ===== Filtres et fiche de l'amas ===== -->
+            <!-- ===== Filtres et fiche ===== -->
             <comp:NotchedBorder Grid.Column="2" CutSize="18" Background="{DynamicResource Sx.SurfaceBrush}">
                 <DockPanel>
                     <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Sx.LineBrush}" BorderThickness="0,0,0,1" Padding="20,14,20,0">
@@ -210,7 +288,7 @@
                             </Button>
                             <Button Classes="pm-tab-btn" Command="{Binding ShowClusterTabCommand}">
                                 <StackPanel>
-                                    <TextBlock Classes="pm-tab" Classes.sel="{Binding IsClusterTab}" Margin="12,4,12,10" Text="Amas" />
+                                    <TextBlock Classes="pm-tab" Classes.sel="{Binding IsClusterTab}" Margin="12,4,12,10" Text="Fiche" />
                                     <Rectangle Height="2" Fill="{DynamicResource Sx.AccentBrush}" IsVisible="{Binding IsClusterTab}" />
                                 </StackPanel>
                             </Button>
@@ -223,9 +301,14 @@
                             <views:PlanetMapFiltersView DataContext="{Binding Filters}" />
                         </Panel>
 
-                        <!-- Fiche de l'amas ou du lieu choisi -->
+                        <!-- Fiche de l'amas, du lieu ou du point choisi ; la saisie d'un point la remplace -->
                         <Panel IsVisible="{Binding IsClusterTab}">
-                            <views:PlanetMapSelectionView DataContext="{Binding Selection}" />
+                            <Panel IsVisible="{Binding !Points.IsEditing}">
+                                <views:PlanetMapSelectionView DataContext="{Binding Selection}" />
+                            </Panel>
+                            <Panel IsVisible="{Binding Points.IsEditing}">
+                                <views:PlanetMapPointEditView DataContext="{Binding Points}" />
+                            </Panel>
                         </Panel>
                     </Panel>
                 </DockPanel>

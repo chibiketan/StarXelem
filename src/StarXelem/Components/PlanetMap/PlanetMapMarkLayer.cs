@@ -185,6 +185,19 @@ internal sealed class PlanetMapMarkLayer
         return null;
     }
 
+    /// <summary>Cercle qui entoure les rochers d'un amas à la dernière image, ou null s'ils ne sont pas dessinés un par un.</summary>
+    public (Point Center, double Radius)? RocksCircle(PlanetMapCluster cluster)
+    {
+        var key = PlanetMapCellKey.Of(cluster);
+        var rocks = _rocks.Where(r => PlanetMapCellKey.Of(r.Mark.Cluster) == key).ToList();
+        if (rocks.Count == 0)
+        {
+            return null;
+        }
+        var center = new Point((rocks.Min(r => r.X - r.Radius) + rocks.Max(r => r.X + r.Radius)) / 2, (rocks.Min(r => r.Y - r.Radius) + rocks.Max(r => r.Y + r.Radius)) / 2);
+        return (center, rocks.Max(r => Point.Distance(center, new Point(r.X, r.Y)) + r.Radius));
+    }
+
     /// <summary>Nombre d'amas de la dernière image dont le rond touche la vue.</summary>
     public int CountVisible(PlanetMapView view) =>
         _marks.Count(m => m.X >= -CircleRadius && m.Y >= -CircleRadius && m.X <= view.Width + CircleRadius && m.Y <= view.Height + CircleRadius);

@@ -6,6 +6,7 @@ using StarXelem.Data;
 using StarXelem.Services.Planet;
 using StarXelem.Services.Planet.Map;
 using StarXelem.Services.Planet.Overlay;
+using StarXelem.Services.Planet.Points;
 using StarXelem.Services.Position;
 using StarXelem.Services.Position.Screen;
 
@@ -29,7 +30,7 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
 
     public PlanetMapTabViewModel(IPlanetMapDataService dataService, IPlanetMapStore store, IPlanetRockComputeService compute, IPlayerPositionService position,
         IScreenPositionService screenPosition, INetworkTimeService ntp, IMineralSignatureRepository signatures, IPlanetTargetService targetService, IPlanetOverlayService overlay,
-        ILogger<PlanetMapTabViewModel> logger)
+        IPlanetUserPointStore points, ICurrentServerService server, ILogger<PlanetMapTabViewModel> logger)
     {
         _dataService = dataService;
         _store = store;
@@ -39,9 +40,10 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
         Session = new PlanetMapSession(store, signatures, logger);
         Compute = new PlanetMapComputeViewModel(compute, dataService, Session);
         Filters = new PlanetMapFiltersViewModel();
-        Layers = new PlanetMapLayersViewModel(Session, Filters, Compute, store, logger);
+        Points = new PlanetMapPointsViewModel(points, server, Session, position, ntp, logger);
+        Layers = new PlanetMapLayersViewModel(Session, Filters, Compute, Points, store, logger);
         Terrain = new PlanetMapTerrainViewModel();
-        Selection = new PlanetMapSelectionViewModel(Session, Filters, position, targetService);
+        Selection = new PlanetMapSelectionViewModel(Session, Filters, Points, position, targetService);
         Position = new PlanetMapPositionViewModel(position, screenPosition, ntp);
         Search = new PlanetMapSearchViewModel(Session);
         Rocks = new PlanetMapRocksViewModel(logger);
@@ -50,10 +52,11 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
         Layers.PropertyChanged += (_, e) =>
         {
             OnPropertyChanged(nameof(IsEmptyHintVisible));
-            // « Couches » et « Terrain » s'ouvrent au même endroit
+            // « Ajouter un point », « Couches » et « Terrain » s'ouvrent au même endroit
             if (e.PropertyName == nameof(PlanetMapLayersViewModel.IsOpen) && Layers.IsOpen)
             {
                 Terrain.IsOpen = false;
+                Points.IsAddOpen = false;
             }
         };
         Terrain.PropertyChanged += (_, e) =>
@@ -61,14 +64,52 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
             if (e.PropertyName == nameof(PlanetMapTerrainViewModel.IsOpen) && Terrain.IsOpen)
             {
                 Layers.IsOpen = false;
+                Points.IsAddOpen = false;
             }
             else if (e.PropertyName == nameof(PlanetMapTerrainViewModel.Style))
             {
                 OnPropertyChanged(nameof(IsEmptyHintVisible));
             }
         };
-        Position.Moved += (_, _) => Selection.Update();
-        Search.PlaceChosen += (_, place) => ShowPlace(place);
+        Selection.CenterRequested += (_, item) =>
+        {
+            var (lat, lon) = PlanetMapView.ToLatLon(item.X, item.Y, item.Z);
+            CenterRequest = new PlanetMapCenterRequest(lat, lon, 0);
+        };
+        Points.PropertyChanged += (_, e) => OnPointsChanged(e.PropertyName);
+        Points.PointChosen += (_, point) => ShowPoint(point);
+        Points.PointSaved += (_, point) => Selection.OnPointSaved(point);
+        Points.PointDeleted += (_, point) => Selection.OnPointDeleted(point);
+        server.Changed += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            Points.UpdateServer();
+            Selection.Update();
+        });
+        Position.Moved += (_, _) =>
+        {
+            Points.OnPlayerMoved();
+            Selection.Update();
+        };
+        Position.PropertyChanged += (_, e) =>
+        {
+            // le bandeau change à chaque seconde d'âge de la position
+            if (e.PropertyName == nameof(PlanetMapPositionViewModel.PositionBanner))
+            {
+                Points.UpdatePosition();
+            }
+        };
+        Search.ItemChosen += (_, item) =>
+        {
+            switch (item)
+            {
+                case PlanetMapPlace place:
+                    ShowPlace(place);
+                    break;
+                case PlanetPointItem { Point: var point }:
+                    ShowPoint(point);
+                    break;
+            }
+        };
         _overlay.IsOpenChanged += (_, _) => IsOverlayOpen = _overlay.IsOpen;
         compute.MineralSaved += (_, key) => Dispatcher.UIThread.Post(async () =>
         {
@@ -105,7 +146,10 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
     /// <summary>Onglet « Filtres ».</summary>
     public PlanetMapFiltersViewModel Filters { get; }
 
-    /// <summary>Onglet « Amas » : fiche et cible.</summary>
+    /// <summary>Points de l'utilisateur.</summary>
+    public PlanetMapPointsViewModel Points { get; }
+
+    /// <summary>Onglet « Fiche » : amas, lieu ou point choisi, et cible.</summary>
     public PlanetMapSelectionViewModel Selection { get; }
 
     /// <summary>Position du joueur.</summary>
@@ -125,6 +169,7 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
     {
         Rocks.SetData(value?.Data);
         Terrain.SetLegend(value?.TerrainLegend);
+        Points.CanAddOnMap = value is not null;
     }
 
     /// <summary>Demande de centrage de la carte (« Centrer sur moi », capture du CLI…).</summary>
@@ -135,10 +180,11 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
     [NotifyPropertyChangedFor(nameof(IsEmptyHintVisible))]
     private bool _isLoadingData;
 
-    /// <summary>Ni minerai ni terrain affiché, et pas de panneau de calcul : « Aucun minerai affiché ».</summary>
-    public bool IsEmptyHintVisible => Compute.Panel == PlanetComputePanel.None && !IsLoadingData && Layers.HasNothingChecked && Terrain.Style.IsEmpty;
+    /// <summary>Ni minerai, ni terrain, ni point affiché, et pas de panneau de calcul : « Aucun minerai affiché ».</summary>
+    public bool IsEmptyHintVisible => Compute.Panel == PlanetComputePanel.None && !IsLoadingData && Layers.HasNothingChecked && Terrain.Style.IsEmpty
+                                      && !Points.IsShown && !Points.IsPickingPosition;
 
-    /// <summary>Onglet du panneau de droite : vrai pour « Amas », faux pour « Filtres ».</summary>
+    /// <summary>Onglet du panneau de droite : vrai pour « Fiche », faux pour « Filtres ».</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFiltersTab))]
     private bool _isClusterTab;
@@ -171,9 +217,41 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
         }
     }
 
-    /// <summary>Clic sur la carte : amas ou lieu sous la souris, ou null.</summary>
+    private void OnPointsChanged(string? property)
+    {
+        switch (property)
+        {
+            case nameof(PlanetMapPointsViewModel.IsAddOpen) when Points.IsAddOpen:
+                Layers.IsOpen = false;
+                Terrain.IsOpen = false;
+                break;
+            case nameof(PlanetMapPointsViewModel.IsEditing) when Points.IsEditing:
+                // la saisie remplace la fiche
+                IsClusterTab = true;
+                break;
+            case nameof(PlanetMapPointsViewModel.IsShown) or nameof(PlanetMapPointsViewModel.IsPickingPosition):
+                OnPropertyChanged(nameof(IsEmptyHintVisible));
+                break;
+        }
+    }
+
+    /// <summary>Clic sur la carte pendant le placement d'un point : il est posé sur le sol, d'après le relief.</summary>
+    public void OnMapPlaceClicked(UnitVector direction, double metersPerPixel)
+    {
+        if (Tiles?.Data.Terrain is { } terrain)
+        {
+            var (face, u, v) = direction.ToCube(terrain.Radius);
+            Points.PlaceOnMap(direction, terrain.AltitudeWithRelief(face, u, v), metersPerPixel);
+        }
+    }
+
+    /// <summary>Clic sur la carte : amas, lieu ou point sous la souris, ou null.</summary>
     public void OnMapItemClicked(object? item)
     {
+        if (Points.IsEditing)
+        {
+            return;
+        }
         switch (item)
         {
             case PlanetMapMark mark:
@@ -182,6 +260,10 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
                 break;
             case PlanetMapPlace place:
                 Selection.Select(null, place);
+                IsClusterTab = true;
+                break;
+            case PlanetUserPoint point:
+                Selection.Select(null, null, point);
                 IsClusterTab = true;
                 break;
             default:
@@ -206,10 +288,20 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
         OnMapItemClicked(place);
     }
 
-    protected override Task OnFirstShowAsync() => Dispatcher.UIThread.InvokeAsync(() =>
+    /// <summary>Point choisi dans la liste ou la recherche, ou collé : la carte se centre dessus et sa fiche s'ouvre.</summary>
+    private void ShowPoint(PlanetUserPoint point)
+    {
+        var (lat, lon) = PlanetMapView.ToLatLon(point.X, point.Y, point.Z);
+        CenterRequest = new PlanetMapCenterRequest(lat, lon, 0);
+        Points.IsShown = true;
+        OnMapItemClicked(point);
+    }
+
+    protected override Task OnFirstShowAsync() => Dispatcher.UIThread.InvokeAsync(async () =>
     {
         Position.Start();
-        return LoadAsync(reload: false);
+        await Points.LoadAsync();
+        await LoadAsync(reload: false);
     });
 
     /// <summary>Lit la base de la carte, puis les données du p4k s'il est chargé (fond, lieux à jour, liste des minerais).</summary>

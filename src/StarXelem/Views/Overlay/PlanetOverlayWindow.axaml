@@ -82,6 +82,8 @@
                     <TextBlock Text="{Binding State.Name}" IsVisible="{Binding HasName}" FontSize="14" FontWeight="Medium" TextWrapping="Wrap"
                                Foreground="{DynamicResource Sx.TextBrush}" />
 
+                    <TextBlock Classes="note warn" Text="{Binding State.ServerWarning}" IsVisible="{Binding HasServerWarning}" />
+
                     <comp:CompassBar Height="34" Margin="0,2,0,0" IsVisible="{Binding HasCompass}"
                                      Heading="{Binding State.VehicleHeading}" Target="{Binding State.TargetHeading}" />
                     <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasCompass}">

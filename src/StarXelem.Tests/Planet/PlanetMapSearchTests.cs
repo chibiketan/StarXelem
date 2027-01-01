@@ -20,7 +20,7 @@ public class PlanetMapSearchTests
             Places = [Place("Bar A"), Place("Bar B"), Place("Autre lieu")],
         });
         var chosen = new List<string>();
-        search.PlaceChosen += (_, place) => chosen.Add(place.Name);
+        search.ItemChosen += (_, item) => chosen.Add(((PlanetMapPlace)item).Name);
         var list = new PlanetMapSearchView { DataContext = search }.GetLogicalDescendants().OfType<ListBox>().Single();
 
         // Le même lieu deux fois de suite : la sélection doit être remise à zéro entre les deux.
@@ -36,7 +36,7 @@ public class PlanetMapSearchTests
             Assert.Equal("", search.SearchText);
             Assert.Empty(search.SearchResults);
             Assert.False(search.IsSearchOpen);
-            Assert.Null(search.SearchedPlace);
+            Assert.Null(search.SearchedItem);
             Assert.Null(list.SelectedItem);
         }
     }

@@ -9,12 +9,16 @@ public sealed partial class PlanetMapControl
 {
     private readonly Cursor _dragCursor = new(StandardCursorType.SizeAll);
     private readonly Cursor _handCursor = new(StandardCursorType.Hand);
+    private readonly Cursor _pickCursor = new(StandardCursorType.Cross);
     private Point? _dragFrom;
     private Point? _pressedAt;
     private bool _dragged;
     private Point? _cursor;
     private PlanetMapPlace? _hoveredPlace;
     private PlanetMapMark? _hoveredMark;
+
+    /// <summary>Curseur quand rien n'est survolé : une croix pendant le placement d'un point.</summary>
+    private Cursor DefaultCursor => IsPicking ? _pickCursor : Cursor.Default;
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
@@ -47,9 +51,11 @@ public sealed partial class PlanetMapControl
         }
         else
         {
-            _hoveredMark = _markLayer.At(p);
-            _hoveredPlace = _hoveredMark is null ? _overlayLayer.PlaceAt(p) : null;
-            Cursor = _hoveredMark is not null || _hoveredPlace is not null ? _handCursor : Cursor.Default;
+            // les points de l'utilisateur sont dessinés par-dessus le reste, avec leur nom
+            var point = _overlayLayer.PointAt(p);
+            _hoveredMark = point is null ? _markLayer.At(p) : null;
+            _hoveredPlace = point is null && _hoveredMark is null ? _overlayLayer.PlaceAt(p) : null;
+            Cursor = !IsPicking && (point is not null || _hoveredMark is not null || _hoveredPlace is not null) ? _handCursor : DefaultCursor;
         }
         InvalidateVisual();
     }
@@ -63,7 +69,15 @@ public sealed partial class PlanetMapControl
         if (clicked)
         {
             var p = e.GetPosition(this);
-            object? item = (object?)_markLayer.At(p) ?? _overlayLayer.PlaceAt(p);
+            if (IsPicking)
+            {
+                if (_view.Unproject(p.X, p.Y) is { } direction)
+                {
+                    PlaceClicked?.Invoke(this, (direction, _view.MetersPerPixel));
+                }
+                return;
+            }
+            object? item = (object?)_overlayLayer.PointAt(p) ?? (object?)_markLayer.At(p) ?? _overlayLayer.PlaceAt(p);
             ItemClicked?.Invoke(this, item);
         }
     }
@@ -79,7 +93,7 @@ public sealed partial class PlanetMapControl
     {
         _dragFrom = null;
         _pressedAt = null;
-        Cursor = Cursor.Default;
+        Cursor = DefaultCursor;
     }
 
     protected override void OnPointerExited(PointerEventArgs e)

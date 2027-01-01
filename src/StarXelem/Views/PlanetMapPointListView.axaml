@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:StarXelem.ViewModels"
+             xmlns:comp="clr-namespace:StarXelem.Components"
+             mc:Ignorable="d" d:DesignWidth="320" d:DesignHeight="400"
+             x:DataType="vm:PlanetMapPointsViewModel"
+             x:Class="StarXelem.Views.PlanetMapPointListView">
+    <!-- Page « Mes points » du menu « Couches » (variante B de la maquette) -->
+    <StackPanel Spacing="4">
+        <Grid ColumnDefinitions="*,Auto">
+            <Button Classes="sx-link" Padding="0" HorizontalAlignment="Left" FontSize="12" Foreground="{DynamicResource Sx.AccentBrush}" Content="‹ Couches"
+                    Command="{Binding CloseListCommand}" />
+            <TextBlock Grid.Column="1" Classes="sx-count" VerticalAlignment="Center" Text="{Binding CountText}" />
+        </Grid>
+        <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding IsShown}">
+            <TextBlock Classes="pm-lay-text grp" Text="Mes points" />
+        </CheckBox>
+        <TextBlock Classes="pm-vp" Margin="8,4" Text="Aucun point pour l'instant." IsVisible="{Binding IsEmpty}" />
+        <ScrollViewer MaxHeight="320" IsVisible="{Binding !IsEmpty}">
+            <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PlanetPointItem">
+                        <Button Classes="pm-row" Padding="8,5" CommandParameter="{Binding}"
+                                Command="{Binding $parent[ItemsControl].((vm:PlanetMapPointsViewModel)DataContext).ChooseCommand}">
+                            <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="10">
+                                <comp:PlanetPointTile Width="24" Height="24" Icon="{Binding Icon}" Stroke="{Binding Brush}" Background="{DynamicResource Sx.ReliefBrush}" />
+                                <TextBlock Grid.Column="1" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                                <TextBlock Grid.Column="2" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Sx.MutedBrush}" Text="{Binding ServerName}" />
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </StackPanel>
+</UserControl>

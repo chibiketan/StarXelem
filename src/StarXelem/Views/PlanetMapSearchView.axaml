@@ -18,8 +18,8 @@
         <Popup PlacementTarget="{Binding #SearchField}" Placement="BottomEdgeAlignedLeft" IsOpen="{Binding IsSearchOpen}"
                IsLightDismissEnabled="True">
             <comp:NotchedBorder CutSize="10" Background="{DynamicResource Sx.SurfaceBrush}" Padding="4" Width="300">
-                <ListBox ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SearchedPlace}" Background="Transparent">
-                    <ListBox.ItemTemplate>
+                <ListBox ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SearchedItem}" Background="Transparent">
+                    <ListBox.DataTemplates>
                         <DataTemplate x:DataType="map:PlanetMapPlace">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Ellipse Width="7" Height="7" Fill="{DynamicResource Sx.InfoBrush}" IsVisible="{Binding IsHub}"
@@ -29,7 +29,15 @@
                                 <TextBlock FontSize="13" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </DataTemplate>
-                    </ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PlanetPointItem">
+                            <Grid ColumnDefinitions="20,*,Auto" ColumnSpacing="8">
+                                <comp:PlanetPointTile Width="20" Height="20" IconSize="13" Icon="{Binding Icon}" Stroke="{Binding Brush}"
+                                                      Background="{DynamicResource Sx.ReliefBrush}" />
+                                <TextBlock Grid.Column="1" FontSize="13" VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Sx.MutedBrush}" Text="Mon point" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.DataTemplates>
                 </ListBox>
             </comp:NotchedBorder>
         </Popup>

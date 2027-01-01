@@ -6,11 +6,12 @@ using StarXelem.Services.Mining;
 using StarXelem.Services.Planet;
 using StarXelem.Services.Planet.Map;
 using StarXelem.Services.Planet.Overlay;
+using StarXelem.Services.Planet.Points;
 using StarXelem.Services.Position;
 
 namespace StarXelem.ViewModels;
 
-/// <summary>Fiche de l'amas ou du lieu choisi, et cible de l'overlay.</summary>
+/// <summary>Fiche de l'amas, du lieu ou du point choisi, et cible de l'overlay.</summary>
 public sealed partial class PlanetMapSelectionViewModel : ObservableObject
 {
     private readonly PlanetMapSession _session;
@@ -18,10 +19,12 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
     private readonly IPlayerPositionService _position;
     private readonly IPlanetTargetService _targetService;
 
-    public PlanetMapSelectionViewModel(PlanetMapSession session, PlanetMapFiltersViewModel filters, IPlayerPositionService position, IPlanetTargetService targetService)
+    public PlanetMapSelectionViewModel(PlanetMapSession session, PlanetMapFiltersViewModel filters, PlanetMapPointsViewModel points, IPlayerPositionService position,
+        IPlanetTargetService targetService)
     {
         _session = session;
         _filters = filters;
+        Points = points;
         _position = position;
         _targetService = targetService;
         _filters.PropertyChanged += (_, e) =>
@@ -33,6 +36,9 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
         };
     }
 
+    /// <summary>Points de l'utilisateur : modification et suppression depuis la fiche.</summary>
+    public PlanetMapPointsViewModel Points { get; }
+
     /// <summary>Amas choisi sur la carte.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCluster), nameof(HasNothingSelected))]
@@ -43,11 +49,32 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasPlace), nameof(HasNothingSelected))]
     private PlanetMapPlace? _selectedPlace;
 
+    /// <summary>Point de l'utilisateur choisi sur la carte, dans la liste ou dans la recherche.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPoint), nameof(HasNothingSelected))]
+    private PlanetUserPoint? _selectedPoint;
+
+    public bool HasPoint => SelectedPoint is not null;
+
+    /// <summary>Icône, note et serveur du point choisi.</summary>
+    [ObservableProperty]
+    private PlanetPointCard? _pointCard;
+
+    /// <summary>La fiche demande de confirmer la suppression du point.</summary>
+    [ObservableProperty]
+    private bool _isConfirmingDelete;
+
+    /// <summary>Le texte à partager vient d'être copié.</summary>
+    [ObservableProperty]
+    private bool _isPointCopied;
+
+    public string DeleteQuestion => $"Supprimer « {SelectedPoint?.Name} » ? Cette action est définitive.";
+
     public bool HasCluster => SelectedCluster is not null;
 
     public bool HasPlace => SelectedPlace is not null && SelectedCluster is null;
 
-    public bool HasNothingSelected => SelectedCluster is null && SelectedPlace is null;
+    public bool HasNothingSelected => SelectedCluster is null && SelectedPlace is null && SelectedPoint is null;
 
     [ObservableProperty]
     private string _cardCaption = "";
@@ -128,10 +155,25 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
 
     partial void OnTargetChanged(PlanetMapTarget? value) => _targetService.Target = value;
 
-    /// <summary>L'amas ou le lieu affiché est la cible.</summary>
-    public bool IsSelectionTarget =>
-        Target is not null && (Target.Cluster is not null && Equals(Target.Cluster, SelectedCluster)
-                               || Target.Place is not null && SelectedCluster is null && Equals(Target.Place, SelectedPlace));
+    /// <summary>Amas, lieu ou point de la fiche : entouré sur la carte.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TargetLabel), nameof(IsSelectionTarget))]
+    private PlanetMapTarget? _selected;
+
+    /// <summary>« Centrer la carte ici » : la carte doit montrer l'élément de la fiche.</summary>
+    public event EventHandler<PlanetMapTarget>? CenterRequested;
+
+    [RelayCommand]
+    private void Center()
+    {
+        if (Selected is { } selected)
+        {
+            CenterRequested?.Invoke(this, selected);
+        }
+    }
+
+    /// <summary>L'amas, le lieu ou le point affiché est la cible.</summary>
+    public bool IsSelectionTarget => Target?.IsSame(Selected) == true;
 
     public string TargetLabel => IsSelectionTarget ? "Ne plus cibler" : "Cibler";
 
@@ -142,31 +184,69 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
         {
             Target = null;
         }
-        else if (SelectedCluster is { } c)
+        else if (Selected is { } selected)
         {
-            Target = new PlanetMapTarget($"{_session.MineralName(c.Mineral)} · {CardTitle}", c.X, c.Y, c.Z, c, null);
+            Target = selected;
         }
-        else if (SelectedPlace is { } p)
-        {
-            Target = new PlanetMapTarget(p.Name, p.X, p.Y, p.Z, null, p);
-        }
-        OnPropertyChanged(nameof(IsSelectionTarget));
-        OnPropertyChanged(nameof(TargetLabel));
     }
 
-    /// <summary>Choisit l'amas ou le lieu dont la fiche s'affiche.</summary>
-    public void Select(PlanetMapCluster? cluster, PlanetMapPlace? place)
+    private static PlanetMapTarget TargetOf(PlanetUserPoint point) => new(point.Name, point.X, point.Y, point.Z, null, null, point);
+
+    [RelayCommand]
+    private void AskDelete()
     {
+        IsPointCopied = false;
+        IsConfirmingDelete = true;
+    }
+
+    [RelayCommand]
+    private void CancelDelete() => IsConfirmingDelete = false;
+
+    [RelayCommand]
+    private Task DeletePointAsync()
+    {
+        IsConfirmingDelete = false;
+        return SelectedPoint is { } point ? Points.DeleteAsync(point) : Task.CompletedTask;
+    }
+
+    /// <summary>Un point a été créé ou modifié : sa fiche s'affiche, et la cible suit s'il est ciblé.</summary>
+    public void OnPointSaved(PlanetUserPoint point)
+    {
+        if (Target?.UserPoint?.Id == point.Id)
+        {
+            Target = TargetOf(point);
+        }
+        Select(null, null, point);
+    }
+
+    /// <summary>Un point a été supprimé : il n'est plus affiché ni ciblé.</summary>
+    public void OnPointDeleted(PlanetUserPoint point)
+    {
+        if (Target?.UserPoint?.Id == point.Id)
+        {
+            Target = null;
+        }
+        if (SelectedPoint?.Id == point.Id)
+        {
+            Select(null, null);
+        }
+    }
+
+    /// <summary>Choisit l'amas, le lieu ou le point dont la fiche s'affiche.</summary>
+    public void Select(PlanetMapCluster? cluster, PlanetMapPlace? place, PlanetUserPoint? point = null)
+    {
+        IsConfirmingDelete = false;
+        IsPointCopied = false;
+        SelectedPoint = point;
+        OnPropertyChanged(nameof(DeleteQuestion));
         SelectedPlace = place;
         SelectedCluster = cluster;
         Update();
     }
 
-    /// <summary>Remplit la fiche de l'amas ou du lieu choisi.</summary>
+    /// <summary>Remplit la fiche de l'amas, du lieu ou du point choisi.</summary>
     public void Update()
     {
-        OnPropertyChanged(nameof(IsSelectionTarget));
-        OnPropertyChanged(nameof(TargetLabel));
         OnPropertyChanged(nameof(HasPlace));
         ModelRows.Clear();
         if (SelectedCluster is { } cluster)
@@ -177,6 +257,24 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
         {
             FillPlace(place);
         }
+        else if (SelectedPoint is { } point)
+        {
+            FillUserPoint(point);
+        }
+        // après la fiche : le nom d'un amas reprend son titre
+        Selected = SelectedCluster is { } c ? new PlanetMapTarget($"{_session.MineralName(c.Mineral)} · {CardTitle}", c.X, c.Y, c.Z, c, null)
+            : SelectedPlace is { } p ? new PlanetMapTarget(p.Name, p.X, p.Y, p.Z, null, p)
+            : SelectedPoint is { } own ? TargetOf(own)
+            : null;
+    }
+
+    private void FillUserPoint(PlanetUserPoint p)
+    {
+        PointCard = PlanetPointCard.Create(p, Points.CurrentServer, _session.Radius);
+        CardCaption = $"Mon point · {PlanetUserPointLook.IconOf(p.Icon).Label.ToLower(CultureInfo.CurrentCulture)}";
+        CardTitle = p.Name;
+        FillPoint(p.X, p.Y, p.Z, PlanetMath.Length(p.X, p.Y, p.Z) - _session.Radius);
+        CoordinatesText = $"{p.Name} · nyx1 {PositionText} km · lat {LatLonText}";
     }
 
     private void FillCluster(PlanetMapCluster c)
