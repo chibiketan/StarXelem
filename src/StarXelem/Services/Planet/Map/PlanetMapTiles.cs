@@ -50,6 +50,8 @@ public sealed class PlanetMapTiles : IDisposable
     private volatile HashSet<PlanetTileKey> _wanted = [];
     private volatile SKImage? _globalImage;
     private bool _globalRequested;
+    private PlanetTerrainOverlay? _terrainOverlay;
+    private PlanetTerrainLegend? _terrainLegend;
 
     /// <param name="cacheRoot">Dossier racine du cache ; les tuiles vont dans un sous-dossier de la version du jeu.</param>
     public PlanetMapTiles(PlanetMapData data, string cacheRoot, ILogger? logger = null)
@@ -64,6 +66,14 @@ public sealed class PlanetMapTiles : IDisposable
     public static string DefaultCacheRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StarXelem", "tiles");
 
     public PlanetMapData Data => _data;
+
+    /// <summary>Calque « Terrain », créé quand il est affiché pour la première fois. À lire depuis le fil de l'interface.</summary>
+    public PlanetTerrainOverlay TerrainOverlay => _terrainOverlay ??= new PlanetTerrainOverlay(_data, TerrainLegend, () => ImageReady?.Invoke(this, EventArgs.Empty), _logger);
+
+    /// <summary>Noms et couleurs du calque « Terrain ».</summary>
+    public PlanetTerrainLegend TerrainLegend => _terrainLegend ??= PlanetTerrainLegend.From(_data);
+
+    public bool HasTerrainOverlay => _terrainOverlay is not null;
 
     /// <summary>Une image vient d'être prête. Levé hors du fil de l'interface.</summary>
     public event EventHandler? ImageReady;
@@ -139,6 +149,7 @@ public sealed class PlanetMapTiles : IDisposable
         }
         _memory.Clear();
         _globalImage?.Dispose();
+        _terrainOverlay?.Dispose();
     }
 
     private async Task ProduceAsync(PlanetTileKey key)

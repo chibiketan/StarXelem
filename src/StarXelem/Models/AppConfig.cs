@@ -13,6 +13,11 @@ static class AppConfig
     public static MapViewOption? MapView { get; set; }
     /// <summary>Écran carte : minerais à cocher avant la capture (clés séparées par des virgules, ex. « savrilium,torite »).</summary>
     public static IReadOnlySet<string> MapLayers { get; set; } = new HashSet<string>();
+    /// <summary>
+    /// Écran carte : calque « Terrain » à afficher avant la capture : un fond (<c>eco</c>, <c>geo</c>, <c>soil</c>), des étiquettes (<c>rock</c>, <c>field</c>,
+    /// <c>stagnant</c>, <c>dry</c>) et <c>open</c> pour ouvrir le panneau, séparés par des virgules.
+    /// </summary>
+    public static IReadOnlySet<string> MapTerrain { get; set; } = new HashSet<string>();
     /// <summary>Écran carte : ouvre la fiche de l'amas affiché le plus proche du centre de la vue avant la capture.</summary>
     public static bool MapSelect { get; set; }
     /// <summary>Écran carte : base des rochers à utiliser à la place de %LOCALAPPDATA%\StarXelem\planets.db (essais, captures).</summary>
@@ -77,6 +82,10 @@ static class AppConfig
             else if (arg == "--map-layers" && i + 1 < args.Length)
             {
                 MapLayers = args[++i].Split(',', StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            }
+            else if (arg == "--map-terrain" && i + 1 < args.Length)
+            {
+                MapTerrain = args[++i].Split(',', StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
             }
             else if (arg == "--map-player" && i + 1 < args.Length)
             {

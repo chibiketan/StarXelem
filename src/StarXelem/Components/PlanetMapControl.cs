@@ -60,6 +60,9 @@ public sealed partial class PlanetMapControl : Control
     public static readonly StyledProperty<bool> ApplyRuleProperty =
         AvaloniaProperty.Register<PlanetMapControl, bool>(nameof(ApplyRule), true);
 
+    public static readonly StyledProperty<PlanetTerrainStyle> TerrainProperty =
+        AvaloniaProperty.Register<PlanetMapControl, PlanetTerrainStyle>(nameof(Terrain), PlanetTerrainStyle.Empty);
+
     private readonly PlanetMapGrid _grid = new();
     private readonly PlanetMapMarkLayer _markLayer = new();
     private readonly PlanetMapOverlayLayer _overlayLayer;
@@ -83,7 +86,7 @@ public sealed partial class PlanetMapControl : Control
     static PlanetMapControl()
     {
         AffectsRender<PlanetMapControl>(TilesProperty, PlacesProperty, MarksProperty, ShowHubsProperty, ShowHiddenPlacesProperty, ShowNoSheetPlacesProperty,
-            TargetProperty, PlayerProperty, TrailProperty, RocksProperty, ApplyRuleProperty);
+            TargetProperty, PlayerProperty, TrailProperty, RocksProperty, ApplyRuleProperty, TerrainProperty);
         FocusableProperty.OverrideDefaultValue<PlanetMapControl>(true);
         ClipToBoundsProperty.OverrideDefaultValue<PlanetMapControl>(true);
     }
@@ -180,6 +183,13 @@ public sealed partial class PlanetMapControl : Control
     {
         get => GetValue(ApplyRuleProperty);
         set => SetValue(ApplyRuleProperty, value);
+    }
+
+    /// <summary>Calque « Terrain » : zones et étiquettes de biome affichées.</summary>
+    public PlanetTerrainStyle Terrain
+    {
+        get => GetValue(TerrainProperty);
+        set => SetValue(TerrainProperty, value);
     }
 
     /// <summary>Nom affiché d'un minerai à partir de sa clé (infobulle des amas).</summary>
@@ -289,7 +299,7 @@ public sealed partial class PlanetMapControl : Control
         }
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
         var size = new PixelSize(Math.Max(1, (int)(w * scale)), Math.Max(1, (int)(h * scale)));
-        var state = new ImageState(size, scale, w, h, _view.Radius, _view.CenterLatitude, _view.CenterLongitude, _view.MetersPerPixel, Tiles, Marks, Rocks, ApplyRule,
+        var state = new ImageState(size, scale, w, h, _view.Radius, _view.CenterLatitude, _view.CenterLongitude, _view.MetersPerPixel, Tiles, Terrain, Marks, Rocks, ApplyRule,
             ToSk(this.FindBrush("Sx.BackgroundBrush")), ToSk(this.FindBrush("Sx.TextBrush")));
         if (_bitmap is null || state != _imageState)
         {
@@ -306,6 +316,7 @@ public sealed partial class PlanetMapControl : Control
         _overlayLayer.DrawTarget(context);
         DrawHover(context);
         _overlayLayer.DrawInfo(context, _cursor);
+        _overlayLayer.DrawTerrainInfo(context, _cursor);
     }
 
     /// <summary>Refait l'image : fond, quadrillage et amas. Coûte jusqu'à 0,6 s quand tous les minerais sont affichés sur la planète entière.</summary>
@@ -327,6 +338,11 @@ public sealed partial class PlanetMapControl : Control
         if (state.Tiles is { } tiles)
         {
             PlanetMapBackground.Draw(canvas, _view, tiles);
+            // « rien » est dessiné aussi, une fois le calque créé : c'est ce qui libère ses tuiles
+            if (!state.Terrain.IsEmpty || tiles.HasTerrainOverlay)
+            {
+                PlanetMapBackground.DrawTerrain(canvas, _view, tiles.TerrainOverlay, state.Terrain);
+            }
         }
         _grid.Draw(canvas, _view, state.Text);
         _markLayer.Draw(canvas, _view, state.Marks, state.Rocks, state.ApplyRule, state.Background);
@@ -384,6 +400,6 @@ public sealed partial class PlanetMapControl : Control
 
     /// <summary>Tout ce dont dépend l'image. Les listes sont remplacées, jamais modifiées sur place : comparer les références suffit.</summary>
     private readonly record struct ImageState(PixelSize Size, double Scale, double Width, double Height, double Radius, double Latitude, double Longitude, double MetersPerPixel,
-        PlanetMapTiles? Tiles, IReadOnlyList<PlanetMapMark>? Marks, IReadOnlyDictionary<PlanetMapCellKey, IReadOnlyList<PlanetMapRock>>? Rocks, bool ApplyRule,
+        PlanetMapTiles? Tiles, PlanetTerrainStyle Terrain, IReadOnlyList<PlanetMapMark>? Marks, IReadOnlyDictionary<PlanetMapCellKey, IReadOnlyList<PlanetMapRock>>? Rocks, bool ApplyRule,
         SKColor Background, SKColor Text);
 }
