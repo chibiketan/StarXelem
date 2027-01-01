@@ -1,0 +1,201 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:StarXelem.ViewModels"
+             xmlns:comp="clr-namespace:StarXelem.Components"
+             mc:Ignorable="d" d:DesignWidth="340" d:DesignHeight="900"
+             x:DataType="vm:PlanetMapPointsViewModel"
+             x:Class="StarXelem.Views.PlanetMapPointEditView">
+    <!-- Saisie en cours dans l'onglet « Fiche » : endroit à choisir sur la carte, formulaire, ou texte à coller -->
+    <UserControl.Resources>
+        <StreamGeometry x:Key="Pm.TargetIcon">M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM12 1v4M12 19v4M1 12h4M19 12h4</StreamGeometry>
+        <StreamGeometry x:Key="Pm.ClipIcon">M9 4h6v3H9zM7 5H5v16h14V5h-2M8 12h8M8 16h5</StreamGeometry>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.pm-title">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.TextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.pm-lbl">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Sx.SecondaryBrush}" />
+            <Setter Property="Margin" Value="0,14,0,6" />
+        </Style>
+        <Style Selector="TextBlock.pm-max">
+            <Setter Property="Margin" Value="0,14,0,6" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style Selector="Button.sx-link.pm-accent">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.AccentBrush}" />
+        </Style>
+        <!-- Icônes et couleurs proposées -->
+        <Style Selector="Button.pm-choice">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="{DynamicResource Sx.ReliefBrush}" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <comp:NotchedBorder CutSize="9" Background="{TemplateBinding Background}">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                    </comp:NotchedBorder>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.pm-choice:pointerover">
+            <Setter Property="Background" Value="{DynamicResource Sx.LineBrush}" />
+        </Style>
+        <Style Selector="Button.pm-choice.sel">
+            <Setter Property="Background" Value="{DynamicResource Sx.AccentSoftBrush}" />
+        </Style>
+        <Style Selector="Button.pm-choice comp|PlanetPointTile">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.SecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.pm-choice.sel comp|PlanetPointTile">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.AccentBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel>
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="20,10,20,16">
+            <Button Classes="sx primary" HorizontalAlignment="Stretch" Content="Enregistrer" Command="{Binding SaveCommand}" IsVisible="{Binding HasForm}" />
+            <Button Classes="sx primary" HorizontalAlignment="Stretch" Content="Ajouter ce point" Command="{Binding AddImportedCommand}" IsVisible="{Binding HasImport}"
+                    IsEnabled="{Binding Import.HasPreview, FallbackValue=False}" />
+            <Button Grid.Column="1" Classes="sx" Content="Annuler" Command="{Binding CancelCommand}" />
+        </Grid>
+        <ScrollViewer>
+            <Panel Margin="20,16,20,6">
+                <TextBlock Classes="pm-cap" IsVisible="{Binding IsPlacing}" Text="Cliquez sur la carte pour placer le nouveau point." />
+
+                <!-- ===== Nouveau point, ou point à modifier ===== -->
+                <ContentControl Content="{Binding Form}" IsVisible="{Binding HasForm}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:PlanetMapPointFormViewModel">
+                            <StackPanel>
+                                <TextBlock Classes="pm-cap" Text="{Binding Caption}" />
+                                <TextBlock Classes="pm-title" Text="{Binding Title}" />
+
+                                <Panel>
+                                    <TextBlock Classes="pm-lbl" Text="Nom" />
+                                    <TextBlock Classes="sx-count pm-max" Text="{Binding MaxNameLength, StringFormat='{}{0} max.'}" />
+                                </Panel>
+                                <comp:NotchedBorder Classes="sx-field" CutSize="11">
+                                    <TextBox Name="NameField" Classes="sx" Height="42" Padding="12,0" MaxLength="{Binding MaxNameLength}" Text="{Binding Name}" />
+                                </comp:NotchedBorder>
+
+                                <TextBlock Classes="pm-lbl" Text="Icône" />
+                                <ItemsControl ItemsSource="{Binding Icons}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PlanetPointChoice">
+                                            <Button Classes="pm-choice" Classes.sel="{Binding IsSelected}" Command="{Binding SelectCommand}" ToolTip.Tip="{Binding Label}"
+                                                    AutomationProperties.Name="{Binding Label}">
+                                                <comp:PlanetPointTile Width="34" Height="34" Icon="{Binding Key}" IconSize="17" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Classes="pm-lbl" Text="Couleur" />
+                                <ItemsControl ItemsSource="{Binding Colors}">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PlanetPointChoice">
+                                            <Button Classes="pm-choice" Classes.sel="{Binding IsSelected}" Command="{Binding SelectCommand}" ToolTip.Tip="{Binding Label}"
+                                                    AutomationProperties.Name="{Binding Label}">
+                                                <Panel>
+                                                    <Ellipse Width="14" Height="14" Fill="{Binding Brush}" />
+                                                    <Ellipse Width="24" Height="24" Stroke="{DynamicResource Sx.AccentBrush}" StrokeThickness="2" IsVisible="{Binding IsSelected}" />
+                                                </Panel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <Panel>
+                                    <TextBlock Classes="pm-lbl" Text="Note" />
+                                    <TextBlock Classes="sx-count pm-max" Text="{Binding MaxNoteLength, StringFormat='{}{0} max.'}" />
+                                </Panel>
+                                <comp:NotchedBorder Classes="sx-field" CutSize="11">
+                                    <TextBox Classes="sx" MinHeight="76" MaxHeight="190" Padding="12,10" VerticalContentAlignment="Top" AcceptsReturn="True" TextWrapping="Wrap"
+                                             MaxLength="{Binding MaxNoteLength}" PlaceholderText="Facultatif" Text="{Binding Note}" />
+                                </comp:NotchedBorder>
+
+                                <TextBlock Classes="pm-lbl" Text="Serveur" />
+                                <CheckBox Classes="sx-muted" IsChecked="{Binding UseServer}" IsEnabled="{Binding CanUseServer}" VerticalContentAlignment="Top">
+                                    <StackPanel Margin="0,1,0,0">
+                                        <TextBlock FontSize="13" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding ServerLabel}" />
+                                        <TextBlock Classes="pm-cap" Text="{Binding ServerName}" />
+                                        <TextBlock Classes="sx-mono" FontSize="11" Foreground="{DynamicResource Sx.MutedBrush}" TextWrapping="Wrap" Text="{Binding ServerId}"
+                                                   IsVisible="{Binding ServerId, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    </StackPanel>
+                                </CheckBox>
+                                <Button Classes="sx-link pm-accent" HorizontalAlignment="Left" Margin="22,0,0,0"
+                                        Content="{Binding ReplaceServerLabel}" Command="{Binding ReplaceServerCommand}" IsVisible="{Binding CanReplaceServer}" />
+
+                                <TextBlock Classes="pm-lbl" Text="Position" />
+                                <comp:NotchedBorder Classes="pm-box" Classes.success="{Binding IsMoved}">
+                                    <TextBlock Text="{Binding PositionText}" />
+                                </comp:NotchedBorder>
+                                <comp:NotchedBorder Classes="pm-box warn" Margin="0,8,0,0" IsVisible="{Binding HasPositionWarning}">
+                                    <TextBlock Text="{Binding PositionWarning}" />
+                                </comp:NotchedBorder>
+                                <Button Classes="sx small" HorizontalAlignment="Left" Margin="0,8,0,0" IsVisible="{Binding IsEdit}" IsEnabled="{Binding CanMoveToPlayer}"
+                                        Command="{Binding $parent[UserControl].((vm:PlanetMapPointsViewModel)DataContext).MoveToPlayerCommand}">
+                                    <comp:IconLabel Icon="{StaticResource Pm.TargetIcon}" Text="Déplacer à ma position" />
+                                </Button>
+
+                                <comp:NotchedBorder Classes="pm-box danger" Margin="0,14,0,0" IsVisible="{Binding HasError}">
+                                    <TextBlock Text="{Binding Error}" />
+                                </comp:NotchedBorder>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+
+                <!-- ===== Texte partagé ===== -->
+                <ContentControl Content="{Binding Import}" IsVisible="{Binding HasImport}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:PlanetMapPointImportViewModel">
+                            <StackPanel>
+                                <TextBlock Classes="pm-cap" Text="Nouveau point" />
+                                <TextBlock Classes="pm-title" Text="Coller un point" />
+                                <TextBlock Classes="pm-lbl" Text="Texte reçu" />
+                                <comp:NotchedBorder Classes="sx-field" CutSize="11">
+                                    <TextBox Classes="sx" Height="110" Padding="12,10" VerticalContentAlignment="Top" AcceptsReturn="True" TextWrapping="Wrap"
+                                             FontFamily="{DynamicResource Sx.FontMono}" FontSize="11" PlaceholderText="SXP1.…" Text="{Binding Text}" />
+                                </comp:NotchedBorder>
+                                <Button Classes="sx small" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnPaste">
+                                    <comp:IconLabel Icon="{StaticResource Pm.ClipIcon}" Text="Coller" />
+                                </Button>
+                                <comp:NotchedBorder Classes="pm-box danger" Margin="0,14,0,0" IsVisible="{Binding HasError}">
+                                    <TextBlock Text="{Binding Error}" />
+                                </comp:NotchedBorder>
+                                <StackPanel IsVisible="{Binding HasPreview}">
+                                    <TextBlock Classes="pm-lbl" Text="Aperçu" />
+                                    <comp:NotchedBorder CutSize="14" Background="{DynamicResource Sx.ReliefBrush}" Padding="14,12">
+                                        <StackPanel Spacing="6">
+                                            <Grid ColumnDefinitions="24,*" ColumnSpacing="10">
+                                                <comp:PlanetPointTile Width="24" Height="24" Icon="{Binding Preview.Icon}" Stroke="{Binding Preview.Brush}"
+                                                                      Background="{DynamicResource Sx.BackgroundBrush}" />
+                                                <TextBlock Grid.Column="1" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding Preview.Name}" />
+                                            </Grid>
+                                            <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding Preview.Point.Note}"
+                                                       IsVisible="{Binding HasPreviewNote}" />
+                                            <TextBlock Classes="pm-vp" Text="{Binding PreviewDetail}" />
+                                        </StackPanel>
+                                    </comp:NotchedBorder>
+                                    <TextBlock Classes="pm-vp" Margin="0,6,0,0" Text="Un nouveau point est toujours créé, même s'il existe déjà." />
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+            </Panel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

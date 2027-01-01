@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
+using StarXelem.Services.Planet.Points;
 using StarXelem.Services.Position;
 using StarXelem.Services.Position.Screen;
 using StarXelem.Services.Telemetry;
@@ -19,6 +20,7 @@ public sealed class PlanetOverlayService : IPlanetOverlayService
     private readonly INetworkTimeService _ntp;
     private readonly IVehicleMotionService _motion;
     private readonly PlayerPositionEstimator _estimator;
+    private readonly ICurrentServerService _server;
     private readonly ISettingsService _settings;
     private readonly ILogger<PlanetOverlayService> _logger;
 
@@ -33,7 +35,7 @@ public sealed class PlanetOverlayService : IPlanetOverlayService
     private bool _ownsListening;
 
     public PlanetOverlayService(IPlanetTargetService target, IPlayerPositionService position, IScreenPositionService screen, INetworkTimeService ntp,
-        IVehicleMotionService motion, PlayerPositionEstimator estimator, ISettingsService settings, ILoggerFactory loggers)
+        IVehicleMotionService motion, PlayerPositionEstimator estimator, ICurrentServerService server, ISettingsService settings, ILoggerFactory loggers)
     {
         _target = target;
         _position = position;
@@ -41,6 +43,7 @@ public sealed class PlanetOverlayService : IPlanetOverlayService
         _ntp = ntp;
         _motion = motion;
         _estimator = estimator;
+        _server = server;
         _settings = settings;
         _logger = loggers.CreateLogger<PlanetOverlayService>();
         _trigger = new GlobalTrigger(new Win32GlobalHotkeyService(loggers.CreateLogger<Win32GlobalHotkeyService>()),
@@ -117,7 +120,7 @@ public sealed class PlanetOverlayService : IPlanetOverlayService
                 _ownsListening = _position.StartListening(out listenError);
             }
             UpdateMotion(true);
-            _viewModel = new PlanetOverlayViewModel(_target, _position, _screen, _ntp, _motion, _estimator);
+            _viewModel = new PlanetOverlayViewModel(_target, _position, _screen, _ntp, _motion, _estimator, _server);
             if (listenError is not null)
             {
                 _viewModel.ShowError($"Écoute du presse-papiers impossible : {listenError}");

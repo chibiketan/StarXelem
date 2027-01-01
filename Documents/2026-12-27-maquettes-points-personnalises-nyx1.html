@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>StarXelem — points personnalisés sur la carte de Nyx I</title>
+<style>
+  :root {
+    --bg: #0B0D12; --surface: #12151C; --overlay: #12151CEB; --relief: #1A1E27; --line: #2A2F3A;
+    --text: #F2F4F8; --secondary: #A4ACBA; --muted: #8A93A5;
+    --accent: #E8B04A; --accent-soft: #E8B04A24; --accent-strong: #E8B04A55; --on-accent: #0B0D12;
+    --success: #4FD1A5; --warning: #F08A4B; --danger: #F2666A; --info: #6CB6FF; --neutral: #A4ACBA;
+    --sans: "IBM Plex Sans", Inter, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #06070A; color: var(--text); font: 13px/1.45 var(--sans); padding: 32px; }
+  .doc { max-width: 1464px; }
+  .doc h1 { font-size: 30px; font-weight: 600; margin: 0 0 4px; }
+  .doc .sub { color: var(--secondary); margin: 0 0 8px; max-width: 1120px; }
+  .doc h2 { font-size: 20px; font-weight: 600; margin: 48px 0 6px; }
+  .doc h3 { font-size: 16px; font-weight: 600; margin: 28px 0 6px; }
+  .doc .note { color: var(--muted); font-size: 12px; margin: 0 0 14px; max-width: 1120px; }
+  .warn { color: var(--warning); }
+
+  .n { clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c))); }
+  .c7 { --c: 7px; } .c9 { --c: 9px; } .c11 { --c: 11px; } .c12 { --c: 12px; } .c14 { --c: 14px; } .c18 { --c: 18px; }
+
+  .app { display: flex; gap: 12px; padding: 12px; background: var(--bg); width: 1464px; height: 860px; }
+  .nav { --c: 18px; width: 64px; background: var(--surface); padding: 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
+  .logo { width: 34px; height: 34px; margin-bottom: 10px; display: grid; place-items: center; color: var(--accent); font: 600 15px var(--mono); border: 1.5px solid var(--accent); }
+  .navb { --c: 9px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--secondary); position: relative; }
+  .navb.on { background: var(--accent-soft); color: var(--accent); }
+  .navb svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .navtip { position: absolute; left: 52px; top: 10px; background: var(--surface); border: 1px solid var(--line); color: var(--text); font-size: 12px; padding: 3px 9px; white-space: nowrap; z-index: 5; }
+  .main { flex: 1; display: flex; gap: 12px; min-width: 0; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+  .block { --c: 18px; background: var(--surface); position: relative; min-height: 0; }
+  .pad { padding: 20px; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .title { font-size: 20px; font-weight: 600; }
+  .t16 { font-size: 16px; font-weight: 600; }
+  .t30 { font-size: 30px; font-weight: 600; line-height: 1.15; }
+  .cap { font-size: 12px; color: var(--secondary); }
+  .muted { color: var(--muted); }
+  .sec { color: var(--secondary); }
+  .count { font: 11px var(--mono); color: var(--muted); }
+  .mono { font-family: var(--mono); }
+  .acc { color: var(--accent); }
+  .grow { flex: 1; }
+
+  .fw { --c: 11px; background: var(--line); padding: 1px; }
+  .f { --c: 10px; background: var(--bg); height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 12px; white-space: nowrap; overflow: hidden; color: var(--muted); }
+  .fw.sm { --c: 9px; } .fw.sm .f { --c: 8px; height: 32px; padding: 0 10px; font-size: 12px; }
+  .f svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; flex: none; }
+
+  .btn { --c: 11px; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; background: var(--relief); color: var(--text); font-weight: 500; white-space: nowrap; flex: none; }
+  .btn.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .btn.on { background: var(--accent-soft); color: var(--accent); }
+  .btn.small { --c: 9px; height: 34px; padding: 0 12px; font-size: 12px; }
+  .btn.icon { width: 44px; padding: 0; }
+  .btn.small.icon { width: 34px; }
+  .btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .dot { width: 8px; height: 8px; border-radius: 4px; background: currentColor; display: inline-block; flex: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { height: 34px; border-radius: 17px; border: 1px solid var(--line); padding: 0 13px; display: inline-flex; align-items: center; gap: 6px; color: var(--secondary); font-size: 12px; white-space: nowrap; }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent-strong); color: var(--accent); }
+  .chip .count { color: inherit; opacity: .8; }
+  .chip .sw { width: 9px; height: 9px; border-radius: 5px; }
+  .chip.off { color: var(--muted); border-style: dashed; }
+  .frow { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: start; margin-bottom: 10px; }
+  .frow > .cap { padding-top: 8px; }
+
+  .badge { --c: 7px; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--neutral); background: #A4ACBA24; }
+  .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .b-success { color: var(--success); background: #4FD1A524; } .b-warning { color: var(--warning); background: #F08A4B24; }
+  .b-danger { color: var(--danger); background: #F2666A24; } .b-info { color: var(--info); background: #6CB6FF24; }
+  .b-accent { color: var(--accent); background: var(--accent-soft); }
+
+  .card { --c: 14px; background: var(--relief); padding: 12px 14px; }
+  .val { font: 500 22px var(--mono); }
+  .val small { font-size: 13px; color: var(--secondary); margin-left: 4px; font-family: var(--sans); }
+  .vl { font-size: 13px; color: var(--secondary); margin-top: 2px; }
+  .vp { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; }
+  .kv .k { color: var(--secondary); font-size: 12px; align-self: center; }
+  .kv .v { font-family: var(--mono); text-align: right; }
+  .hr { height: 1px; background: var(--line); margin: 14px 0; }
+  .link { --c: 9px; background: var(--relief); padding: 8px 10px; display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; margin-bottom: 6px; }
+  .link.hov { background: var(--accent-soft); }
+  .link.hov .nm { color: var(--accent); }
+  .pin { --c: 7px; width: 24px; height: 24px; display: grid; place-items: center; background: #6CB6FF24; color: var(--info); flex: none; }
+  .pin.me { background: var(--accent-soft); color: var(--accent); }
+  .pin svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .toggle { width: 30px; height: 16px; border-radius: 8px; background: var(--line); position: relative; flex: none; display: inline-block; }
+  .toggle::after { content: ""; position: absolute; width: 12px; height: 12px; border-radius: 6px; background: var(--secondary); top: 2px; left: 2px; }
+  .toggle.on { background: var(--accent-strong); } .toggle.on::after { left: 16px; background: var(--accent); }
+  .tgl { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--secondary); margin: 6px 0; }
+  .range { position: relative; height: 4px; border-radius: 2px; background: var(--line); margin: 14px 6px 6px; }
+  .range i { position: absolute; height: 4px; border-radius: 2px; background: var(--accent); }
+  .range b { position: absolute; top: -6px; width: 16px; height: 16px; border-radius: 8px; background: var(--accent); margin-left: -8px; }
+
+  /* liste d'amas */
+  .li { --c: 9px; display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; }
+  .li.sel { background: var(--accent-soft); }
+  .li.sel .ln { color: var(--accent); font-weight: 600; }
+  .li .sw { width: 10px; height: 10px; border-radius: 5px; }
+  .ln { font-size: 13px; }
+  .ls { font-size: 12px; color: var(--muted); }
+  .lr { text-align: right; font: 12px var(--mono); color: var(--secondary); }
+
+  table { border-collapse: collapse; width: 100%; }
+  th { text-align: left; font-size: 12px; font-weight: 600; color: var(--secondary); padding: 0 10px; height: 38px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 0 10px; height: 34px; border-bottom: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
+  td.r, th.r { text-align: right; }
+  td.m { font-family: var(--mono); }
+  tr.sel td { background: var(--accent-soft); }
+  tr.sel td:first-child { font-weight: 600; color: var(--accent); }
+
+  /* carte */
+  .mapwrap { position: relative; overflow: hidden; }
+  .mapwrap svg.map { display: block; }
+  .mapctl { position: absolute; display: flex; flex-direction: column; gap: 6px; }
+  .mapinfo { position: absolute; font: 11px var(--mono); color: var(--secondary); background: var(--overlay); padding: 4px 8px; }
+  .float { --c: 12px; position: absolute; background: var(--line); padding: 1px; box-shadow: 0 8px 24px #0008; }
+  .float > div { --c: 11px; background: var(--surface); padding: 14px 16px; }
+  .legend-map { position: absolute; background: var(--overlay); padding: 8px 10px; font-size: 11px; color: var(--secondary); display: grid; grid-template-columns: auto auto; gap: 3px 14px; }
+  .legend-map span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* overlay */
+  .game { width: 560px; height: 260px; position: relative; overflow: hidden; background: radial-gradient(ellipse at 40% 80%, #4a3b2c, #1e2430 60%, #0c1018); }
+  .ov { position: absolute; width: 300px; }
+  .ovtab { --c: 9px; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; background: var(--accent); color: var(--on-accent); font: 600 16px var(--mono); }
+  .ovtab.warn { background: var(--warning); }
+  .ovtab.neutral { background: var(--neutral); }
+  .ovtab .u { font: 600 12px var(--sans); }
+  .ovbody { --c: 9px; background: var(--line); padding: 1px; margin-top: -1px; }
+  .ovbody > div { --c: 8px; background: var(--overlay); padding: 10px 12px; }
+  .ovname { font-size: 14px; font-weight: 500; }
+  .ovgrid { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 6px; font-size: 12px; }
+  .ovgrid .k { color: var(--secondary); }
+  .ovgrid .v { font: 500 14px var(--mono); }
+  .ovage { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .ovage.w { color: var(--warning); }
+  .turn { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 500; color: var(--accent); }
+  .turn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .q { --c: 14px; background: var(--relief); padding: 14px 18px; margin-bottom: 10px; max-width: 1120px; }
+  .q b { font-weight: 600; }
+  .q .opts { color: var(--secondary); font-size: 12px; margin-top: 4px; }
+  .num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 10px; background: #B377FF; color: #fff; font: 600 11px var(--sans); margin-right: 8px; vertical-align: 1px; }
+  .prog { height: 4px; border-radius: 2px; background: var(--line); position: relative; }
+  .prog i { position: absolute; left: 0; top: 0; height: 4px; border-radius: 2px; background: var(--accent); }
+  .calc { position: absolute; left: 50%; transform: translateX(-50%); }
+  .calc .row { display: flex; gap: 14px; align-items: flex-start; }
+  .calc .act { --c: 11px; width: 44px; height: 44px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+  .calc .act.neutral { background: #A4ACBA24; color: var(--neutral); }
+  .calc .act.warn { background: #F08A4B24; color: var(--warning); }
+  .calc .act.danger { background: #F2666A24; color: var(--danger); }
+  .calc .act svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .btn.dis { color: var(--muted); opacity: .55; }
+  .states { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 12px; max-width: 1464px; }
+  .ann { position: absolute; width: 20px; height: 20px; border-radius: 10px; background: #B377FF; color: #fff; font: 600 11px var(--sans); display: grid; place-items: center; z-index: 9; }
+  .legend { display: grid; grid-template-columns: 22px 1fr; gap: 8px 10px; max-width: 1180px; margin-top: 18px; font-size: 13px; color: var(--secondary); }
+  .legend .num { margin: 0; }
+  .legend b { color: var(--text); font-weight: 600; }
+  .zooms { display: flex; gap: 12px; }
+  .zooms > div { flex: 1; }
+  .scroll { overflow: hidden; }
+  .lay { --c: 9px; display: grid; grid-template-columns: 16px 10px 1fr auto; gap: 8px; align-items: center; padding: 5px 8px; font-size: 13px; }
+  .lay.grp { font-weight: 600; color: var(--secondary); font-size: 12px; padding-top: 10px; }
+  .cb { width: 16px; height: 16px; border: 1.5px solid var(--muted); border-radius: 2px; display: grid; place-items: center; }
+  .cb.on { background: var(--accent); border-color: var(--accent); }
+  .cb.on::after { content: ""; width: 8px; height: 4px; border: 2px solid var(--on-accent); border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+  .cb.part { border-color: var(--accent); }
+  .cb.part::after { content: ""; width: 8px; height: 2px; background: var(--accent); }
+  .lay .sw { width: 10px; height: 10px; border-radius: 5px; }
+  .lay .count { text-align: right; }
+  .lay.warnl { color: var(--muted); }
+  .empty { position: absolute; left: 28%; top: 50%; transform: translate(-50%, -50%); text-align: center; background: var(--overlay); padding: 14px 20px; }
+  .compass { position: relative; height: 34px; margin-top: 8px; overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .compass .tk { position: absolute; bottom: 0; width: 1px; background: var(--secondary); }
+  .compass .lb { position: absolute; top: 2px; font: 11px var(--mono); color: var(--secondary); transform: translateX(-50%); }
+  .compass .tgt { position: absolute; top: 14px; width: 12px; height: 12px; background: var(--accent); transform: translateX(-50%) rotate(45deg); }
+  .compass .ctr { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: var(--text); margin-left: -1px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></symbol>
+  <symbol id="i-bp" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M9 9v11"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 100-6M22 21c0-3-2-5-5-5"/></symbol>
+  <symbol id="i-ship" viewBox="0 0 24 24"><path d="M12 2l3 7 6 3-6 2-3 8-3-8-6-2 6-3z"/></symbol>
+  <symbol id="i-gun" viewBox="0 0 24 24"><path d="M3 9h15l3-2v6h-8l-2 5H7l1-5H3z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+  <symbol id="i-pick" viewBox="0 0 24 24"><path d="M4 20l9-9M14 4c3 1 5 3 6 6l-3 1-4-4z"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L6 7.3 4 7 3 10l2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/><path d="M9 13l2 2 4-4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 8h12v12H8zM4 16V4h12"/></symbol>
+  <symbol id="i-overlay" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM13 9h6v5h-6z"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 18V12a4 4 0 014-4h10M15 4l4 4-4 4"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-terrain" viewBox="0 0 24 24"><path d="M2 19l7-12 4 7 2-3 7 8zM7 10.5l2 2 2-2"/></symbol>
+  <symbol id="i-planet" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18a9 9 0 100-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="i-danger" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18v.01"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M5 12v9h14v-9"/></symbol>
+  <symbol id="i-addpin" viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12zM12 6v6M9 9h6"/></symbol>
+  <filter id="relief" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="6" seed="11" result="n"/>
+    <feDiffuseLighting in="n" surfaceScale="7" lighting-color="#9aa0a8" result="l"><feDistantLight azimuth="315" elevation="38"/></feDiffuseLighting>
+  </filter>
+</defs></svg>
+<style>
+  /* compléments propres à cette maquette */
+  [data-act], .chip, .btn, .li { cursor: pointer; }
+  .btn.dis, .btn.dis * { cursor: default; pointer-events: none; }
+  .sim { --c: 14px; background: #1A1424; padding: 12px 16px; width: 1464px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; }
+  .sim .st { color: #C9A2FF; font-weight: 600; font-size: 12px; }
+  .sim .grp { display: flex; gap: 6px; align-items: center; }
+  .sim .o { border: 1px solid #4a3a66; color: #C9A2FF; font-size: 12px; padding: 3px 9px; cursor: pointer; }
+  .sim .o.on { background: #C9A2FF; color: #0B0D12; font-weight: 600; }
+  .pan { --c: 18px; width: 340px; background: var(--surface); flex: none; }
+  .pan .pad { padding: 20px; }
+  .plates { display: flex; flex-wrap: wrap; gap: 18px 14px; align-items: flex-start; }
+  .plates > div { width: 340px; }
+  .plates > div > .cap { margin: 8px 4px 0; }
+  .btn.grow { flex: 1; }
+  .app { position: relative; }
+  .inp { width: 100%; background: transparent; border: 0; outline: 0; color: var(--text); font: 13px/1.45 var(--sans); resize: none; padding: 0; }
+  .inp.mono { font: 11px/1.5 var(--mono); color: var(--secondary); }
+  .fw:focus-within { background: var(--accent); }
+  .fa { --c: 10px; background: var(--bg); padding: 10px 12px; }
+  .lbl { font-size: 12px; color: var(--secondary); margin: 14px 0 6px; display: flex; align-items: center; }
+  .lbl:first-child { margin-top: 0; }
+  .icos { display: flex; gap: 4px; }
+  .ico { --c: 9px; width: 34px; height: 34px; display: grid; place-items: center; background: var(--relief); color: var(--secondary); cursor: pointer; }
+  .ico svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ico.on { background: var(--accent-soft); color: var(--accent); }
+  .cols { display: flex; gap: 4px; }
+  .colr { --c: 9px; width: 34px; height: 34px; display: grid; place-items: center; background: var(--relief); cursor: pointer; }
+  .colr i { width: 14px; height: 14px; border-radius: 7px; display: block; }
+  .colr.on { background: var(--accent-soft); }
+  .colr.on i { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .ptile { --c: 7px; width: 24px; height: 24px; display: grid; place-items: center; background: var(--relief); flex: none; }
+  .ptile svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .box { --c: 9px; background: var(--relief); padding: 9px 12px; font-size: 12px; color: var(--secondary); }
+  .box.w { background: #F08A4B24; color: var(--warning); }
+  .box.d { background: #F2666A24; color: var(--danger); }
+  .box.s { background: #4FD1A524; color: var(--success); }
+  .chk { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .chk .cb { flex: none; margin-top: 1px; }
+  .chk.dis { opacity: .55; cursor: default; }
+  .pt { --c: 9px; display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 5px 8px; cursor: pointer; min-width: 0; }
+  .pt:hover, .mi:hover { background: var(--relief); }
+  .pt.sel { background: var(--accent-soft); } .pt.sel .ln { color: var(--accent); font-weight: 600; }
+  .pt .ln, .pt .ls { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mi { --c: 9px; display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; }
+  .mi.dis { opacity: .5; cursor: default; pointer-events: none; }
+  .mapctl .btn.on { background: #302B22; }
+  .placing { cursor: crosshair; }
+  .lnk { color: var(--accent); cursor: pointer; font-size: 12px; }
+  .noteTxt { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .h13 { font-size: 13px; font-weight: 600; color: var(--secondary); margin: 16px 0 6px; }
+  .dec td, .dec th { white-space: normal; height: auto; padding: 8px 10px; vertical-align: top; }
+  .dec { max-width: 1180px; }
+  svg.map text { user-select: none; }
+</style>
+
+<div class="doc">
+<h1>Carte de Nyx I — points personnalisés, maquette à valider</h1>
+<p class="sub">Ajout à l'écran existant : créer un point, le nommer, y noter ce qu'on veut, y associer un serveur, le cibler avec l'overlay, le partager et le supprimer.
+<b>L'écran du § 1 fonctionne</b> : clique dans les boutons, le menu « Couches » et la carte.</p>
+<p class="note"><span class="warn">Données :</span> le relief, les points, leurs coordonnées et leurs notes sont <b>inventés</b>. Les noms de serveur suivent le format réel du jeu. Ce qui est violet appartient à la maquette, pas à l'écran.</p>
+
+<h2>1. L'écran complet (à manipuler)</h2>
+<div class="sim n" id="sim"></div>
+<div class="app">
+  <nav class="nav n c18" id="nav"></nav>
+  <div class="main">
+    <div class="block n c18 col grow" style="gap:0">
+      <div class="bar">
+        <span class="title" style="white-space:nowrap">Carte de Nyx I</span>
+        <span class="count" style="white-space:nowrap">0 amas affiché</span>
+        <span class="grow"></span>
+        <div class="fw sm n" style="width:165px"><div class="f n"><svg><use href="#i-search"/></svg>Rechercher un lieu…</div></div>
+        <span class="btn small n"><svg><use href="#i-clip"/></svg>Écoute /showlocation</span>
+        <span class="btn small on n"><svg><use href="#i-overlay"/></svg>Lecture écran</span>
+        <span class="btn small n"><svg><use href="#i-target"/></svg>Centrer sur moi</span>
+        <span class="btn small n"><svg><use href="#i-overlay"/></svg>Overlay</span>
+      </div>
+      <div class="mapwrap grow" id="map" style="background:#0B0D12"><div id="mbase"></div><div id="mtop" style="position:absolute;inset:0"></div><div id="mui"></div></div>
+    </div>
+    <div class="block n c18" style="width:340px;flex:none;display:flex;flex-direction:column">
+      <div style="display:flex;gap:4px;border-bottom:1px solid var(--line);padding:14px 20px 0">
+        <span style="padding:4px 12px 12px;color:var(--muted);font-weight:500;font-size:15px">Filtres</span>
+        <span style="padding:4px 12px 12px;color:var(--accent);font-weight:500;font-size:15px;border-bottom:2px solid var(--accent);position:relative">Fiche<span class="ann" style="right:-14px;top:0">3</span></span>
+      </div>
+      <div class="pad" id="panel" style="overflow:auto"></div>
+    </div>
+  </div>
+</div>
+<div class="legend">
+  <span class="num">1</span><span><b>Ajouter un point</b> : nouveau bouton sur la carte, à gauche de « Couches » et « Terrain ». Un seul des trois menus est ouvert à la fois. Trois entrées : à ma position, sur la carte, coller un point partagé.</span>
+  <span class="num">2</span><span><b>Dessin d'un point</b> : carré à angles coupés avec son icône et sa couleur, pour ne pas le confondre avec un hub (rond bleu), un amas (rond plein) ou toi (rond bleu cerclé de blanc). Son fond sombre le garde lisible sur les zones de couleur : ouvre « Terrain » et choisis « Écosystème » pour voir.</span>
+  <span class="num">3</span><span><b>Onglet « Fiche »</b> : c'est l'onglet « Amas » actuel, renommé, car il montre maintenant un amas, un lieu ou un point.</span>
+  <span class="num">4</span><span><b>Au lancement</b>, la case « Mes points » est décochée, comme celles des minerais. Créer, coller ou choisir un point dans la recherche la coche.</span>
+</div>
+
+<h2>2. La liste des points dans le menu « Couches »</h2>
+<p class="note">Variante B, retenue le 01/01/2027. Une seule case affiche ou masque tous les points. Un clic sur une ligne ouvre la fiche et centre la carte.</p>
+<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
+  <div style="width:560px"><h3 style="margin-top:0">Menu « Couches »</h3><div class="float n" style="position:relative" id="lb"></div>
+    <p class="cap">Le menu gagne deux lignes : la case « Mes points » et « Voir la liste ».</p></div>
+  <div style="width:320px"><h3 style="margin-top:0">Page de la liste</h3><div class="float n" style="position:relative" id="lb2"></div>
+    <p class="cap">Elle remplace le contenu du menu. « ‹ Couches » y revient.</p></div>
+</div>
+
+<h2>3. Créer un point</h2>
+<p class="note">Le formulaire s'ouvre dans l'onglet « Fiche », sans fenêtre par-dessus la carte. Le nom est déjà rempli, donc trois clics suffisent en tout.</p>
+<div class="plates" id="p3"></div>
+
+<h2>4. La fiche d'un point, selon le serveur</h2>
+<p class="note">Le serveur est comparé dès que tu es en jeu. Son nom court (« Europe · 130 ») est suivi de l'identifiant complet.</p>
+<div class="plates" id="p4"></div>
+
+<h2>5. Modifier, supprimer, partager, coller</h2>
+<div class="plates" id="p5"></div>
+
+<h2>6. L'overlay en jeu</h2>
+<p class="note">L'overlay ne change pas, sauf une ligne en Attention quand le point appartient à un autre serveur.</p>
+<div style="display:flex;gap:18px;flex-wrap:wrap" id="p6"></div>
+
+<h2>7. Le texte partagé</h2>
+<div class="q n" style="max-width:1180px"><b>Base64 suffit, le chiffrement n'apporterait rien de plus.</b>
+<div class="opts" style="font-size:13px">Exemple réel, pour « Polaris caché » (<span id="exlen"></span> caractères) :</div>
+<div class="mono" id="ex" style="font-size:11px;color:var(--accent);overflow-wrap:anywhere;margin:8px 0"></div>
+<div class="opts" style="font-size:13px">Rien n'est lisible d'un coup d'œil, mais quelqu'un de motivé peut décoder ce texte. Le chiffrer ne l'empêcherait pas non plus : la clé serait dans l'application, donc à la portée de tous.
+Le début <span class="mono">SXP1.</span> permet de reconnaître un point StarXelem et de faire évoluer le format plus tard.</div></div>
+
+<h2>8. Tes choix, et ce qu'il reste à valider</h2>
+<table class="dec"><tr><th>Sujet</th><th>Choix retenu</th></tr>
+<tr><td>Création</td><td>À ma position ou par clic sur la carte. Pas de raccourci en jeu.</td></tr>
+<tr><td>Sans heure réseau</td><td>Autorisé, avec un avertissement (seulement pour <span class="mono">/showlocation</span>).</td></tr>
+<tr><td>Modification</td><td>Nom, note, icône, couleur, serveur, et bouton « Déplacer à ma position ».</td></tr>
+<tr><td>Serveur</td><td>Case décochée par défaut. Avertissement sur la fiche et dans l'overlay si je suis ailleurs. Pas d'alerte « serveur disparu ».</td></tr>
+<tr><td>Affichage</td><td>Une seule case pour tous les points, non mémorisée. Liste dans « Couches », sur une page à part (variante B). Cible oubliée à la fermeture.</td></tr>
+<tr><td>Partage</td><td>Par texte, un point à la fois, note et serveur toujours compris. Coller crée toujours un nouveau point.</td></tr>
+<tr><td>Suppression</td><td>Avec confirmation. Pas de « Tout supprimer ».</td></tr></table>
+
+<h3>À valider</h3>
+<div class="q n"><b>V2. Onglet « Amas » renommé « Fiche » :</b> d'accord ?</div>
+<div class="q n"><b>V3. Les 8 icônes et les 6 couleurs :</b> en manque-t-il ?<div class="opts">Le bleu est exclu : c'est déjà celui des hubs et du joueur.</div></div>
+<div class="q n"><b>V4. Même nom de serveur, numéro différent :</b> le message du § 4 te convient-il ?<div class="opts">C'est le cas que tu décris (« revenir sur le 070 et voir que le numéro a changé »). Sans ce message, la fiche dirait « Autre serveur » avec deux noms identiques.</div></div>
+<div class="q n"><b>V5. Longueurs maximales :</b> 40 caractères pour le nom, 500 pour la note ?<div class="opts">Au maximum, le texte partagé fait environ 1 550 caractères en français : il tient dans un message Discord ordinaire (2 000).</div></div>
+</div>
+
+<script>
+// ---------- données (inventées) ----------
+const ICONS = [['ship', 'Vaisseau'], ['box', 'Cache'], ['danger', 'Danger'], ['pick', 'Minage'], ['home', 'Base'], ['flag', 'Rendez-vous'], ['star', 'Favori'], ['pin', 'Repère']];
+const COLORS = [['#F2F4F8', 'Blanc'], ['#4FD1A5', 'Vert'], ['#F08A4B', 'Orange'], ['#F2666A', 'Rouge'], ['#C9A2FF', 'Violet'], ['#FF8FB1', 'Rose']];
+const SRV = { a: 'pub_euw1b_13459838_130', b: 'pub_euw1b_13459838_020', c: 'pub_euw1b_13512077_130', none: null };
+const REGION = { euw1b: 'Europe', use1b: 'USA', apse2a: 'Australie', ape1a: 'Asie' };
+const PTS = [
+  { id: 1, name: 'Polaris caché', icon: 'ship', color: 1, x: -11.4, y: 1.6, alt: 287, note: 'Posé derrière la crête, moteurs coupés.\nArriver par le nord.', srv: SRV.a, made: '26/12/2026' },
+  { id: 2, name: 'Filon de torite', icon: 'pick', color: 4, x: 5.2, y: 6.1, alt: 1240, note: '', srv: null, made: '25/12/2026' },
+  { id: 3, name: 'Caisses à récupérer', icon: 'box', color: 2, x: -19.8, y: -6.4, alt: 96, note: '3 caisses de 32 SCU sous l\'arche.', srv: SRV.b, made: '26/12/2026' },
+  { id: 4, name: 'Zone à éviter', icon: 'danger', color: 3, x: 3.4, y: -8.2, alt: 412, note: 'Joueurs hostiles vus le 26/12.', srv: null, made: '26/12/2026' },
+  { id: 5, name: 'Point de rendez-vous', icon: 'flag', color: 0, x: -14.6, y: 9.0, alt: 655, note: '', srv: null, made: '24/12/2026' },
+];
+const PLAYER = [-4.5, -2.2], PALT = 175;
+const S = { pts: PTS.map(p => ({ ...p })), sel: 1, mode: 'view', draft: null, layer: true, menu: null, zone: false, listPage: false, server: 'b', pos: 'fresh', target: 1, copied: false, imp: '', next: 6 };
+
+// ---------- outils ----------
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const fr = (v, d = 1) => v.toFixed(d).replace('.', ',').replace('-', '−');
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const capOf = (a, b) => (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI + 360) % 360;
+const km = d => d < 1 ? `${Math.round(d * 1000)} m` : `${fr(d, 2)} km`;
+const use = i => `<svg><use href="#i-${i}"/></svg>`;
+const nyx = p => `${fr(842.7103 - p.y * .53, 4)} / ${fr(-62.2529 + p.x, 4)} / ${fr(535.2927 + p.y * .85, 4)}`;
+const latlon = p => `${fr(32.35 + p.y / 17.45, 2)}° / ${fr(-4.22 + p.x / 14.7, 2)}°`;
+const sp = id => { if (!id) return null; const a = id.split('_'); return { region: REGION[a[1]] || a[1], build: a[2], num: a[3], short: `${REGION[a[1]] || a[1]} · ${a[3]}` }; };
+function srvState(ptSrv, cur) {
+  if (!ptSrv) return 'free';
+  if (!cur) return 'off';
+  if (ptSrv === cur) return 'same';
+  const a = sp(ptSrv), b = sp(cur);
+  return a.region === b.region && a.num === b.num ? 'renum' : 'other';
+}
+const enc = p => 'SXP1.' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([p.name, p.icon, p.color, +(842710.3 - p.y * 530).toFixed(1), +(-62252.9 + p.x * 1000).toFixed(1), +(535292.7 + p.y * 850).toFixed(1), p.note, p.srv || 0])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function dec(t) {
+  t = t.trim();
+  if (!t) return { empty: true };
+  if (!t.startsWith('SXP1.')) return { err: "Ce texte n'est pas un point StarXelem." };
+  try {
+    const a = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(t.slice(5).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+    return { p: { name: a[0], icon: a[1], color: a[2], x: (a[4] + 62252.9) / 1000, y: (842710.3 - a[3]) / 530, alt: 300, note: a[6], srv: a[7] || null } };
+  } catch { return { err: 'Texte incomplet ou abîmé : recopiez-le en entier.' }; }
+}
+const tile = (p, s = '') => `<span class="ptile n" style="color:${COLORS[p.color][0]};${s}">${use(p.icon)}</span>`;
+
+// ---------- blocs du panneau ----------
+function serverBlock(p, cur) {
+  const st = srvState(p.srv, cur);
+  if (st === 'free') return '';
+  const s = sp(p.srv), c = sp(cur);
+  const badge = { same: ['b-success', 'Vous êtes sur ce serveur'], other: ['b-warning', 'Autre serveur'], renum: ['b-warning', 'Numéro différent'], off: ['', 'Pas en jeu'] }[st];
+  const msg = { same: '', off: '', other: `Vous êtes sur ${c?.short}. Le vaisseau ou l'objet laissé ici n'y est sans doute pas.`,
+    renum: `Vous êtes bien sur ${c?.short}, mais son numéro interne a changé (${s.build} → ${c?.build}). Ce que vous avez laissé ici a pu disparaître.` }[st];
+  return `<div class="h13">Serveur</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:14px;font-weight:500">${s.short}</span><span class="badge n ${badge[0]}">${badge[1]}</span></div>
+    <div class="mono muted" style="font-size:11px;margin-top:2px">${p.srv}</div>${msg ? `<div class="box w n" style="margin-top:8px">${msg}</div>` : ''}`;
+}
+function card(p, o = {}) {
+  const cur = SRV[o.server ?? S.server], pos = o.pos ?? S.pos, tgt = o.target ?? false, del = o.del, c = [p.x, p.y];
+  const iconName = ICONS.find(i => i[0] === p.icon)[1];
+  const actions = del
+    ? `<div class="box d n" style="margin-top:14px;font-size:13px">Supprimer « ${esc(p.name)} » ? Cette action est définitive.</div>
+       <div style="display:flex;gap:8px;margin-top:8px"><span class="btn n grow" style="color:var(--danger)" data-act="delOk">${use('trash')}Supprimer</span><span class="btn n" data-act="cancel">Annuler</span></div>`
+    : `<div style="display:flex;gap:6px;margin-top:14px"><span class="btn primary n grow" data-act="target">${use('target')}${tgt ? 'Ne plus cibler' : 'Cibler'}</span>
+       <span class="btn n icon" data-act="share" title="Copier le texte à partager">${use('share')}</span><span class="btn n icon" data-act="edit" title="Modifier">${use('edit')}</span><span class="btn n icon" data-act="del" title="Supprimer">${use('trash')}</span></div>
+       ${o.copied ? '<div class="box s n" style="margin-top:8px">Texte copié. Il contient le nom, la position, la note et le serveur.</div>' : ''}`;
+  const has = pos !== 'none', d = dist(PLAYER, c);
+  return `<div style="display:flex;gap:10px;align-items:center">${tile(p, 'width:34px;height:34px;--c:9px')}<div style="min-width:0"><div class="cap">Mon point · ${iconName.toLowerCase()}</div><div class="t30" style="font-size:22px;overflow-wrap:anywhere">${esc(p.name)}</div></div></div>
+    ${actions}
+    <div class="grid2" style="margin-top:14px">
+      <div class="card n"><div class="val">${has ? km(d).split(' ')[0] + `<small>${km(d).split(' ')[1]}</small>` : '—'}</div><div class="vl">Depuis vous${has ? ` · cap ${Math.round(capOf(PLAYER, c))}°` : ''}</div><div class="vp">${has ? `Dénivelé ${p.alt - PALT >= 0 ? '+' : '−'}${Math.abs(p.alt - PALT)} m` : 'Pas encore de position'}</div></div>
+      <div class="card n"><div class="val">${p.alt.toLocaleString('fr-FR')}<small>m</small></div><div class="vl">Altitude</div><div class="vp">Créé le ${p.made}</div></div></div>
+    ${p.note ? `<div class="h13">Note</div><div class="noteTxt">${esc(p.note)}</div>` : ''}
+    ${serverBlock(p, cur)}
+    <div class="h13">Repères</div><div class="kv"><span>Rayari Embleton Hub</span><span class="v">${fr(dist([0, 0], c))} km · ${Math.round(capOf([0, 0], c))}°</span></div><div class="vp" style="margin-top:0">Cap depuis le hub le plus proche</div>
+    <div class="hr"></div><div class="vp" style="margin:0">Position nyx1 (km)</div><div class="mono" style="font-size:12px">${nyx(p)}</div><div class="vp">Lat / long</div><div class="mono" style="font-size:12px">${latlon(p)}</div>`;
+}
+function posBox(d, pos) {
+  if (d.moved) return `<div class="box s n">Déplacé à votre position, à ${km(d.moved)} de l'ancienne. Enregistrez pour valider.</div>`;
+  if (d.src === 'map') return `<div class="box n">Choisi sur la carte · précision ± 43 m à ce zoom.<br>Altitude ${d.alt} m, d'après le relief. Cliquez ailleurs pour le déplacer, ou zoomez pour être plus précis.</div>`;
+  if (d.src === 'me') return pos === 'old' ? `<div class="box w n">Position d'il y a 4 min. Si vous avez bougé depuis, le point sera au mauvais endroit : refaites un relevé.</div>`
+    : pos === 'ntp' ? `<div class="box w n">Heure réseau indisponible. L'horloge du PC peut décaler le point de plusieurs centaines de mètres. La lecture écran n'a pas ce défaut.</div>`
+    : `<div class="box n">Votre position, lue à l'écran il y a 1 s.<br>Altitude ${d.alt} m.</div>`;
+  return `<div class="box n mono" style="font-size:11px">${nyx(d)}</div>`;
+}
+function form(d, o = {}) {
+  const cur = SRV[o.server ?? S.server], pos = o.pos ?? S.pos, edit = !!d.id;
+  let srv;
+  if (edit && d.srv0) {
+    const s = sp(d.srv);
+    srv = `<div class="chk" data-act="srvEdit"><span class="cb ${d.srv ? 'on' : ''}"></span><div><div>Associer un serveur</div><div class="cap">${s ? `${s.short} <span class="mono muted" style="font-size:11px">${d.srv}</span>` : 'Aucun serveur'}</div></div></div>
+      ${d.srv && cur && d.srv !== cur ? `<div style="margin:4px 0 0 26px"><span class="lnk" data-act="srvCur">Remplacer par le serveur actuel (${sp(cur).short})</span></div>` : ''}`;
+  } else {
+    srv = `<div class="chk ${cur ? '' : 'dis'}" data-act="${cur ? 'srvNew' : ''}"><span class="cb ${d.srv ? 'on' : ''}"></span><div><div>Ajouter le serveur actuel</div><div class="cap">${cur ? `${sp(cur).short} <span class="mono muted" style="font-size:11px">${cur}</span>` : 'Vous n\'êtes pas en jeu.'}</div></div></div>`;
+  }
+  return `<div class="cap">${edit ? 'Mon point' : 'Nouveau point'}</div><div class="t30" style="font-size:22px;margin-bottom:14px">${edit ? 'Modifier' : 'Ajouter un point'}</div>
+    <div class="lbl">Nom<span class="grow"></span><span class="count">40 max.</span></div><div class="fw n"><div class="f n"><input class="inp" maxlength="40" data-in="name" value="${esc(d.name)}"></div></div>
+    <div class="lbl">Icône</div><div class="icos">${ICONS.map(([i, l]) => `<span class="ico n ${d.icon === i ? 'on' : ''}" title="${l}" data-act="icon" data-v="${i}">${use(i)}</span>`).join('')}</div>
+    <div class="lbl">Couleur</div><div class="cols">${COLORS.map(([c, l], i) => `<span class="colr n ${d.color === i ? 'on' : ''}" title="${l}" data-act="color" data-v="${i}"><i style="background:${c}"></i></span>`).join('')}</div>
+    <div class="lbl">Note<span class="grow"></span><span class="count">500 max.</span></div><div class="fw n"><div class="fa n"><textarea class="inp" rows="3" maxlength="500" data-in="note" placeholder="Facultatif">${esc(d.note)}</textarea></div></div>
+    <div class="lbl">Serveur</div>${srv}
+    <div class="lbl">Position</div>${posBox(d, pos)}
+    ${edit ? `<span class="btn small n ${pos === 'none' ? 'dis' : ''}" style="margin-top:8px" data-act="moveMe">${use('target')}Déplacer à ma position</span>${pos === 'old' ? '<div class="vp warn">Position d\'il y a 4 min.</div>' : ''}` : ''}
+    <div style="display:flex;gap:8px;margin-top:18px"><span class="btn primary n grow" data-act="save">Enregistrer</span><span class="btn n" data-act="cancel">Annuler</span></div>`;
+}
+function importer(text) {
+  const r = dec(text);
+  return `<div class="cap">Nouveau point</div><div class="t30" style="font-size:22px;margin-bottom:14px">Coller un point</div>
+    <div class="lbl">Texte reçu</div><div class="fw n"><div class="fa n"><textarea class="inp mono" rows="5" data-in="imp" placeholder="SXP1.…">${esc(text)}</textarea></div></div>
+    <span class="btn small n" style="margin-top:8px" data-act="paste">${use('clip')}Coller</span>
+    ${r.err ? `<div class="box d n" style="margin-top:14px">${r.err}</div>` : ''}
+    ${r.p ? `<div class="lbl">Aperçu</div><div class="card n"><div style="display:flex;gap:10px;align-items:center">${tile(r.p, 'background:var(--bg)')}<span style="font-size:14px;font-weight:500;overflow-wrap:anywhere">${esc(r.p.name)}</span></div>
+      ${r.p.note ? `<div class="noteTxt" style="margin-top:8px">${esc(r.p.note)}</div>` : ''}<div class="vp">${r.p.srv ? `Serveur ${sp(r.p.srv).short}` : 'Sans serveur'} · ${latlon(r.p)}</div></div><div class="vp">Un nouveau point est toujours créé, même s'il existe déjà.</div>` : ''}
+    <div style="display:flex;gap:8px;margin-top:18px"><span class="btn primary n grow ${r.p ? '' : 'dis'}" data-act="impOk">Ajouter ce point</span><span class="btn n" data-act="cancel">Annuler</span></div>`;
+}
+
+// ---------- menus ----------
+const MINL = ['Agricium', 'Aluminium', 'Aslarite', 'Béryl', 'Bexalite', 'Cuivre', 'Étain', 'Héphaestanite', 'Laranite', 'Or', 'Quartz', 'Savrilium', 'Titane', 'Torite'];
+const MCOL = ['#F2666A', '#7CC4B0', '#FF8FB1', '#7FD3E6', '#C9A2FF', '#D9895B', '#8FA8C8', '#E07BE0', '#F08A4B', '#F3DF7A', '#E6E9EF', '#6CB6FF', '#B9C2D0', '#4FD1A5'];
+const lay = (sw, t, n, on) => `<div class="lay n" style="padding:3px 8px"><span class="cb ${on ? 'on' : ''}"></span>${sw}<span>${t}</span><span class="count">${n}</span></div>`;
+const grp = (t, n, part) => `<div class="lay grp n" style="padding:6px 8px 3px"><span class="cb ${part ? 'part' : ''}"></span><span></span><span>${t}</span><span class="count">${n}</span></div>`;
+const dot = c => `<span class="sw" style="background:${c}"></span>`;
+const sq = d => `<svg width="10" height="10"><rect x="1" y="1" width="8" height="8" fill="none" stroke="#8A93A5" stroke-width="1.3" ${d ? 'stroke-dasharray="2 2"' : ''}/></svg>`;
+const rows = (pts, sel) => pts.map(p => `<div class="pt n ${sel === p.id ? 'sel' : ''}" data-act="pick" data-v="${p.id}">${tile(p)}<div style="min-width:0"><div class="ln">${esc(p.name)}</div></div><span class="ls">${p.srv ? sp(p.srv).short : ''}</span></div>`).join('');
+const minePart = (o) => `<div class="lay grp n" style="padding:6px 8px 3px" data-act="layer"><span class="cb ${o.layer ? 'on' : ''}"></span><span></span><span>Mes points</span><span class="count">${o.pts.length}</span></div>`;
+function layers(o) {
+  if (o.page) return `<div class="n"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="lnk" data-act="listBack">‹ Couches</span><span class="grow"></span><span class="count">${o.pts.length} points</span></div>${minePart(o)}<div style="max-height:260px;overflow:auto">${o.pts.length ? rows(o.pts, o.sel) : '<div class="vp" style="padding:4px 8px">Aucun point pour l\'instant.</div>'}</div></div>`;
+  const places = grp('Lieux', 3, true) + lay('<svg width="10" height="10"><circle cx="5" cy="5" r="4" fill="none" stroke="#6CB6FF" stroke-width="1.5"/></svg>', 'Hubs de la mobiGlas', 25, true) + lay(sq(), 'Lieux cachés', '1 421') + lay(sq(1), 'Lieux sans fiche', 348);
+  const b = minePart(o) + `<div style="padding:2px 8px 0 34px"><span class="lnk" data-act="listOpen">Voir la liste ›</span></div>`;
+  return `<div class="n"><div class="t16" style="display:flex;align-items:center;margin-bottom:2px">Couches<span class="grow"></span><span class="cap" style="font-weight:400">Tout décocher</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 18px"><div>${grp('Minerais de vaisseau', 14)}${MINL.map((m, i) => lay(dot(MCOL[i]), m, '')).join('')}</div>
+    <div>${grp('Minerais à pied', 3)}${lay(dot('#A0E86F'), 'Aphorite', '')}${lay(dot('#FF9FD1'), 'Dolivine', '')}${lay(dot('#B3A6FF'), 'Sadaryx', '')}${grp('Minerais pour véhicule', 2)}${lay(dot('#FFC37A'), 'Feynmaline', '')}${lay(dot('#9EEBFF'), 'Glacosite', '')}${places}${b}</div></div>
+    <div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px" class="cap">Rochers calculés le 23/12/2026</div></div>`;
+}
+const addMenu = pos => `<div class="n" style="padding:8px"><div class="mi n ${pos === 'none' ? 'dis' : ''}" data-act="addMe"><span class="pin me n">${use('target')}</span><div><div>À ma position</div><div class="ls">${{ fresh: 'Lue à l\'écran il y a 1 s', old: 'Position d\'il y a 4 min', ntp: 'Heure réseau indisponible', none: 'Activez d\'abord « Lecture écran » ou « Écoute »' }[pos]}</div></div></div>
+  <div class="mi n" data-act="addMap"><span class="pin me n">${use('pin')}</span><div><div>Sur la carte</div><div class="ls">Cliquez ensuite à l'endroit voulu</div></div></div>
+  <div class="mi n" data-act="addPaste"><span class="pin me n">${use('clip')}</span><div><div>Coller un point partagé</div><div class="ls">Texte reçu d'un autre joueur</div></div></div></div>`;
+
+// ---------- carte ----------
+const W = 1016, H = 770, KM = 44, CX = -6, CY = 0, SC = W / KM, X = x => W / 2 + (x - CX) * SC, Y = y => H / 2 - (y - CY) * SC;
+document.getElementById('mbase').innerHTML = `<svg class="map" width="${W}" height="${H}"><rect width="${W}" height="${H}" filter="url(#relief)"/><rect width="${W}" height="${H}" fill="#0B0D12" opacity=".62"/>
+  <path d="M${[[-26, 12], [-21, 14], [-17, 12], [-18, 9], [-24, 8]].map(q => X(q[0]) + ' ' + Y(q[1])).join('L')}Z" fill="#0d1c2b" stroke="#1d3550"/>
+  <circle cx="${X(0)}" cy="${Y(0)}" r="5" fill="#12151C" stroke="#6CB6FF" stroke-width="1.5"/>${txt(X(0) + 11, Y(0) + 4, 'Rayari Embleton Hub')}</svg>`;
+function txt(x, y, t, c = '#F2F4F8', extra = '') { return `<text x="${x}" y="${y}" font-family="Inter, Segoe UI" font-size="12" font-weight="500" fill="${c}" stroke="#0B0D12" stroke-width="3" paint-order="stroke" ${extra}>${esc(t)}</text>`; }
+function mark(p, o = {}) {
+  const x = X(p.x), y = Y(p.y), c = COLORS[p.color][0];
+  return `<g ${o.ghost ? 'opacity=".75"' : `data-act="pick" data-v="${p.id}" style="cursor:pointer"`}>${o.sel ? `<circle cx="${x}" cy="${y}" r="20" fill="none" stroke="#E8B04A" stroke-width="2.5"/>` : ''}
+    <path transform="translate(${x - 12},${y - 12})" d="M0 0H17L24 7V24H7L0 17Z" fill="#12151C" stroke="${c}" stroke-width="1.5" ${o.ghost ? 'stroke-dasharray="4 3"' : ''}/>
+    <svg x="${x - 7.5}" y="${y - 7.5}" width="15" height="15" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" color="${c}"><use href="#i-${p.icon}"/></svg>${txt(x + 18, y + 4, p.name)}</g>`;
+}
+// zones inventées, aux couleurs de la légende de l'application
+const ZONES = '<g opacity=".55">' + [['#8FBF6A', 'M0 0H420L380 180L210 260L0 230Z'], ['#D9A25B', 'M420 0H1016V210L760 250L560 170L380 180Z'], ['#9C8CF0', 'M0 230L210 260L330 470L180 770H0Z'], ['#4FB79A', 'M210 260L380 180L560 170L640 400L520 560L330 470Z'], ['#F0C98A', 'M560 170L760 250L1016 210V560L800 600L640 400Z'], ['#D58BE0', 'M330 470L520 560L640 400L800 600L1016 560V770H180Z']].map(z => `<path d="${z[1]}" fill="${z[0]}"/>`).join('') + '</g>' + `<circle cx="${X(0)}" cy="${Y(0)}" r="5" fill="#12151C" stroke="#6CB6FF" stroke-width="1.5"/>` + txt(X(0) + 11, Y(0) + 4, 'Rayari Embleton Hub');
+function drawMap() {
+  let g = `<svg class="map" width="${W}" height="${H}">`;
+  if (S.zone) g += ZONES;
+  const t = S.pts.find(p => p.id === S.target), has = S.pos !== 'none', px = X(PLAYER[0]), py = Y(PLAYER[1]);
+  if (t && has) g += `<line x1="${px}" y1="${py}" x2="${X(t.x)}" y2="${Y(t.y)}" stroke="#E8B04A" stroke-width="2" stroke-dasharray="6 5"/>`;
+  if (S.layer) for (const p of S.pts) if (!(S.mode === 'edit' && p.id === S.sel)) g += mark(p, { sel: p.id === S.sel && S.mode !== 'place' });
+  if (t && !S.layer) g += `<circle cx="${X(t.x)}" cy="${Y(t.y)}" r="11" fill="none" stroke="#E8B04A" stroke-width="2.5"/>`;
+  if (S.draft) g += mark(S.draft, { ghost: true, sel: true });
+  if (has) g += `<circle cx="${px}" cy="${py}" r="6" fill="#6CB6FF" stroke="#F2F4F8" stroke-width="2"/>`;
+  if (t && has) { const mx = (px + X(t.x)) / 2, my = (py + Y(t.y)) / 2, l = `${km(dist(PLAYER, [t.x, t.y]))} · ${Math.round(capOf(PLAYER, [t.x, t.y]))}°`; g += `<rect x="${mx + 8}" y="${my - 30}" width="${l.length * 7.2 + 14}" height="22" fill="#12151CEB" stroke="#E8B04A"/><text x="${mx + 15}" y="${my - 15}" font-family="Cascadia Mono, Consolas" font-size="12" fill="#E8B04A">${l}</text>`; }
+  g += `<g transform="translate(20,${H - 22})"><rect x="-6" y="-16" width="${5 * SC + 56}" height="28" fill="#12151CEB"/><path d="M0 0h${5 * SC}M0 -5v5M${5 * SC} -5v5" stroke="#F2F4F8" stroke-width="1.5"/><text x="${5 * SC + 8}" y="4" font-family="Cascadia Mono, Consolas" font-size="11" fill="#A4ACBA">5 km</text></g></svg>`;
+  document.getElementById('mtop').innerHTML = g;
+  document.getElementById('map').classList.toggle('placing', S.mode === 'place');
+  const banner = { fresh: ['success', 'Position lue à l\'écran il y a 1 s'], old: ['warning', 'Position d\'il y a 4 min · heure NTP ±18 ms'], ntp: ['warning', 'Position d\'il y a 12 s · heure du PC, NTP indisponible'], none: ['neutral', 'Pas encore de position'] }[S.pos];
+  document.getElementById('mui').innerHTML = `<div class="mapinfo" style="left:14px;top:14px;display:flex;gap:8px;align-items:center;font-family:var(--sans);font-size:12px"><span class="dot" style="color:var(--${banner[0]})"></span>${banner[1]}</div>
+    <div class="mapctl" style="right:14px;top:14px;flex-direction:row"><span class="btn small icon n" title="Planète entière">${use('planet')}</span><span class="btn small icon n">${use('minus')}</span><span class="btn small icon n">${use('plus')}</span><span class="btn small n ${S.menu === 'add' ? 'on' : ''}" data-act="menuAdd">${use('addpin')}Ajouter un point</span><span class="btn small n ${S.menu === 'layers' ? 'on' : ''}" data-act="menuLayers">${use('layers')}Couches · 0</span><span class="btn small n ${S.menu === 'terrain' ? 'on' : ''}" data-act="menuTerrain">${use('terrain')}Terrain · ${+S.zone}</span></div>
+    ${S.menu === 'add' ? `<div class="float n" style="right:240px;top:56px;width:290px">${addMenu(S.pos)}</div>` : ''}
+    ${S.menu === 'layers' ? `<div class="float n" style="right:14px;top:56px;width:${S.listPage ? 320 : 560}px">${layers({ page: S.listPage, pts: S.pts, sel: S.sel, layer: S.layer })}</div>` : ''}
+    ${S.menu === 'terrain' ? `<div class="float n" style="right:14px;top:56px;width:360px"><div class="n"><div class="t16">Terrain</div><div class="cap" style="margin:8px 0 6px">Zones</div><div style="display:flex;gap:6px"><span class="chip ${S.zone ? '' : 'on'}" data-act="zone" data-v="0">Aucune</span><span class="chip ${S.zone ? 'on' : ''}" data-act="zone" data-v="1">Écosystème</span></div><div class="vp" style="margin-top:8px">Panneau existant, réduit ici à un choix pour juger les points sur un fond coloré.</div></div></div>` : ''}
+    ${S.mode === 'place' ? `<div class="float n" style="left:50%;transform:translateX(-50%);top:66px"><div class="n" style="display:flex;gap:16px;align-items:center;white-space:nowrap"><div><div>Cliquez sur la carte pour placer le point</div><div class="cap">Précision ± 43 m à ce zoom · zoomez pour être plus précis</div></div><span class="btn small n" data-act="cancel">Annuler</span></div></div>` : ''}
+    <span class="ann" style="right:371px;top:4px">1</span><span class="ann" style="right:122px;top:4px">4</span>${S.layer && S.pts.some(p => p.id === 5) ? `<span class="ann" style="left:${X(-14.6) - 32}px;top:${Y(9) - 24}px">2</span>` : ''}
+    <div class="mapinfo" style="right:14px;bottom:14px">Vue 44 km · 43 m par pixel</div>`;
+}
+function drawPanel() {
+  const p = S.pts.find(q => q.id === S.sel), el = document.getElementById('panel');
+  el.innerHTML = S.mode === 'import' ? importer(S.imp) : S.draft ? form(S.draft)
+    : S.mode === 'place' ? '<div class="cap">Cliquez sur la carte pour placer le nouveau point.</div>'
+    : p ? card(p, { target: S.target === p.id, del: S.mode === 'del', copied: S.copied }) : '<div class="cap">Cliquez sur un amas, un lieu ou un de vos points pour afficher sa fiche.</div>';
+}
+function drawSim() {
+  const g = (t, k, os) => `<span class="grp"><span class="cap" style="color:#C9A2FF">${t}</span>${os.map(([v, l]) => `<span class="o ${S[k] === v ? 'on' : ''}" data-sim="${k}" data-v="${v}">${l}</span>`).join('')}</span>`;
+  document.getElementById('sim').innerHTML = '<span class="st">Simuler</span>' + g('Serveur actuel', 'server', [['a', 'Europe · 130'], ['b', 'Europe · 020'], ['c', 'Europe · 130, autre numéro'], ['none', 'pas en jeu']]) + g('Ma position', 'pos', [['fresh', 'récente'], ['old', '4 min'], ['ntp', 'sans heure réseau'], ['none', 'aucune']]);
+}
+function draw() { drawMap(); drawPanel(); drawSim(); }
+const blank = (x, y, alt, src) => ({ name: `Point ${S.next}`, icon: 'pin', color: 0, note: '', srv: null, x, y, alt, src });
+const back = () => { S.mode = 'view'; S.draft = null; S.copied = false; };
+
+// ---------- actions (écran du § 1 seulement) ----------
+const act = {
+  menuTerrain() { S.menu = S.menu === 'terrain' ? null : 'terrain'; }, zone(v) { S.zone = v === '1'; },
+  menuAdd() { S.menu = S.menu === 'add' ? null : 'add'; }, menuLayers() { S.menu = S.menu === 'layers' ? null : 'layers'; S.listPage = false; },
+  listOpen() { S.listPage = true; }, listBack() { S.listPage = false; }, layer() { S.layer = !S.layer; },
+  addMe() { back(); S.menu = null; S.mode = 'new'; S.draft = blank(PLAYER[0], PLAYER[1], PALT, 'me'); }, addMap() { back(); S.menu = null; S.mode = 'place'; },
+  addPaste() { back(); S.menu = null; S.mode = 'import'; S.imp = ''; }, paste() { S.imp = S.shared || enc(PTS[2]); },
+  pick(v) { if (S.draft || S.mode === 'place') return; back(); S.sel = +v; S.layer = true; }, target() { S.target = S.target === S.sel ? null : S.sel; },
+  share() { S.shared = enc(S.pts.find(p => p.id === S.sel)); S.copied = true; }, del() { S.mode = 'del'; S.copied = false; },
+  delOk() { S.pts = S.pts.filter(p => p.id !== S.sel); if (S.target === S.sel) S.target = null; S.sel = null; back(); },
+  edit() { const p = S.pts.find(q => q.id === S.sel); S.copied = false; S.mode = 'edit'; S.draft = { ...p, srv0: p.srv }; }, cancel() { back(); },
+  icon(v) { S.draft.icon = v; }, color(v) { S.draft.color = +v; }, srvNew() { S.draft.srv = S.draft.srv ? null : SRV[S.server]; },
+  srvEdit() { S.draft.srv = S.draft.srv ? null : S.draft.srv0; }, srvCur() { S.draft.srv = SRV[S.server]; },
+  moveMe() { const d = S.draft, o = S.pts.find(p => p.id === d.id); d.x = PLAYER[0]; d.y = PLAYER[1]; d.alt = PALT; d.moved = dist([o.x, o.y], PLAYER); },
+  save() { const d = S.draft; d.name = d.name.trim() || `Point ${S.next}`; const { src, moved, srv0, ...p } = d; if (p.id) S.pts = S.pts.map(q => q.id === p.id ? p : q); else { p.id = S.next++; p.made = '27/12/2026'; S.pts.push(p); S.sel = p.id; } S.layer = true; back(); },
+  impOk() { const r = dec(S.imp); if (!r.p) return; const p = { ...r.p, id: S.next++, made: '27/12/2026' }; S.pts.push(p); S.sel = p.id; S.layer = true; back(); },
+};
+const app = document.querySelector('.app');
+app.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]');
+  if (a && a.dataset.act) { act[a.dataset.act](a.dataset.v); draw(); return; }
+  if (e.target.closest('#mtop') && (S.mode === 'place' || S.mode === 'new' && S.draft?.src === 'map')) {
+    const r = document.getElementById('mtop').getBoundingClientRect(), x = (e.clientX - r.left - W / 2) / SC + CX, y = -(e.clientY - r.top - H / 2) / SC + CY;
+    const alt = Math.round(400 + 300 * Math.sin(x / 3) * Math.cos(y / 4));
+    if (S.draft) Object.assign(S.draft, { x, y, alt }); else { S.mode = 'new'; S.draft = blank(x, y, alt, 'map'); }
+    draw();
+  } else if (S.menu && e.target.closest('#mtop')) { S.menu = null; draw(); }
+});
+app.addEventListener('input', e => {
+  const k = e.target.dataset.in;
+  if (k === 'imp') { S.imp = e.target.value; const at = e.target.selectionStart; drawPanel(); const t = app.querySelector('[data-in=imp]'); t.focus(); t.setSelectionRange(at, at); }
+  else if (k && S.draft) { S.draft[k] = e.target.value; if (k === 'name') drawMap(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.mode !== 'view') { back(); draw(); } });
+document.getElementById('sim').addEventListener('click', e => { const o = e.target.closest('[data-sim]'); if (o) { S[o.dataset.sim] = o.dataset.v; draw(); } });
+
+// ---------- planches fixes ----------
+document.getElementById('nav').innerHTML = '<div class="logo">X</div>' + ['i-box', 'i-home', 'i-bp', 'i-users', 'i-ship', 'i-gun', 'i-flag', 'i-dl', 'i-star', 'i-pick', 'i-map', 'i-gear'].map(n => `<div class="navb n c9 ${n === 'i-map' ? 'on' : ''}"><svg><use href="#${n}"/></svg></div>`).join('');
+const plate = (html, cap) => `<div><div class="pan n"><div class="pad">${html}</div></div><p class="cap">${cap}</p></div>`;
+const lo = { pts: PTS, sel: 1, layer: true };
+document.getElementById('lb').innerHTML = layers(lo); document.getElementById('lb2').innerHTML = layers({ ...lo, page: true });
+const me = { name: 'Polaris caché', icon: 'ship', color: 1, note: 'Posé derrière la crête, moteurs coupés.', srv: SRV.a, x: PLAYER[0], y: PLAYER[1], alt: PALT, src: 'me' };
+document.getElementById('p3').innerHTML = `<div><div class="float n" style="position:relative">${addMenu('fresh')}</div><p class="cap">Menu du bouton « Ajouter un point ».</p><div class="float n" style="position:relative;margin-top:18px">${addMenu('none')}</div><p class="cap">Sans position connue : « À ma position » est désactivé et dit quoi faire.</p></div>`
+  + plate(form(me, { server: 'a', pos: 'fresh' }), 'À ma position, serveur coché.')
+  + plate(form({ ...me, srv: null, name: 'Point 6', icon: 'pin', color: 0, note: '' }, { server: 'a', pos: 'ntp' }), 'Heure réseau indisponible : avertissement, mais « Enregistrer » reste possible. Une position de plus de 60 s avertit de la même façon.')
+  + plate(form({ ...me, srv: null, name: 'Point 6', icon: 'pin', color: 0, note: '', src: 'map', alt: 512 }, { server: 'none', pos: 'fresh' }), 'Sur la carte, hors du jeu : la case du serveur est désactivée.');
+const P = PTS[0];
+document.getElementById('p4').innerHTML = plate(card(P, { server: 'a', pos: 'fresh', target: true }), 'Bon serveur, point ciblé.') + plate(card(P, { server: 'b', pos: 'fresh' }), 'Autre serveur.')
+  + plate(card(P, { server: 'c', pos: 'fresh' }), 'Même nom de serveur, mais numéro interne différent (V4).') + plate(card(P, { server: 'none', pos: 'none' }), 'Pas en jeu : aucune comparaison. Un point sans serveur n\'affiche pas ce bloc.');
+document.getElementById('p5').innerHTML = plate(form({ ...P, srv0: P.srv, x: PLAYER[0], y: PLAYER[1], moved: dist([P.x, P.y], PLAYER) }, { server: 'b', pos: 'fresh' }), 'Modifier, après « Déplacer à ma position ». « Annuler » remet l\'ancienne position.')
+  + plate(card(P, { server: 'a', pos: 'fresh', del: true }), 'Supprimer : la confirmation remplace les boutons.') + plate(card(P, { server: 'a', pos: 'fresh', copied: true }), 'Partager : un clic copie le texte.')
+  + `<div>${plate(importer(enc(PTS[2])), 'Coller un point : aperçu avant l\'ajout.')}${plate(importer(enc(PTS[2]).slice(0, 90)), 'Texte coupé ou qui n\'est pas un point.')}</div>`;
+function compass(head, target) {
+  let h = '<div class="compass">'; const w = 274, span = 120, px = d => w / 2 + ((d - head + 540) % 360 - 180) * w / span;
+  for (let d = Math.ceil((head - span / 2) / 5) * 5; d <= head + span / 2; d += 5) { const dd = (d + 360) % 360, x = px(dd); h += `<span class="tk" style="left:${x}px;height:${dd % 15 ? 5 : 9}px"></span>`; if (dd % 30 === 0 && x > 12 && x < w - 12) h += `<span class="lb" style="left:${x}px">${({ 0: 'N', 90: 'E', 180: 'S', 270: 'O' })[dd] || dd}</span>`; }
+  return h + `<span class="ctr"></span><span class="tgt" style="left:${px(target)}px"></span></div>`;
+}
+const dP = dist(PLAYER, [P.x, P.y]), cP = Math.round(capOf(PLAYER, [P.x, P.y]));
+const ov = (w, cap) => `<div><div class="game n c14"><div class="ov" style="right:16px;top:12px"><div class="ovtab n"><span>${fr(dP, 2)}</span><span class="u">km</span></div><div class="ovbody n"><div class="n"><div class="ovname">Polaris caché</div>${w ? '<div style="font-size:12px;color:var(--warning);margin-top:2px">Autre serveur : point sur Europe · 130, vous sur Europe · 020</div>' : ''}${compass(262, cP)}<div class="turn">${use('right')}Tourner de ${cP - 262}° à droite</div><div class="ovgrid"><span class="k">Cap cible</span><span class="v">${cP}°</span><span class="k">Dénivelé</span><span class="v">+${P.alt - PALT} m</span></div><div class="ovage">Position lue à l'écran</div></div></div></div></div><p class="cap" style="margin:8px 4px">${cap}</p></div>`;
+document.getElementById('p6').innerHTML = ov(false, 'Bon serveur, pas en jeu, ou point sans serveur : overlay inchangé.') + ov(true, 'Autre serveur, ou numéro différent : une ligne en plus, le guidage continue.');
+document.getElementById('ex').textContent = enc(P); document.getElementById('exlen').textContent = enc(P).length;
+draw();
+</script>
+</body>
+</html>

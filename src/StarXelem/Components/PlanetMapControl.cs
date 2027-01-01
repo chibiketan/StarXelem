@@ -8,7 +8,9 @@ using Avalonia.Threading;
 using SkiaSharp;
 using StarXelem.Components.PlanetMap;
 using StarXelem.Extensions;
+using StarXelem.Services.Planet;
 using StarXelem.Services.Planet.Map;
+using StarXelem.Services.Planet.Points;
 using StarXelem.Services.Position;
 
 namespace StarXelem.Components;
@@ -63,6 +65,18 @@ public sealed partial class PlanetMapControl : Control
     public static readonly StyledProperty<PlanetTerrainStyle> TerrainProperty =
         AvaloniaProperty.Register<PlanetMapControl, PlanetTerrainStyle>(nameof(Terrain), PlanetTerrainStyle.Empty);
 
+    public static readonly StyledProperty<IReadOnlyList<PlanetUserPoint>?> PointsProperty =
+        AvaloniaProperty.Register<PlanetMapControl, IReadOnlyList<PlanetUserPoint>?>(nameof(Points));
+
+    public static readonly StyledProperty<PlanetMapTarget?> SelectedProperty =
+        AvaloniaProperty.Register<PlanetMapControl, PlanetMapTarget?>(nameof(Selected));
+
+    public static readonly StyledProperty<PlanetUserPoint?> DraftProperty =
+        AvaloniaProperty.Register<PlanetMapControl, PlanetUserPoint?>(nameof(Draft));
+
+    public static readonly StyledProperty<bool> IsPickingProperty =
+        AvaloniaProperty.Register<PlanetMapControl, bool>(nameof(IsPicking));
+
     private readonly PlanetMapGrid _grid = new();
     private readonly PlanetMapMarkLayer _markLayer = new();
     private readonly PlanetMapOverlayLayer _overlayLayer;
@@ -79,6 +93,7 @@ public sealed partial class PlanetMapControl : Control
     private bool _followWholePlanet = true;
     private bool _redrawPosted;
     private int _lastVisibleCount = -1;
+    private double _lastScale;
 
     /// <summary>Amas déjà demandés par <see cref="RocksRequested"/>.</summary>
     private readonly HashSet<PlanetMapCellKey> _requestedRocks = [];
@@ -86,7 +101,7 @@ public sealed partial class PlanetMapControl : Control
     static PlanetMapControl()
     {
         AffectsRender<PlanetMapControl>(TilesProperty, PlacesProperty, MarksProperty, ShowHubsProperty, ShowHiddenPlacesProperty, ShowNoSheetPlacesProperty,
-            TargetProperty, PlayerProperty, TrailProperty, RocksProperty, ApplyRuleProperty, TerrainProperty);
+            TargetProperty, PlayerProperty, TrailProperty, RocksProperty, ApplyRuleProperty, TerrainProperty, PointsProperty, SelectedProperty, DraftProperty);
         FocusableProperty.OverrideDefaultValue<PlanetMapControl>(true);
         ClipToBoundsProperty.OverrideDefaultValue<PlanetMapControl>(true);
     }
@@ -192,14 +207,51 @@ public sealed partial class PlanetMapControl : Control
         set => SetValue(TerrainProperty, value);
     }
 
+    /// <summary>Points de l'utilisateur à dessiner.</summary>
+    public IReadOnlyList<PlanetUserPoint>? Points
+    {
+        get => GetValue(PointsProperty);
+        set => SetValue(PointsProperty, value);
+    }
+
+    /// <summary>Amas, lieu ou point dont la fiche est ouverte : anneau blanc (l'anneau or est celui de la cible).</summary>
+    public PlanetMapTarget? Selected
+    {
+        get => GetValue(SelectedProperty);
+        set => SetValue(SelectedProperty, value);
+    }
+
+    /// <summary>Point en cours de saisie, dessiné en pointillé.</summary>
+    public PlanetUserPoint? Draft
+    {
+        get => GetValue(DraftProperty);
+        set => SetValue(DraftProperty, value);
+    }
+
+    /// <summary>Un clic choisit un endroit (<see cref="PlaceClicked"/>) au lieu d'un amas ou d'un lieu.</summary>
+    public bool IsPicking
+    {
+        get => GetValue(IsPickingProperty);
+        set => SetValue(IsPickingProperty, value);
+    }
+
     /// <summary>Nom affiché d'un minerai à partir de sa clé (infobulle des amas).</summary>
     public Func<string, string>? MineralLabel { get; set; }
 
     /// <summary>Amas de la vue dont il faut calculer les rochers (vue de moins de <see cref="PlanetMapGrid.MaxWidth"/> m de large).</summary>
     public event EventHandler<IReadOnlyList<PlanetMapCluster>>? RocksRequested;
 
-    /// <summary>Clic sans déplacement : l'amas (<see cref="PlanetMapMark"/>) ou le lieu (<see cref="PlanetMapPlace"/>) sous la souris, ou null.</summary>
+    /// <summary>
+    /// Clic sans déplacement : le point (<see cref="PlanetUserPoint"/>), l'amas (<see cref="PlanetMapMark"/>) ou le lieu (<see cref="PlanetMapPlace"/>) sous la
+    /// souris, ou null.
+    /// </summary>
     public event EventHandler<object?>? ItemClicked;
+
+    /// <summary>Clic pendant <see cref="IsPicking"/> : direction du point visé, et taille d'un pixel en mètres.</summary>
+    public event EventHandler<(UnitVector Direction, double MetersPerPixel)>? PlaceClicked;
+
+    /// <summary>Taille d'un pixel en mètres, après chaque image où elle change.</summary>
+    public event EventHandler<double>? ScaleChanged;
 
     /// <summary>Nombre d'amas dans la vue, après chaque image où il change.</summary>
     public event EventHandler<int>? VisibleCountChanged;
@@ -251,6 +303,15 @@ public sealed partial class PlanetMapControl : Control
             // largeur nulle : garder le zoom, sans dépasser 60 km pour voir les amas
             _view.CenterOn(request.Latitude, request.Longitude, request.WidthMeters > 0 ? request.WidthMeters : Math.Min(_view.ViewWidthMeters, 60_000));
             InvalidateVisual();
+        }
+        else if (change.Property == IsPickingProperty)
+        {
+            Cursor = DefaultCursor;
+            if (IsPicking)
+            {
+                // le clavier suit la carte : Échap abandonne le placement
+                Focus();
+            }
         }
         else if (change.Property == RocksProperty && change.NewValue is null)
         {
@@ -307,13 +368,16 @@ public sealed partial class PlanetMapControl : Control
             _imageState = state;
             RequestRocks();
             ReportVisibleCount();
+            ReportScale();
         }
         // rectangle source en pixels : sans lui, une capture (RenderTargetBitmap à 96 ppp) collait l'image pixel pour pixel, agrandie de l'échelle de l'écran
         context.DrawImage(_bitmap, new Rect(0, 0, size.Width, size.Height), new Rect(0, 0, w, h));
         _markLayer.DrawLabels(context, this.FindBrush("Sx.OnAccentBrush"), PlanetMapOverlayLayer.Typeface(FontWeight.Bold));
         _overlayLayer.DrawPlaces(context);
+        _overlayLayer.DrawPoints(context);
+        _overlayLayer.DrawSelected(context, _markLayer);
         _overlayLayer.DrawTrailAndPlayer(context);
-        _overlayLayer.DrawTarget(context);
+        _overlayLayer.DrawTarget(context, _markLayer);
         DrawHover(context);
         _overlayLayer.DrawInfo(context, _cursor);
         _overlayLayer.DrawTerrainInfo(context, _cursor);
@@ -369,6 +433,16 @@ public sealed partial class PlanetMapControl : Control
             // après le dessin : un changement de liaison pendant le rendu est refusé par Avalonia
             _lastVisibleCount = visible;
             Dispatcher.UIThread.Post(() => VisibleCountChanged?.Invoke(this, visible), DispatcherPriority.Background);
+        }
+    }
+
+    private void ReportScale()
+    {
+        var scale = _view.MetersPerPixel;
+        if (!scale.Equals(_lastScale))
+        {
+            _lastScale = scale;
+            Dispatcher.UIThread.Post(() => ScaleChanged?.Invoke(this, scale), DispatcherPriority.Background);
         }
     }
 

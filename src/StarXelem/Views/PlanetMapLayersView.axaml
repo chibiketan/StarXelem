@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:StarXelem.ViewModels"
              xmlns:comp="clr-namespace:StarXelem.Components"
+             xmlns:views="clr-namespace:StarXelem.Views"
              mc:Ignorable="d" d:DesignWidth="560" d:DesignHeight="600"
              x:DataType="vm:PlanetMapLayersViewModel"
              x:Class="StarXelem.Views.PlanetMapLayersView">
@@ -58,58 +59,69 @@
         </Style>
     </UserControl.Styles>
 
-    <comp:NotchedBorder CutSize="14" Background="{DynamicResource Sx.OverlaySurfaceBrush}" Padding="16,14" Width="560"
+    <comp:NotchedBorder CutSize="14" Background="{DynamicResource Sx.OverlaySurfaceBrush}" Padding="16,14"
                         HorizontalAlignment="Right" IsVisible="{Binding IsOpen}">
-        <StackPanel Spacing="4">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Classes="pm-t16" Text="Couches" />
-                <Button Grid.Column="1" Classes="sx-link" Padding="0" Foreground="{DynamicResource Sx.SecondaryBrush}" FontSize="12"
-                        Content="Tout décocher" Command="{Binding UncheckAllCommand}" />
-            </Grid>
-            <Grid ColumnDefinitions="*,18,*">
-                <ItemsControl ItemsSource="{Binding LayerGroupsLeft}" ItemTemplate="{StaticResource Pm.LayerGroup}" />
-                <StackPanel Grid.Column="2">
-                    <ItemsControl ItemsSource="{Binding LayerGroupsRight}" ItemTemplate="{StaticResource Pm.LayerGroup}" />
-                    <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding PlacesGroupChecked}">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="pm-lay-text grp" Text="Lieux" />
-                            <TextBlock Grid.Column="1" Classes="sx-count" Text="3" />
-                        </Grid>
-                    </CheckBox>
-                    <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding ShowHubs}">
-                        <Grid ColumnDefinitions="16,*,Auto">
-                            <Ellipse Width="9" Height="9" Stroke="{DynamicResource Sx.InfoBrush}" StrokeThickness="1.5" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Classes="pm-lay-text" Text="Hubs de la mobiGlas" />
-                            <TextBlock Grid.Column="2" Classes="sx-count" Text="{Binding HubCount}" />
-                        </Grid>
-                    </CheckBox>
-                    <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding ShowHiddenPlaces}">
-                        <Grid ColumnDefinitions="16,*,Auto">
-                            <Rectangle Width="8" Height="8" Stroke="{DynamicResource Sx.MutedBrush}" StrokeThickness="1.3" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Classes="pm-lay-text" Text="Lieux cachés" />
-                            <TextBlock Grid.Column="2" Classes="sx-count" Text="{Binding HiddenCount}" />
-                        </Grid>
-                    </CheckBox>
-                    <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding ShowNoSheetPlaces}">
-                        <Grid ColumnDefinitions="16,*,Auto">
-                            <Rectangle Width="8" Height="8" Stroke="{DynamicResource Sx.MutedBrush}" StrokeThickness="1.3"
-                                       StrokeDashArray="2,2" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Classes="pm-lay-text" Text="Lieux sans fiche" />
-                            <TextBlock Grid.Column="2" Classes="sx-count" Text="{Binding NoSheetCount}" />
-                        </Grid>
-                    </CheckBox>
-                    <TextBlock Classes="pm-vp" Margin="0,2,0,0" Text="Lieux cachés et sans fiche : en vue de moins de 200 km." />
-                </StackPanel>
-            </Grid>
-            <Border Height="1" Background="{DynamicResource Sx.LineBrush}" Margin="0,8,0,4" />
-            <TextBlock Classes="pm-cap" IsVisible="{Binding !Compute.HasComputedFooter}" Text="Aucun rocher calculé pour l'instant." />
-            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Compute.HasComputedFooter}">
-                <TextBlock Classes="pm-cap" VerticalAlignment="Center" Text="{Binding Compute.ComputedFooter}" />
-                <Button Grid.Column="1" Classes="sx small" Margin="12,0,0,0" Command="{Binding RecomputeCommand}" IsEnabled="{Binding Compute.CanStart}"
-                        ToolTip.Tip="Refaire le calcul de tous les minerais (une à quelques minutes selon le PC)">
-                    <comp:IconLabel Icon="{StaticResource Pm.RefreshIcon}" Text="Recalculer" Spacing="7" />
-                </Button>
-            </Grid>
-        </StackPanel>
+        <Panel>
+            <views:PlanetMapPointListView DataContext="{Binding Points}" Width="288" IsVisible="{Binding IsListPage}" />
+            <StackPanel Spacing="4" Width="528" IsVisible="{Binding !Points.IsListPage}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="pm-t16" Text="Couches" />
+                    <Button Grid.Column="1" Classes="sx-link" Padding="0" Foreground="{DynamicResource Sx.SecondaryBrush}" FontSize="12"
+                            Content="Tout décocher" Command="{Binding UncheckAllCommand}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,18,*">
+                    <ItemsControl ItemsSource="{Binding LayerGroupsLeft}" ItemTemplate="{StaticResource Pm.LayerGroup}" />
+                    <StackPanel Grid.Column="2">
+                        <ItemsControl ItemsSource="{Binding LayerGroupsRight}" ItemTemplate="{StaticResource Pm.LayerGroup}" />
+                        <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding PlacesGroupChecked}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="pm-lay-text grp" Text="Lieux" />
+                                <TextBlock Grid.Column="1" Classes="sx-count" Text="3" />
+                            </Grid>
+                        </CheckBox>
+                        <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding ShowHubs}">
+                            <Grid ColumnDefinitions="16,*,Auto">
+                                <Ellipse Width="9" Height="9" Stroke="{DynamicResource Sx.InfoBrush}" StrokeThickness="1.5" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Classes="pm-lay-text" Text="Hubs de la mobiGlas" />
+                                <TextBlock Grid.Column="2" Classes="sx-count" Text="{Binding HubCount}" />
+                            </Grid>
+                        </CheckBox>
+                        <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding ShowHiddenPlaces}">
+                            <Grid ColumnDefinitions="16,*,Auto">
+                                <Rectangle Width="8" Height="8" Stroke="{DynamicResource Sx.MutedBrush}" StrokeThickness="1.3" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Classes="pm-lay-text" Text="Lieux cachés" />
+                                <TextBlock Grid.Column="2" Classes="sx-count" Text="{Binding HiddenCount}" />
+                            </Grid>
+                        </CheckBox>
+                        <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding ShowNoSheetPlaces}">
+                            <Grid ColumnDefinitions="16,*,Auto">
+                                <Rectangle Width="8" Height="8" Stroke="{DynamicResource Sx.MutedBrush}" StrokeThickness="1.3"
+                                           StrokeDashArray="2,2" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Classes="pm-lay-text" Text="Lieux sans fiche" />
+                                <TextBlock Grid.Column="2" Classes="sx-count" Text="{Binding NoSheetCount}" />
+                            </Grid>
+                        </CheckBox>
+                        <TextBlock Classes="pm-vp" Margin="0,2,0,0" Text="Lieux cachés et sans fiche : en vue de moins de 200 km." />
+                        <CheckBox Classes="sx-muted pm-lay" IsChecked="{Binding Points.IsShown}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="pm-lay-text grp" Text="Mes points" />
+                                <TextBlock Grid.Column="1" Classes="sx-count" Text="{Binding Points.Count}" />
+                            </Grid>
+                        </CheckBox>
+                        <Button Classes="sx-link" Padding="0" MinHeight="26" Margin="28,0,0,0" HorizontalAlignment="Left" FontSize="12"
+                                Foreground="{DynamicResource Sx.AccentBrush}" Content="Voir la liste ›" Command="{Binding Points.OpenListCommand}" />
+                    </StackPanel>
+                </Grid>
+                <Border Height="1" Background="{DynamicResource Sx.LineBrush}" Margin="0,8,0,4" />
+                <TextBlock Classes="pm-cap" IsVisible="{Binding !Compute.HasComputedFooter}" Text="Aucun rocher calculé pour l'instant." />
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Compute.HasComputedFooter}">
+                    <TextBlock Classes="pm-cap" VerticalAlignment="Center" Text="{Binding Compute.ComputedFooter}" />
+                    <Button Grid.Column="1" Classes="sx small" Margin="12,0,0,0" Command="{Binding RecomputeCommand}" IsEnabled="{Binding Compute.CanStart}"
+                            ToolTip.Tip="Refaire le calcul de tous les minerais (une à quelques minutes selon le PC)">
+                        <comp:IconLabel Icon="{StaticResource Pm.RefreshIcon}" Text="Recalculer" Spacing="7" />
+                    </Button>
+                </Grid>
+            </StackPanel>
+        </Panel>
     </comp:NotchedBorder>
 </UserControl>

@@ -1,4 +1,5 @@
 using StarXelem.Services.Planet.Map;
+using StarXelem.Services.Planet.Points;
 using StarXelem.Services.Position;
 using StarXelem.Services.Position.Screen;
 
@@ -36,9 +37,10 @@ public sealed record ScreenReadInfo(TimeSpan Interval, ScreenReadStatus Status)
 /// <param name="Turn">Angle à tourner, de −180 à 180° (positif vers la droite) ; nul sans cap du vaisseau.</param>
 /// <param name="IsEstimated">Distance, cap de la cible et dénivelé estimés avec la vitesse du vaisseau, depuis le dernier relevé.</param>
 /// <param name="TravelledText">Distance parcourue depuis le dernier relevé, vide sans estimation ou si l'écran vient d'être lu.</param>
+/// <param name="ServerWarning">La cible est un point d'un autre serveur ; vide sinon.</param>
 public sealed record PlanetOverlayState(
     PlanetOverlayKind Kind, string TabValue, string TabUnit, string Name, double? TargetHeading, double? VehicleHeading, double? Turn,
-    string TurnText, string ElevationText, string Note, bool IsEstimated = false, string TravelledText = "")
+    string TurnText, string ElevationText, string Note, bool IsEstimated = false, string TravelledText = "", string ServerWarning = "")
 {
     /// <summary>Distance parcourue, en mètres, à partir de laquelle les valeurs sont marquées « estimées ».</summary>
     private const double EstimatedFrom = 1;
@@ -53,19 +55,21 @@ public sealed record PlanetOverlayState(
     public bool IsAhead => Turn is { } turn && IsAheadAt(turn);
 
     public static PlanetOverlayState Build(PlanetMapTarget? target, PlayerPosition? player, double? vehicleHeading, DateTime utcNow, bool isListening,
-        PositionEstimate? estimate = null, ScreenReadInfo? screen = null)
+        PositionEstimate? estimate = null, ScreenReadInfo? screen = null, string? currentServer = null)
     {
         if (target is null)
         {
             return new PlanetOverlayState(PlanetOverlayKind.NoTarget, "Aucune cible", "", "", null, null, null, "", "",
-                "Choisissez un amas ou un lieu sur la carte de Nyx I, puis « Cibler ».");
+                "Choisissez un amas, un lieu ou un de vos points sur la carte de Nyx I, puis « Cibler ».");
         }
+        var serverWarning = PlanetServer.OverlayWarning(target.UserPoint?.Server, currentServer);
         if (player is null)
         {
             return new PlanetOverlayState(PlanetOverlayKind.Waiting, "En attente", "", target.Name, null, null, null, "", "",
                 screen is not null ? ScreenHint(screen.Status)
                 : isListening ? "Tapez /showlocation dans le chat, puis copiez la réponse."
-                : "Écoute de /showlocation arrêtée : relancez-la depuis la carte.");
+                : "Écoute de /showlocation arrêtée : relancez-la depuis la carte.",
+                ServerWarning: serverWarning);
         }
 
         if (estimate is not null && !ReferenceEquals(estimate.Origin, player))
@@ -97,7 +101,7 @@ public sealed record PlanetOverlayState(
         var travelled = estimate is not null && !isFresh ? PlanetMapFormat.Distance(estimate.Travelled, isEstimated: true) : "";
         return new PlanetOverlayState(isOld ? PlanetOverlayKind.OldPosition : PlanetOverlayKind.Guiding, value, unit, target.Name, cap, vehicleHeading, turn,
             turn is { } t ? TurnLabel(t) : "",
-            PlanetMapFormat.AltitudeGap(dz), note, isEstimated, travelled);
+            PlanetMapFormat.AltitudeGap(dz), note, isEstimated, travelled, serverWarning);
     }
 
     private enum NoteKind

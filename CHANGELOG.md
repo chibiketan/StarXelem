@@ -3,6 +3,13 @@ Version SC : 5.0.0
 
 ### Ajouté
 - Carte de Nyx I : bouton « Terrain », qui colore la carte par écosystème, géologie ou sol, et affiche de près les étiquettes de biome (roches éparses, champ de rochers, eau stagnante, trop sec pour l'herbe)
+- Carte de Nyx I : bouton « Ajouter un point », pour enregistrer un endroit (à ta position ou d'un clic sur la carte) avec un nom, une icône, une couleur, une note et le serveur si tu veux, puis y revenir avec l'overlay
+- Un avertissement s'affiche si le point vient d'un autre serveur que le tien
+- Tes points s'affichent, se masquent et se retrouvent dans « Couches » et la recherche ; ils se partagent par un texte à copier
+- Carte de Nyx I : l'amas, le lieu ou le point dont la fiche est ouverte est entouré d'un anneau blanc, et un bouton centre la carte dessus
+
+### Modifié
+- Carte de Nyx I : l'onglet « Amas » s'appelle maintenant « Fiche »
 
 ### Corrigé
 - Carte de Nyx I : StarXelem ne plante plus quand on choisit un lieu dans la recherche

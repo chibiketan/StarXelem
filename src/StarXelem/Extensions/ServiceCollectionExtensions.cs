@@ -9,6 +9,7 @@ using StarXelem.Services.LocationService;
 using StarXelem.Services.Mining;
 using StarXelem.Services.Planet.Map;
 using StarXelem.Services.Planet.Overlay;
+using StarXelem.Services.Planet.Points;
 using StarXelem.Services.ShipLoadout;
 using StarXelem.Services.Mining;
 using StarXelem.Services.Position;
@@ -78,6 +79,7 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<IScreenPositionService, DesignScreenPositionService>();
             services.AddSingleton<IPlanetMapDataService, DesignPlanetMapDataService>();
             services.AddSingleton<IPlanetMapStore, DesignPlanetMapStore>();
+            services.AddSingleton<IPlanetUserPointStore, DesignPlanetUserPointStore>();
             services.AddSingleton<IPlanetRockComputeService, DesignPlanetRockComputeService>();
             services.AddSingleton<IGameTelemetryProfileService, DesignGameTelemetryProfileService>();
             services.AddSingleton<ITelemetryStreamService, DesignTelemetryStreamService>();
@@ -116,6 +118,9 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<IPlanetMapStore>(sp => AppConfig.MapDatabasePath is { } mapDb
                 ? new PlanetMapStore(sp.GetRequiredService<ILogger<PlanetMapStore>>(), mapDb)
                 : new PlanetMapStore(sp.GetRequiredService<ILogger<PlanetMapStore>>()));
+            services.AddSingleton<IPlanetUserPointStore>(sp => AppConfig.MapPointsPath is { } mapPoints
+                ? new PlanetUserPointStore(sp.GetRequiredService<ILogger<PlanetUserPointStore>>(), mapPoints)
+                : new PlanetUserPointStore(sp.GetRequiredService<ILogger<PlanetUserPointStore>>()));
             services.AddSingleton<IPlanetRockComputeService, PlanetRockComputeService>();
             // Overlay de la carte : le cap et la vitesse du vaisseau viennent de la télémétrie locale du jeu, quand le joueur l'a activée
             services.AddSingleton<IGameTelemetryProfileService, GameTelemetryProfileService>();
@@ -128,6 +133,7 @@ public static class ServiceCollectionExtensions
 
         // Les services indépendants du mode design
         services.AddSingleton<IPlanetTargetService, PlanetTargetService>();
+        services.AddSingleton<ICurrentServerService, CurrentServerService>();
         services.AddSingleton(sp => new PlayerPositionEstimator(sp.GetRequiredService<IPlayerPositionService>(), sp.GetRequiredService<IVehicleMotionService>()));
         services.AddSingleton<IBlueprintMappingService, BlueprintMappingService>();
         services.AddSingleton<IMissionMappingService, MissionMappingService>();

@@ -9,7 +9,11 @@
              x:Class="StarXelem.Views.PlanetMapSelectionView">
     <UserControl.Resources>
         <StreamGeometry x:Key="Pm.TargetIcon">M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM12 1v4M12 19v4M1 12h4M19 12h4</StreamGeometry>
+        <StreamGeometry x:Key="Pm.CenterIcon">M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4z</StreamGeometry>
         <StreamGeometry x:Key="Pm.CopyIcon">M9 9h11v11H9zM5 15H4V4h11v1</StreamGeometry>
+        <StreamGeometry x:Key="Pm.ShareIcon">M12 15V3M8 7l4-4 4 4M5 12v9h14v-9</StreamGeometry>
+        <StreamGeometry x:Key="Pm.EditIcon">M4 20l1-5L16 4l4 4L9 19zM14 6l4 4</StreamGeometry>
+        <StreamGeometry x:Key="Pm.TrashIcon">M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6</StreamGeometry>
         <StreamGeometry x:Key="Pm.PinIcon">M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12zM12 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4z</StreamGeometry>
     </UserControl.Resources>
 
@@ -19,6 +23,15 @@
             <Setter Property="CutSize" Value="10" />
             <Setter Property="Background" Value="{DynamicResource Sx.ReliefBrush}" />
             <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="Button.sx.pm-square.wide">
+            <Setter Property="Width" Value="44" />
+        </Style>
+        <Style Selector="Button.sx.pm-danger">
+            <Setter Property="Foreground" Value="{DynamicResource Sx.DangerBrush}" />
+        </Style>
+        <Style Selector="Button.sx.pm-danger Path.pm-icon">
+            <Setter Property="Stroke" Value="{DynamicResource Sx.DangerBrush}" />
         </Style>
         <Style Selector="TextBlock.pm-val">
             <Setter Property="FontSize" Value="20" />
@@ -47,11 +60,21 @@
     <ScrollViewer>
         <Panel Margin="20,16">
             <TextBlock Classes="pm-cap" IsVisible="{Binding HasNothingSelected}"
-                       Text="Cliquez sur un amas ou sur un lieu de la carte pour afficher sa fiche." />
+                       Text="Cliquez sur un amas, un lieu ou un de vos points pour afficher sa fiche." />
             <StackPanel IsVisible="{Binding !HasNothingSelected}">
-                <TextBlock Classes="pm-cap" Text="{Binding CardCaption}" />
-                <TextBlock FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Sx.TextBrush}" Margin="0,2,0,8"
-                           TextWrapping="Wrap" Text="{Binding CardTitle}" />
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <comp:PlanetPointTile Width="34" Height="34" Margin="0,0,10,0" CutSize="9" IconSize="20" Icon="{Binding PointCard.Icon}" Stroke="{Binding PointCard.Brush}"
+                                          Background="{DynamicResource Sx.ReliefBrush}" VerticalAlignment="Center" IsVisible="{Binding HasPoint}" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Classes="pm-cap" Text="{Binding CardCaption}" />
+                        <TextBlock FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Sx.TextBrush}" Margin="0,2,0,8"
+                                   TextWrapping="Wrap" Text="{Binding CardTitle}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="sx small pm-square" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding CenterCommand}"
+                            ToolTip.Tip="Centrer la carte ici" AutomationProperties.Name="Centrer la carte ici">
+                        <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.CenterIcon}" /></Viewbox>
+                    </Button>
+                </Grid>
                 <WrapPanel IsVisible="{Binding HasCluster}">
                     <comp:NotchedBorder Classes="sx-badge" Classes.success="{Binding IsConfidenceStrong}" Classes.warning="{Binding IsConfidenceMedium}"
                                         Classes.danger="{Binding IsConfidenceWeak}" Margin="0,0,6,6">
@@ -64,14 +87,41 @@
                         <TextBlock Text="Prévu, non vu" />
                     </comp:NotchedBorder>
                 </WrapPanel>
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,8,0,0">
+                <!-- Suppression d'un point : la question remplace les boutons -->
+                <StackPanel Margin="0,8,0,0" Spacing="8" IsVisible="{Binding IsConfirmingDelete}">
+                    <comp:NotchedBorder Classes="pm-box danger">
+                        <TextBlock FontSize="13" Text="{Binding DeleteQuestion}" />
+                    </comp:NotchedBorder>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Button Classes="sx pm-danger" HorizontalAlignment="Stretch" Command="{Binding DeletePointCommand}">
+                            <comp:IconLabel Icon="{StaticResource Pm.TrashIcon}" Text="Supprimer" />
+                        </Button>
+                        <Button Grid.Column="1" Classes="sx" Content="Annuler" Command="{Binding CancelDeleteCommand}" />
+                    </Grid>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,8,0,0" IsVisible="{Binding !IsConfirmingDelete}">
                     <Button Classes="sx primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ToggleTargetCommand}">
                         <comp:IconLabel Icon="{StaticResource Pm.TargetIcon}" Text="{Binding TargetLabel}" />
                     </Button>
-                    <Button Grid.Column="1" Classes="sx pm-square" Click="OnCopyCoordinates" ToolTip.Tip="Copier les coordonnées">
+                    <Button Grid.Column="1" Classes="sx pm-square" Click="OnCopyCoordinates" ToolTip.Tip="Copier les coordonnées"
+                            IsVisible="{Binding !HasPoint}">
                         <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.CopyIcon}" /></Viewbox>
                     </Button>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasPoint}">
+                        <Button Classes="sx pm-square wide" Click="OnCopyPoint" ToolTip.Tip="Copier le texte à partager">
+                            <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.ShareIcon}" /></Viewbox>
+                        </Button>
+                        <Button Classes="sx pm-square wide" Command="{Binding Points.EditCommand}" CommandParameter="{Binding SelectedPoint}" ToolTip.Tip="Modifier">
+                            <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.EditIcon}" /></Viewbox>
+                        </Button>
+                        <Button Classes="sx pm-square wide" Command="{Binding AskDeleteCommand}" ToolTip.Tip="Supprimer">
+                            <Viewbox Classes="pm-icon-box"><Path Classes="pm-icon" Data="{StaticResource Pm.TrashIcon}" /></Viewbox>
+                        </Button>
+                    </StackPanel>
                 </Grid>
+                <comp:NotchedBorder Classes="pm-box success" Margin="0,8,0,0" IsVisible="{Binding IsPointCopied}">
+                    <TextBlock Text="Texte copié. Il contient le nom, la position, la note et le serveur." />
+                </comp:NotchedBorder>
 
                 <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,8,Auto" Margin="0,14,0,0">
                     <comp:NotchedBorder Classes="pm-card">
@@ -89,6 +139,16 @@
                             <TextBlock Classes="pm-val" Text="{Binding SignatureValue}" />
                             <TextBlock Classes="pm-vl" Text="Signature" />
                             <TextBlock Classes="pm-vp" Text="{Binding SignatureDetail}" />
+                        </StackPanel>
+                    </comp:NotchedBorder>
+                    <comp:NotchedBorder Grid.Column="2" Classes="pm-card" IsVisible="{Binding HasPoint}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Classes="pm-val" Text="{Binding PointCard.Altitude}" />
+                                <TextBlock Classes="pm-unit" Text="m" />
+                            </StackPanel>
+                            <TextBlock Classes="pm-vl" Text="Altitude" />
+                            <TextBlock Classes="pm-vp" Text="{Binding PointCard.Created}" />
                         </StackPanel>
                     </comp:NotchedBorder>
                     <comp:NotchedBorder Grid.Row="2" Classes="pm-card" IsVisible="{Binding HasCluster}">
@@ -133,6 +193,30 @@
                     </ItemsControl>
                     <TextBlock Classes="pm-vp" Margin="0,6,0,0" Text="{Binding OtherRuleText}" />
                     <TextBlock Classes="pm-vp" Text="SCU estimés : à l'échelle 1, × 0,57 à 1,73 (le jeu tire l'échelle de chaque rocher au hasard)." />
+                </StackPanel>
+
+                <!-- Point de l'utilisateur : note, puis serveur comparé à celui du joueur -->
+                <StackPanel IsVisible="{Binding HasPoint}">
+                    <StackPanel IsVisible="{Binding PointCard.HasNote, FallbackValue=False}">
+                        <TextBlock Classes="pm-h" Text="Note" />
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Sx.TextBrush}" Text="{Binding PointCard.Note}" />
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding PointCard.HasServer, FallbackValue=False}">
+                        <TextBlock Classes="pm-h" Text="Serveur" />
+                        <WrapPanel>
+                            <TextBlock FontSize="14" FontWeight="Medium" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Sx.TextBrush}"
+                                       Text="{Binding PointCard.ServerName}" />
+                            <comp:NotchedBorder Classes="sx-badge" Classes.success="{Binding PointCard.IsSameServer, FallbackValue=False}"
+                                                Classes.warning="{Binding PointCard.IsServerWarning, FallbackValue=False}">
+                                <TextBlock Text="{Binding PointCard.ServerBadge}" />
+                            </comp:NotchedBorder>
+                        </WrapPanel>
+                        <TextBlock Classes="sx-mono" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Sx.MutedBrush}"
+                                   Text="{Binding PointCard.ServerId}" />
+                        <comp:NotchedBorder Classes="pm-box warn" Margin="0,8,0,0" IsVisible="{Binding PointCard.HasServerMessage, FallbackValue=False}">
+                            <TextBlock Text="{Binding PointCard.ServerMessage}" />
+                        </comp:NotchedBorder>
+                    </StackPanel>
                 </StackPanel>
 
                 <TextBlock Classes="pm-h" Text="Repères" />

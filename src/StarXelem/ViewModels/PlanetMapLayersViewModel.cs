@@ -30,18 +30,23 @@ public sealed partial class PlanetMapLayersViewModel : ObservableObject
     private int _shownCount;
     private int _visibleCount;
 
-    public PlanetMapLayersViewModel(PlanetMapSession session, PlanetMapFiltersViewModel filters, PlanetMapComputeViewModel compute, IPlanetMapStore store, ILogger logger)
+    public PlanetMapLayersViewModel(PlanetMapSession session, PlanetMapFiltersViewModel filters, PlanetMapComputeViewModel compute, PlanetMapPointsViewModel points, IPlanetMapStore store,
+        ILogger logger)
     {
         _session = session;
         _filters = filters;
         _store = store;
         _logger = logger;
         Compute = compute;
+        Points = points;
         _filters.Changed += (_, _) => ScheduleRefresh();
     }
 
     /// <summary>Date du dernier calcul, affichée au pied du menu.</summary>
     public PlanetMapComputeViewModel Compute { get; }
+
+    /// <summary>« Mes points » : case, et liste à la place des couches.</summary>
+    public PlanetMapPointsViewModel Points { get; }
 
     /// <summary>Minerais de tous les groupes.</summary>
     public IEnumerable<PlanetLayerItemViewModel> Items => LayerGroups.SelectMany(g => g.Items);
@@ -77,6 +82,8 @@ public sealed partial class PlanetMapLayersViewModel : ObservableObject
     /// <summary>Le menu est ouvert.</summary>
     [ObservableProperty]
     private bool _isOpen;
+
+    partial void OnIsOpenChanged(bool value) => Points.IsListPage = false;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlacesGroupChecked))]

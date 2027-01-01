@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using StarXelem.Data;
 using StarXelem.Services.Mining;
 using StarXelem.Services.Planet.Map;
+using StarXelem.Services.Planet.Points;
 
 namespace StarXelem.ViewModels;
 
@@ -31,6 +32,10 @@ public sealed partial class PlanetMapSession : ObservableObject
     /// <summary>Lieux de la planète (les hubs sont affichés).</summary>
     [ObservableProperty]
     private IReadOnlyList<PlanetMapPlace> _places = [];
+
+    /// <summary>Points de l'utilisateur, affichés ou non.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<PlanetUserPoint> _points = [];
 
     /// <summary>Rayon de la planète, en mètres.</summary>
     [ObservableProperty]
