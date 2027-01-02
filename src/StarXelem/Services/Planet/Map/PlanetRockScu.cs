@@ -1,24 +1,36 @@
 namespace StarXelem.Services.Planet.Map;
 
 /// <summary>
-/// SCU estimés d'un rocher d'après la taille de son modèle (choix du 2026-12-21) : proportionnels au volume, donc à la taille au cube, calés sur
-/// le rocher de savrilium mesuré en jeu (9,34 m = 7,46 SCU), puis multipliés par l'échelle aléatoire inconnue, de 0,57 à 1,73.
-/// La même règle sert pour tous les minerais : la valeur est marquée « estimée ».
+/// SCU d'un rocher : ceux de son modèle à l'échelle 1, multipliés par le cube de son échelle (<see cref="PlanetRockScale"/>). Ils ne dépendent pas du
+/// minerai. Les modèles jamais mesurés en jeu sont estimés d'après leur taille au cube, calée sur le modèle de 9,34 m.
 /// </summary>
 public static class PlanetRockScu
 {
-    public const double ReferenceSize = 9.34;
-    public const double ReferenceScu = 7.46;
-    public const double ScaleMin = 0.57;
-    public const double ScaleMax = 1.73;
+    private const double ReferenceSize = 9.34;
+    private const double ReferenceScu = 6.98;
 
-    /// <summary>SCU à l'échelle 1.</summary>
-    public static double AtScaleOne(double size) => ReferenceScu * Math.Pow(size / ReferenceSize, 3);
-
-    /// <summary>Fourchette de SCU d'un rocher du modèle.</summary>
-    public static (double Min, double Max) Range(double size)
+    /// <summary>SCU à l'échelle 1, tirés des rochers mesurés en jeu (5 rochers pour le 0590, 2 pour le 1530, un seul pour les deux autres).</summary>
+    private static readonly Dictionary<string, double> Measured = new(StringComparer.OrdinalIgnoreCase)
     {
-        var s = AtScaleOne(size);
-        return (s * ScaleMin, s * ScaleMax);
+        ["rock_02_bld_a_0590"] = 1.76,
+        ["rock_02_bld_a_1050"] = ReferenceScu,
+        ["rock_02_bld_a_1290"] = 19.6,
+        ["rock_02_bld_a_1530"] = 22.56,
+    };
+
+    /// <summary>Le modèle a été mesuré en jeu : ses SCU sont calculés, pas estimés.</summary>
+    public static bool IsMeasured(string model) => Measured.ContainsKey(model);
+
+    /// <summary>SCU d'un rocher du modèle à cette échelle.</summary>
+    /// <param name="model">Nom du modèle (<see cref="PlanetGeoAsset.Name"/>).</param>
+    /// <param name="size">Taille du modèle à l'échelle 1, en mètres.</param>
+    public static double Of(string model, double size, double scale)
+    {
+        var atScaleOne = Measured.TryGetValue(model, out var scu) ? scu : ReferenceScu * Math.Pow(size / ReferenceSize, 3);
+        return atScaleOne * Math.Pow(scale, 3);
     }
+
+    /// <summary>Fourchette de SCU des rochers du modèle, quand leur échelle n'est pas calculée.</summary>
+    public static (double Min, double Max) Range(PlanetMapRockModel model) =>
+        (Of(model.Name, model.Size, PlanetRockScale.Round(model.RandomScaleMin)), Of(model.Name, model.Size, PlanetRockScale.Round(model.RandomScaleMax)));
 }

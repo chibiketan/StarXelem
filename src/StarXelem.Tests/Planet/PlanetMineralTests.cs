@@ -107,6 +107,40 @@ public class PlanetMineralTests(Nyx1Fixture fx)
         Assert.True(Gap(Near(-654880.6, -721858.1, -232583.2), -654880.6, -721858.1, -232583.2) > 1000);
     }
 
+    /// <summary>Rochers mesurés en jeu : le calcul redonne leurs SCU (à l'unité près pour celui relevé sans décimale).</summary>
+    [Theory]
+    [InlineData("savrilium", 840507.7, -70150.6, 537970.1, 90, "rock_02_bld_a_0590", 1.44, .02)]
+    [InlineData("savrilium", 840507.7, -70150.6, 537970.1, 90, "rock_02_bld_a_0590", 1.26, .02)]
+    [InlineData("savrilium", 842830.8, -75386.2, 534220.1, 60, "rock_02_bld_a_1050", 7.46, .05)]
+    [InlineData("savrilium", 842830.8, -75386.2, 534220.1, 60, "rock_02_bld_a_0590", 2.15, .02)]
+    [InlineData("savrilium", -303625.3, -240135.4, -923679.4, 2, "rock_02_bld_a_1530", 24.10, .15)]
+    [InlineData("savrilium", -971539.5, 244778.0, 66081.2, 60, "rock_02_bld_a_1530", 21, .5)]
+    [InlineData("savrilium", 483975.5, 461720.7, 748992.7, 60, "rock_02_bld_a_1290", 23.92, .15)]
+    [InlineData("titanium", -651333.3, -759392.8, 53746.2, 150, "rock_02_bld_a_0590", 1.65, .02)]
+    public void Scu_des_rochers_mesures_en_jeu(string mineral, double x, double y, double z, double radius, string model, double scu, double tolerance)
+    {
+        Assert.SkipUnless(fx.Available, fx.SkipReason);
+        var placement = new PlanetRockPlacement(fx.Terrain, fx.Catalog);
+        var (face, cx, cy) = fx.Terrain.Grid.CellAt(UnitVector.FromPosition(x, y, z));
+        var n = (int)(radius / 6) + 3;
+        var found = new List<double>();
+        foreach (var draw in PlanetMineral.FromDraws(fx.Draws, fx.Catalog).Single(m => m.Key == mineral).Draws)
+        {
+            var cells = fx.Winners.Cells.Where(c => c.Distribution == draw.Index && c.Face == face && Math.Abs(c.Cx - cx) <= n && Math.Abs(c.Cy - cy) <= n);
+            foreach (var r in placement.Place(draw, cells).Where(r => r.WithRule))
+            {
+                var p = fx.Terrain.CubeToSphere(r.Face, r.U, r.V);
+                var h = fx.Terrain.Radius + r.Altitude;
+                var asset = placement.Model(r.Model).Asset;
+                if (asset.Name == model && PlanetMath.Distance(p.X * h, p.Y * h, p.Z * h, x, y, z) <= radius)
+                {
+                    found.Add(PlanetRockScu.Of(asset.Name, asset.Size, PlanetRockScale.Of(asset, r.Seed, r.Aggregate)));
+                }
+            }
+        }
+        Assert.Contains(found, v => Math.Abs(v - scu) <= tolerance);
+    }
+
     /// <summary>Les rochers recalculés de près sont ceux des amas enregistrés, même pour l'or, qui a deux distributions.</summary>
     [Fact]
     public void Rochers_de_pres_identiques_aux_amas()
