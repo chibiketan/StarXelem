@@ -236,6 +236,7 @@ public partial class MiningTabViewModel
         return ordered
             .ThenBy(row => MiningLabels.RarityRank(row.Rock.Rarity))
             .ThenBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(row => row.Rock.IsNyx1)
             .ThenBy(row => row.Rock.Placement, StringComparer.Ordinal)
             .ThenBy(row => row.Rock.IsRcd);
     }

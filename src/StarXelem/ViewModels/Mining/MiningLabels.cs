@@ -53,9 +53,9 @@ internal static class MiningLabels
         _ => 5,
     };
 
-    /// <summary>« astéroïde légendaire », « surface rare, variante RCD ».</summary>
+    /// <summary>« astéroïde légendaire », « surface rare, variante RCD », « surface légendaire, Nyx I ».</summary>
     public static string RockDetail(MiningRock rock) =>
-        $"{Placement(rock.Placement)} {Rarity(rock.Rarity)}{(rock.IsRcd ? ", variante RCD" : string.Empty)}";
+        $"{Placement(rock.Placement)} {Rarity(rock.Rarity)}{(rock.IsRcd ? ", variante RCD" : string.Empty)}{(rock.IsNyx1 ? ", Nyx I" : string.Empty)}";
 
     public static string Difficulty(MiningDifficulty difficulty) => difficulty switch
     {

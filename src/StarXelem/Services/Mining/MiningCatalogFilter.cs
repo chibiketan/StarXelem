@@ -9,14 +9,21 @@ public static class MiningCatalogFilter
     // Groupe des rochers à miner en vaisseau
     private const string ShipMiningKind = "Ship";
 
+    // Réglages des rochers de Nyx I à miner en vaisseau. La base les range dans le groupe « Other » : on les reconnaît à leurs réglages.
+    private const string Nyx1ShipGlobals = "MiningGlobalParamsShip_v5";
+
     /// <summary>
     /// Rochers à miner en vaisseau que liste l'écran Minage : ceux qu'un preset place quelque part, et les variantes RCD (décision du 2026-12-08).
+    /// S'y ajoutent ceux de Nyx I, qu'aucun preset ne place : le jeu les calcule à partir du terrain.
     /// </summary>
     public static IEnumerable<MiningRock> ShipRocks(MiningCatalog catalog)
     {
         var placedRocks = catalog.PresetRocks.Select(presetRock => presetRock.RockId).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return catalog.Rocks.Where(rock => rock.MiningKind == ShipMiningKind && (placedRocks.Contains(rock.Id) || rock.IsRcd));
+        return catalog.Rocks.Where(rock => IsNyx1ShipRock(rock) || rock.MiningKind == ShipMiningKind && (placedRocks.Contains(rock.Id) || rock.IsRcd));
     }
+
+    private static bool IsNyx1ShipRock(MiningRock rock) =>
+        rock.IsNyx1 && string.Equals(rock.Globals.Name, Nyx1ShipGlobals, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Ressources raffinées (celles que demandent les blueprints) dont le minerai est le minerai principal d'un rocher à miner en vaisseau, sous leur

@@ -53,6 +53,11 @@ public sealed record MiningRock(
 {
     /// <summary>Élément du premier palier : le minerai principal.</summary>
     public MiningElement? MainElement => Parts.Count > 0 ? Parts[0].Element : null;
+
+    /// <summary>
+    /// Rocher propre à Nyx I. Ses réglages de minage diffèrent du reste du jeu : à difficulté égale, sa masse est 7,25 fois plus faible.
+    /// </summary>
+    public bool IsNyx1 => MineralSignatureSelection.IsNyx1Rock(TechnicalName);
 }
 
 public enum MiningStat

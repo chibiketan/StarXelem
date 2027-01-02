@@ -1,3 +1,9 @@
+## [0.5.2]
+Version SC : 5.0.0
+
+### Ajouté
+- Écran Minage : les 14 rochers de vaisseau de Nyx I, signalés par « Nyx I ». Ils ont leurs propres réglages dans le jeu : à difficulté égale, leur masse est environ 7 fois plus faible que dans l'espace
+
 ## [0.5.1]
 Version SC : 5.0.0
 

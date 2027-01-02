@@ -26,7 +26,7 @@ internal static class MiningSearchCheck
         var mass = Option(args, "--mass=") is { } massText ? float.Parse(massText, CultureInfo.InvariantCulture) : (float?)null;
         var operators = Option(args, "--operators=") is { } operatorsText ? int.Parse(operatorsText, CultureInfo.InvariantCulture) : 3;
 
-        var shipRocks = catalog.Rocks.Where(rock => rock.MiningKind == "Ship").ToList();
+        var shipRocks = MiningCatalogFilter.ShipRocks(catalog).ToList();
         var rocks = rockFilter != null
             ? shipRocks.Where(rock => rock.Name.Contains(rockFilter, StringComparison.OrdinalIgnoreCase)
                                       || rock.TechnicalName.Contains(rockFilter, StringComparison.OrdinalIgnoreCase)).Take(3).ToList()

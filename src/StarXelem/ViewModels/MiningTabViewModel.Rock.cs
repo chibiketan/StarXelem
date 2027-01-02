@@ -64,6 +64,7 @@ public partial class MiningTabViewModel
     {
         var rocks = MiningCatalogFilter.ShipRocks(_catalog)
             .OrderBy(rock => rock.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(rock => rock.IsNyx1)
             .ThenBy(rock => rock.Placement, StringComparer.Ordinal)
             .ThenBy(rock => MiningLabels.RarityRank(rock.Rarity))
             .ThenBy(rock => rock.IsRcd)
@@ -310,7 +311,9 @@ public partial class MiningTabViewModel
         MinutesValue = result.Minutes is { } minutes ? MiningLabels.Number(minutes, minutes >= 10 ? 0 : 1) : "—";
         var effective = result.NetCharge + rock.Globals.DecayPerMass * mass;
         NetChargeValue = (result.NetCharge >= 0 ? "+" : "−") + MiningLabels.Number(Math.Abs(result.NetCharge)) + " /s";
-        NetChargeBreakdown = $"Charge nette : {MiningLabels.Number(effective)} − {MiningLabels.Number(rock.Globals.DecayPerMass, 1)} × {MiningLabels.Mass(mass)}";
+        // 0,2 par unité de masse, mais 1,45 sur Nyx I
+        var decayText = rock.Globals.DecayPerMass.ToString("0.0#", MiningLabels.French);
+        NetChargeBreakdown = $"Charge nette : {MiningLabels.Number(effective)} − {decayText} × {MiningLabels.Mass(mass)}";
         (ScaleIndex, ScalePosition) = ScaleOf(result);
         DifficultyHint = result.Minutes is null
             ? "La charge nette est négative : la jauge ne se remplit pas."

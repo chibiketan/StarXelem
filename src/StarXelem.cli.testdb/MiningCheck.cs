@@ -5,7 +5,7 @@ using StarXelem.Services.Mining;
 namespace StarXelem.Cli.TestDb;
 
 /// <summary>
-/// <c>--mining-check</c> : refait avec <see cref="MiningCalculator"/> les deux captures du HUD (Prospector, Helix I, deux Rieger-C3)
+/// <c>--mining-check</c> : refait avec <see cref="MiningCalculator"/> les captures du HUD (Prospector, Helix I, deux Rieger-C3)
 /// à partir de la base existante, sans ouvrir le p4k ni reconstruire la base.
 /// </summary>
 internal static class MiningCheck
@@ -31,6 +31,13 @@ internal static class MiningCheck
         new("Bexalite", "MineableRock_AsteroidRare_Bexalite",
             [("Bexalite_Raw", 6.05f), ("Bexalite_Raw", 65.94f), ("Gold_Ore", 2.10f), ("Borase_Ore", 3.76f)], 28886f, null,
             35.07f, 56, 39, 435.29f),
+        // Captures du 2027-01-01 sur Nyx I : même volume, compositions différentes
+        new("Savrilium de Nyx I, 4 827 kg", "MineableRock_SurfaceLegendary_Savrilium_v5",
+            [("Savrilium_Ore", 14.83f), ("Savrilium_Ore", 60.75f), ("Gold_Ore", 7.97f)], 4827f, null, 23.92f, null, 57, 355.58f),
+        new("Savrilium de Nyx I, 3 388 kg", "MineableRock_SurfaceLegendary_Savrilium_v5",
+            [("Savrilium_Ore", 12.51f), ("Savrilium_Ore", 34.93f), ("Gold_Ore", 9.19f)], 3388f, null, 23.92f, null, 47, 233.44f),
+        new("Savrilium de Nyx I, 4 118 kg", "MineableRock_SurfaceLegendary_Savrilium_v5",
+            [("Savrilium_Ore", 15.24f), ("Savrilium_Ore", 48.91f), ("Gold_Ore", 6.30f)], 4118f, null, 23.92f, null, 53, 300.68f),
     ];
 
     private const string Laser = "Mining_Laser_THCN_Helix_S1";
@@ -65,7 +72,7 @@ internal static class MiningCheck
         }
 
         Console.WriteLine();
-        Console.WriteLine(failures == 0 ? "Les deux captures sont reproduites." : $"{failures} écart(s) avec les captures.");
+        Console.WriteLine(failures == 0 ? "Toutes les captures sont reproduites." : $"{failures} écart(s) avec les captures.");
         return failures == 0 ? 0 : 1;
     }
 
