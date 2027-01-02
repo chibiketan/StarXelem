@@ -18,6 +18,14 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
+        <!-- Carte « Pente » : toute la largeur quand l'amas n'a pas de SCU -->
+        <Style Selector="comp|NotchedBorder.pm-slope">
+            <Setter Property="Grid.Column" Value="2" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-slope.wide">
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.ColumnSpan" Value="3" />
+        </Style>
         <!-- Cartes de la fiche d'un amas -->
         <Style Selector="comp|NotchedBorder.pm-card">
             <Setter Property="CutSize" Value="10" />
@@ -148,7 +156,7 @@
                             <TextBlock Classes="pm-vp" Text="{Binding PointCard.Created}" />
                         </StackPanel>
                     </comp:NotchedBorder>
-                    <comp:NotchedBorder Grid.Row="2" Classes="pm-card" IsVisible="{Binding HasCluster}">
+                    <comp:NotchedBorder Grid.Row="2" Classes="pm-card" IsVisible="{Binding HasClusterScu}">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Classes="pm-val" Text="{Binding ScuValue}" />
@@ -158,7 +166,7 @@
                             <TextBlock Classes="pm-vp" Text="Somme des rochers" />
                         </StackPanel>
                     </comp:NotchedBorder>
-                    <comp:NotchedBorder Grid.Row="2" Grid.Column="2" Classes="pm-card" IsVisible="{Binding HasCluster}">
+                    <comp:NotchedBorder Grid.Row="2" Classes="pm-card pm-slope" Classes.wide="{Binding !HasScu}" IsVisible="{Binding HasCluster}">
                         <StackPanel>
                             <TextBlock Classes="pm-val" Text="{Binding SlopeValue}" />
                             <TextBlock Classes="pm-vl" Text="Pente" />
@@ -169,7 +177,7 @@
 
                 <StackPanel IsVisible="{Binding HasCluster}">
                     <TextBlock Classes="pm-h" Text="Rochers" />
-                    <Grid ColumnDefinitions="58,*,Auto">
+                    <Grid ColumnDefinitions="58,*,Auto" IsVisible="{Binding HasScu}">
                         <TextBlock Classes="pm-vp" Text="Nombre" />
                         <TextBlock Grid.Column="1" Classes="pm-vp" Text="Taille" />
                         <TextBlock Grid.Column="2" Classes="pm-vp" Text="SCU par rocher" />

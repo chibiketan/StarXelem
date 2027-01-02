@@ -397,7 +397,7 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
     /// <summary>Met les filtres et les couches à jour d'après la base de la carte.</summary>
     private void UpdateContext()
     {
-        Filters.SetModels(Session.Summary.Models);
+        Filters.SetGemMinerals(Session.MineralKeys.Concat(Session.Summary.Minerals.Select(m => m.Key)).Where(Session.IsGem));
         Layers.Update();
     }
 

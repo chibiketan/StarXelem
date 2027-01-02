@@ -91,4 +91,6 @@ public sealed partial class PlanetMapSession : ObservableObject
                 _ => MiningKind.ShipOrSurface,
             };
 
+    /// <summary>Le minerai donne des gemmes, à pied ou en véhicule : leur nombre dépend du minerai, pas de la taille du rocher, qui n'a donc pas de SCU.</summary>
+    public bool IsGem(string key) => MiningKindOf(key) != MiningKind.ShipOrSurface;
 }

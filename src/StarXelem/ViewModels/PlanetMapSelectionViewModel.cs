@@ -46,7 +46,7 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
 
     /// <summary>Amas choisi sur la carte.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasCluster), nameof(HasNothingSelected))]
+    [NotifyPropertyChangedFor(nameof(HasCluster), nameof(HasClusterScu), nameof(HasNothingSelected))]
     private PlanetMapCluster? _selectedCluster;
 
     /// <summary>Lieu choisi sur la carte ou dans la recherche.</summary>
@@ -76,6 +76,8 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
     public string DeleteQuestion => $"Supprimer « {SelectedPoint?.Name} » ? Cette action est définitive.";
 
     public bool HasCluster => SelectedCluster is not null;
+
+    public bool HasClusterScu => HasCluster && HasScu;
 
     public bool HasPlace => SelectedPlace is not null && SelectedCluster is null;
 
@@ -125,6 +127,11 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
 
     [ObservableProperty]
     private string _scuValue = "—";
+
+    /// <summary>L'amas a des SCU : faux pour les gemmes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasClusterScu))]
+    private bool _hasScu;
 
     /// <summary>« Calculés » ou « Estimés ».</summary>
     [ObservableProperty]
@@ -336,6 +343,12 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
     /// <summary>SCU de chaque rocher et leur total, ou leurs fourchettes par modèle tant que les rochers ne sont pas calculés.</summary>
     private void FillModels(PlanetMapCluster c, PlanetClusterFilter filter)
     {
+        HasScu = !_session.IsGem(c.Mineral);
+        if (!HasScu)
+        {
+            ScuNote = "Le nombre de gemmes dépend du minerai, pas de la taille du rocher.";
+            return;
+        }
         var rocks = _rocks.Find(c);
         if (rocks is null)
         {

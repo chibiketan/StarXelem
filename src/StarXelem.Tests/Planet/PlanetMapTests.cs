@@ -150,7 +150,7 @@ public class PlanetMapTests
                 [new PlanetMapPlace("Rayari Anvik", "Hub", true, 1, 2, 3), new PlanetMapPlace("Grotte", "General", false, 4, 5, 6)],
                 [new PlanetMapRockModel(36, "rock_a", 9.3, 0.8, 1.2)], [new PlanetMapMineralInfo("savrilium", 1600)]));
             var cluster = new PlanetMapCluster("savrilium", 2, 10, 20, 0.1, 0.2, 0.97, 75.9, 63.4, 412.5, 5, 3, 12.5, 0.42,
-                PlanetRockConfidence.Medium, [36, 37], [36]);
+                PlanetRockConfidence.Medium, [36, 37], [36], 12.5, 7.46);
             await store.SaveMineralAsync(new PlanetMineralRecord("savrilium", version, PlanetMineralStatus.Done, DateTime.UtcNow, 1, 1, 5, null), [cluster]);
             await store.MarkMineralAsync(new PlanetMineralRecord("torite", version, PlanetMineralStatus.Failed, DateTime.UtcNow, 0, 0, 0, "erreur"));
 

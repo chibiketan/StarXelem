@@ -426,7 +426,7 @@ public sealed class PlanetUserPointTests : IDisposable
         screen.Selection.CenterCommand.Execute(null);
         Assert.Null(screen.Selection.Selected);
 
-        PlanetMapCluster Cluster(int cx) => new("savrilium", 0, cx, 0, Radius, cx, 0, 0, 0, 0, 3, 3, 0, 0, PlanetRockConfidence.Strong, [], []);
+        PlanetMapCluster Cluster(int cx) => new("savrilium", 0, cx, 0, Radius, cx, 0, 0, 0, 0, 3, 3, 0, 0, PlanetRockConfidence.Strong, [], [], 0, 0);
         var (point, place) = (Point(), new PlanetMapPlace("Hub", "Hub", true, 0, Radius, 0));
         screen.Selection.Select(Cluster(1), null);
         var cluster = screen.Selection.Selected!;

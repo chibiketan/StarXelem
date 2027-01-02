@@ -15,8 +15,9 @@ public sealed class PlanetMapStore : IPlanetMapStore
     /// suffit pas à voir qu'une liste enregistrée est périmée. 3 : latitude calculée comme le jeu (<see cref="PlanetTerrain.GameUv"/>).
     /// 4 : cartes de géologie et de sol au pixel le plus proche, étiquettes de biome au coin de la tuile de 122 m.
     /// 5 : sol global lu au bon endroit, palette et arrondis des textures du jeu. 6 : points recalés, coordonnées en double, relief et inclinaison du sol.
+    /// 7 : SCU du plus gros rocher de chaque amas ; à augmenter aussi quand les SCU d'un modèle changent dans <see cref="PlanetRockScu"/>.
     /// </summary>
-    public const int LayoutVersion = 6;
+    public const int LayoutVersion = 7;
 
     private const string Planet = "nyx1";
     private const string MetaVersionKey = "VersionKey";
@@ -104,10 +105,11 @@ public sealed class PlanetMapStore : IPlanetMapStore
             await del.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
         await InsertAsync(c, tx, "Cluster",
-            ["Mineral", "Face", "Cx", "Cy", "X", "Y", "Z", "Latitude", "Longitude", "Altitude", "Rocks", "RocksWithRule", "Slope", "DrawRatio", "Confidence", "Models", "ModelsWithRule"],
+            ["Mineral", "Face", "Cx", "Cy", "X", "Y", "Z", "Latitude", "Longitude", "Altitude", "Rocks", "RocksWithRule", "Slope", "DrawRatio", "Confidence", "Models", "ModelsWithRule",
+                "LargestScu", "LargestScuWithRule"],
             clusters,
             k => [record.Key, k.Face, k.Cx, k.Cy, k.X, k.Y, k.Z, k.Latitude, k.Longitude, k.Altitude, k.Rocks, k.RocksWithRule, k.SlopeDeg, k.DrawRatio, (int)k.Confidence,
-                string.Join(',', k.Models), string.Join(',', k.ModelsWithRule)],
+                string.Join(',', k.Models), string.Join(',', k.ModelsWithRule), k.LargestScu, k.LargestScuWithRule],
             cancellationToken).ConfigureAwait(false);
         await UpsertMineralAsync(c, tx, record, cancellationToken).ConfigureAwait(false);
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -127,11 +129,11 @@ public sealed class PlanetMapStore : IPlanetMapStore
     {
         await using var c = await OpenAsync(cancellationToken).ConfigureAwait(false);
         return await QueryAsync(c, """
-            SELECT Face, Cx, Cy, X, Y, Z, Latitude, Longitude, Altitude, Rocks, RocksWithRule, Slope, DrawRatio, Confidence, Models, ModelsWithRule
+            SELECT Face, Cx, Cy, X, Y, Z, Latitude, Longitude, Altitude, Rocks, RocksWithRule, Slope, DrawRatio, Confidence, Models, ModelsWithRule, LargestScu, LargestScuWithRule
             FROM Cluster WHERE Planet = $p AND Mineral = $m
             """, r => new PlanetMapCluster(mineral, (byte)r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), r.GetDouble(3), r.GetDouble(4), r.GetDouble(5),
                 r.GetDouble(6), r.GetDouble(7), r.GetDouble(8), r.GetInt32(9), r.GetInt32(10), r.GetDouble(11), r.GetDouble(12),
-                (PlanetRockConfidence)r.GetInt32(13), ParseInts(r.GetString(14)), ParseInts(r.GetString(15))), cancellationToken, ("$m", mineral)).ConfigureAwait(false);
+                (PlanetRockConfidence)r.GetInt32(13), ParseInts(r.GetString(14)), ParseInts(r.GetString(15)), r.GetDouble(16), r.GetDouble(17)), cancellationToken, ("$m", mineral)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -148,7 +150,7 @@ public sealed class PlanetMapStore : IPlanetMapStore
     private static (string Where, (string Name, object Value)[] Parameters) ToSql(PlanetClusterFilter filter)
     {
         var rocks = filter.ApplyRule ? "RocksWithRule" : "Rocks";
-        var models = filter.ApplyRule ? "ModelsWithRule" : "Models";
+        var scu = filter.ApplyRule ? "LargestScuWithRule" : "LargestScu";
         var where = new List<string> { "Planet = $p", $"{rocks} > 0" };
         var parameters = new List<(string, object)>();
         if (filter.Confidences.Count > 0)
@@ -177,9 +179,13 @@ public sealed class PlanetMapStore : IPlanetMapStore
         {
             where.Add(filter.Certainties.Contains(PlanetRuleCertainty.Sure) ? "(Rocks > 0 AND RocksWithRule > 0)" : "NOT (Rocks > 0 AND RocksWithRule > 0)");
         }
-        if (filter.ModelIndices.Count > 0)
+        if (filter.MinScu is not null || filter.MaxScu is not null)
         {
-            where.Add("(" + string.Join(" OR ", filter.ModelIndices.Select(i => $"(',' || {models} || ',') LIKE '%,{Text(i)},%'")) + ")");
+            var gems = filter.GemMinerals.Select((m, i) => (Name: $"$g{Text(i)}", Value: (object)m)).ToList();
+            where.Add($"({scu} BETWEEN $u0 AND $u1 OR Mineral IN ({string.Join(',', gems.Select(g => g.Name))}))");
+            parameters.Add(("$u0", filter.MinScu ?? 0));
+            parameters.Add(("$u1", filter.MaxScu ?? double.MaxValue));
+            parameters.AddRange(gems);
         }
         return (string.Join(" AND ", where), parameters.ToArray());
 
@@ -337,7 +343,8 @@ public sealed class PlanetMapStore : IPlanetMapStore
             CREATE TABLE IF NOT EXISTS Cluster (Planet TEXT NOT NULL, Mineral TEXT NOT NULL, Face INTEGER NOT NULL, Cx INTEGER NOT NULL, Cy INTEGER NOT NULL,
                 X REAL NOT NULL, Y REAL NOT NULL, Z REAL NOT NULL, Latitude REAL NOT NULL, Longitude REAL NOT NULL, Altitude REAL NOT NULL,
                 Rocks INTEGER NOT NULL, RocksWithRule INTEGER NOT NULL, Slope REAL NOT NULL, DrawRatio REAL NOT NULL, Confidence INTEGER NOT NULL,
-                Models TEXT NOT NULL, ModelsWithRule TEXT NOT NULL, PRIMARY KEY (Planet, Mineral, Face, Cx, Cy)) WITHOUT ROWID;
+                Models TEXT NOT NULL, ModelsWithRule TEXT NOT NULL, LargestScu REAL NOT NULL, LargestScuWithRule REAL NOT NULL,
+                PRIMARY KEY (Planet, Mineral, Face, Cx, Cy)) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS Place (Planet TEXT NOT NULL, Name TEXT NOT NULL, Kind TEXT NOT NULL, IsHub INTEGER NOT NULL,
                 X REAL NOT NULL, Y REAL NOT NULL, Z REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS RockModel (Planet TEXT NOT NULL, ModelIndex INTEGER NOT NULL, Name TEXT NOT NULL, Size REAL NOT NULL,
