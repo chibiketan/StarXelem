@@ -2,6 +2,7 @@
 Version SC : 5.0.0
 
 ### Ajouté
+- Écran Minage : les 14 rochers de vaisseau de Nyx I, signalés par « Nyx I ». Ils ont leurs propres réglages dans le jeu : à difficulté égale, leur masse est environ 7 fois plus faible que dans l'espace
 - Carte de Nyx I : filtre « SCU », un curseur de 1 à 25 SCU et plus sur le plus gros rocher de l'amas. Il remplace le filtre par taille en mètres et ne s'applique pas aux gemmes. La carte redemande un calcul
 
 ### Modifié
