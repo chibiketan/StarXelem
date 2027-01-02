@@ -12,7 +12,13 @@ public sealed partial class PlanetMapFiltersViewModel : ObservableObject
     private const double RocksMaxBound = 9;
     private const double SlopeMaxBound = 60;
 
-    private Dictionary<string, int[]> _sizeIndices = [];
+    /// <summary>
+    /// Crans du curseur en SCU, le dernier voulant dire « et plus ». Le plus gros rocher d'un amas fait de 0,97 à 27,5 SCU, moins de 2 dans la plupart des amas et plus de 16 dans 1 % :
+    /// les crans sont serrés en bas.
+    /// </summary>
+    private static readonly int[] ScuSteps = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 25];
+
+    private HashSet<string> _gemMinerals = [];
 
     public PlanetMapFiltersViewModel()
     {
@@ -33,11 +39,24 @@ public sealed partial class PlanetMapFiltersViewModel : ObservableObject
     /// <summary>Confiance : Forte, Moyenne, Faible.</summary>
     public ObservableCollection<FilterChipViewModel> ConfidenceChips { get; } = [];
 
-    /// <summary>Taille des rochers, une puce par taille de modèle.</summary>
-    public ObservableCollection<FilterChipViewModel> SizeChips { get; } = [];
-
     /// <summary>Certitude de la règle de la roche nue : Sûre, Incertaine.</summary>
     public ObservableCollection<FilterChipViewModel> CertaintyChips { get; } = [];
+
+    /// <summary>Dernier cran du curseur en SCU.</summary>
+    public double ScuLastStep => ScuSteps.Length - 1;
+
+    /// <summary>Cran de la borne basse en SCU (rang dans <see cref="ScuSteps"/>).</summary>
+    [ObservableProperty]
+    private double _scuMinStep;
+
+    /// <summary>Cran de la borne haute en SCU.</summary>
+    [ObservableProperty]
+    private double _scuMaxStep = ScuSteps.Length - 1;
+
+    [ObservableProperty]
+    private string _scuRangeText = "1 à 25 SCU et plus";
+
+    private bool HasScuFilter => ScuMinStep > 0 || ScuMaxStep < ScuLastStep;
 
     [ObservableProperty]
     private double _rocksMin = 1;
@@ -67,6 +86,10 @@ public sealed partial class PlanetMapFiltersViewModel : ObservableObject
 
     public bool HasFilters => FilterCount > 0;
 
+    partial void OnScuMinStepChanged(double value) => OnFiltersChanged();
+
+    partial void OnScuMaxStepChanged(double value) => OnFiltersChanged();
+
     partial void OnRocksMinChanged(double value) => OnFiltersChanged();
 
     partial void OnRocksMaxChanged(double value) => OnFiltersChanged();
@@ -88,9 +111,10 @@ public sealed partial class PlanetMapFiltersViewModel : ObservableObject
 
     private void OnFiltersChanged()
     {
+        ScuRangeText = $"{ScuSteps[(int)ScuMinStep]} à {ScuSteps[(int)ScuMaxStep]} SCU{(ScuMaxStep >= ScuLastStep ? " et plus" : "")}";
         RocksRangeText = $"{RocksMin:0} à {(RocksMax >= RocksMaxBound ? $"{RocksMaxBound:0} et plus" : RocksMax.ToString("0", CultureInfo.CurrentCulture))}";
         SlopeRangeText = $"{SlopeMin:0}° à {(SlopeMax >= SlopeMaxBound ? $"{SlopeMaxBound:0}° et plus" : $"{SlopeMax:0}°")}";
-        FilterCount = (ConfidenceChips.Any(c => c.IsSelected) ? 1 : 0) + (SizeChips.Any(c => c.IsSelected) ? 1 : 0)
+        FilterCount = (ConfidenceChips.Any(c => c.IsSelected) ? 1 : 0) + (HasScuFilter ? 1 : 0)
                       + (RocksMin > 1 || RocksMax < RocksMaxBound ? 1 : 0) + (SlopeMin > 0 || SlopeMax < SlopeMaxBound ? 1 : 0)
                       + (ApplyRule ? 0 : 1) + (CertaintyChips.Any(c => c.IsSelected) ? 1 : 0);
         Changed?.Invoke(this, EventArgs.Empty);
@@ -100,30 +124,27 @@ public sealed partial class PlanetMapFiltersViewModel : ObservableObject
     public PlanetClusterFilter Build() => new(
         ApplyRule,
         ConfidenceChips.Where(c => c.IsSelected).Select(c => Enum.Parse<PlanetRockConfidence>(c.Key!)).ToHashSet(),
-        SizeChips.Where(c => c.IsSelected).SelectMany(c => _sizeIndices.GetValueOrDefault(c.Key!) ?? []).ToHashSet(),
+        _gemMinerals,
+        ScuMinStep > 0 ? ScuSteps[(int)ScuMinStep] : null,
+        ScuMaxStep < ScuLastStep ? ScuSteps[(int)ScuMaxStep] : null,
         RocksMin > 1 ? (int)RocksMin : null,
         RocksMax < RocksMaxBound ? (int)RocksMax : null,
         SlopeMin > 0 ? SlopeMin : null,
         SlopeMax < SlopeMaxBound ? SlopeMax : null,
         CertaintyChips.Where(c => c.IsSelected).Select(c => Enum.Parse<PlanetRuleCertainty>(c.Key!)).ToHashSet());
 
-    /// <summary>Puces de taille : une par taille de modèle.</summary>
-    public void SetModels(IReadOnlyList<PlanetMapRockModel> models)
+    /// <summary>Minerais à gemmes, que le filtre en SCU laisse passer.</summary>
+    public void SetGemMinerals(IEnumerable<string> minerals)
     {
-        var groups = models
-            .GroupBy(m => m.Size.ToString("0.0", CultureInfo.CurrentCulture) + " m")
-            .OrderBy(g => g.Min(m => m.Size))
-            .ToList();
-        var labels = groups.Select(g => g.Key).ToList();
-        if (!SizeChips.Select(c => c.Key).SequenceEqual(labels))
+        var gems = minerals.ToHashSet();
+        if (_gemMinerals.SetEquals(gems))
         {
-            var selected = SizeChips.Where(c => c.IsSelected).Select(c => c.Key).ToHashSet();
-            SizeChips.Clear();
-            foreach (var label in labels)
-            {
-                SizeChips.Add(new FilterChipViewModel(label, label, k => ToggleChip(SizeChips, k)) { IsSelected = selected.Contains(label) });
-            }
+            return;
         }
-        _sizeIndices = groups.ToDictionary(g => g.Key, g => g.Select(m => m.Index).ToArray());
+        _gemMinerals = gems;
+        if (HasScuFilter)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
     }
 }

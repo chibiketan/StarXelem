@@ -18,6 +18,14 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
+        <!-- Carte « Pente » : toute la largeur quand l'amas n'a pas de SCU -->
+        <Style Selector="comp|NotchedBorder.pm-slope">
+            <Setter Property="Grid.Column" Value="2" />
+        </Style>
+        <Style Selector="comp|NotchedBorder.pm-slope.wide">
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.ColumnSpan" Value="3" />
+        </Style>
         <!-- Cartes de la fiche d'un amas -->
         <Style Selector="comp|NotchedBorder.pm-card">
             <Setter Property="CutSize" Value="10" />
@@ -82,9 +90,6 @@
                     </comp:NotchedBorder>
                     <comp:NotchedBorder Classes="sx-badge" Classes.info="{Binding IsRuleSure}" Classes.warning="{Binding !IsRuleSure}" Margin="0,0,6,6">
                         <TextBlock Text="{Binding RuleBadge}" />
-                    </comp:NotchedBorder>
-                    <comp:NotchedBorder Classes="sx-badge" Margin="0,0,6,6">
-                        <TextBlock Text="Prévu, non vu" />
                     </comp:NotchedBorder>
                 </WrapPanel>
                 <!-- Suppression d'un point : la question remplace les boutons -->
@@ -151,17 +156,17 @@
                             <TextBlock Classes="pm-vp" Text="{Binding PointCard.Created}" />
                         </StackPanel>
                     </comp:NotchedBorder>
-                    <comp:NotchedBorder Grid.Row="2" Classes="pm-card" IsVisible="{Binding HasCluster}">
+                    <comp:NotchedBorder Grid.Row="2" Classes="pm-card" IsVisible="{Binding HasClusterScu}">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Classes="pm-val" Text="{Binding ScuValue}" />
                                 <TextBlock Classes="pm-unit" Text="SCU" />
                             </StackPanel>
-                            <TextBlock Classes="pm-vl" Text="Estimés" />
-                            <TextBlock Classes="pm-vp" Text="Somme des modèles" />
+                            <TextBlock Classes="pm-vl" Text="{Binding ScuLabel}" />
+                            <TextBlock Classes="pm-vp" Text="Somme des rochers" />
                         </StackPanel>
                     </comp:NotchedBorder>
-                    <comp:NotchedBorder Grid.Row="2" Grid.Column="2" Classes="pm-card" IsVisible="{Binding HasCluster}">
+                    <comp:NotchedBorder Grid.Row="2" Classes="pm-card pm-slope" Classes.wide="{Binding !HasScu}" IsVisible="{Binding HasCluster}">
                         <StackPanel>
                             <TextBlock Classes="pm-val" Text="{Binding SlopeValue}" />
                             <TextBlock Classes="pm-vl" Text="Pente" />
@@ -171,8 +176,8 @@
                 </Grid>
 
                 <StackPanel IsVisible="{Binding HasCluster}">
-                    <TextBlock Classes="pm-h" Text="Rochers par modèle" />
-                    <Grid ColumnDefinitions="58,*,Auto">
+                    <TextBlock Classes="pm-h" Text="Rochers" />
+                    <Grid ColumnDefinitions="58,*,Auto" IsVisible="{Binding HasScu}">
                         <TextBlock Classes="pm-vp" Text="Nombre" />
                         <TextBlock Grid.Column="1" Classes="pm-vp" Text="Taille" />
                         <TextBlock Grid.Column="2" Classes="pm-vp" Text="SCU par rocher" />
@@ -192,7 +197,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock Classes="pm-vp" Margin="0,6,0,0" Text="{Binding OtherRuleText}" />
-                    <TextBlock Classes="pm-vp" Text="SCU estimés : à l'échelle 1, × 0,57 à 1,73 (le jeu tire l'échelle de chaque rocher au hasard)." />
+                    <TextBlock Classes="pm-vp" Text="{Binding ScuNote}" />
                 </StackPanel>
 
                 <!-- Point de l'utilisateur : note, puis serveur comparé à celui du joueur -->

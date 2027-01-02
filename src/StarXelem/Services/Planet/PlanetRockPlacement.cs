@@ -239,6 +239,7 @@ public sealed partial class PlanetRockPlacement
         public double Soil;
         public double Slope;
         public double KeepDraw;
+        public uint Seed;
         public sbyte BareRock;
         public bool KeptByRule;
     }
@@ -264,7 +265,7 @@ public sealed partial class PlanetRockPlacement
             }
             var p = points[i];
             output.Add(new PlanetRock(c.Face, c.Cx, c.Cy, p.U, p.V, p.Altitude, p.Model, (byte)p.Level, p.Aggregate, p.Soil,
-                PlanetMath.DegreesFromSlope(p.Slope), geology, p.Weight, ratio, p.KeepDraw, p.BareRock, withoutRule[i], withRule[i]));
+                PlanetMath.DegreesFromSlope(p.Slope), geology, p.Weight, ratio, p.KeepDraw, p.Seed, p.BareRock, withoutRule[i], withRule[i]));
         }
     }
 
@@ -328,7 +329,7 @@ public sealed partial class PlanetRockPlacement
                     }
                     var p = new Point
                     {
-                        Level = level, SquareX = squareX, SquareY = squareY, U = pu, V = pv, KeepDraw = keepDraw, BareRock = PlanetBareRockRule.NotTested, KeptByRule = true,
+                        Level = level, SquareX = squareX, SquareY = squareY, U = pu, V = pv, KeepDraw = keepDraw, Seed = seed, BareRock = PlanetBareRockRule.NotTested, KeptByRule = true,
                     };
                     if (!TryChooseModel(ref p, face, candidates.Models, seed, ctx, scratch.Tiles))
                     {

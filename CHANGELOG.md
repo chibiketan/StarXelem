@@ -1,3 +1,16 @@
+## [0.5.2]
+Version SC : 5.0.0
+
+### Ajouté
+- Carte de Nyx I : filtre « SCU », un curseur de 1 à 25 SCU et plus sur le plus gros rocher de l'amas. Il remplace le filtre par taille en mètres et ne s'applique pas aux gemmes. La carte redemande un calcul
+
+### Modifié
+- Carte de Nyx I : la fiche d'un amas donne les SCU calculés de chaque rocher, au lieu d'une fourchette. « ≈ » signale les modèles jamais mesurés en jeu, estimés d'après leur taille
+- Carte de Nyx I : plus de SCU pour les gemmes minées à pied ou en véhicule, dont le nombre ne dépend pas de la taille du rocher
+
+### Supprimé
+- Carte de Nyx I : la mention « Prévu, non vu » de la fiche d'un amas, toujours identique
+
 ## [0.5.1]
 Version SC : 5.0.0
 

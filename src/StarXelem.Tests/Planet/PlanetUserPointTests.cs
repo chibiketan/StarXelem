@@ -242,7 +242,7 @@ public sealed class PlanetUserPointTests : IDisposable
             Player = new DesignPlayerPositionService(time);
             Session = new PlanetMapSession(null!, null!, NullLogger.Instance);
             Points = new PlanetMapPointsViewModel(store ?? new DesignPlanetUserPointStore(), Server, Session, Player, time, NullLogger.Instance) { CanAddOnMap = true };
-            Selection = new PlanetMapSelectionViewModel(Session, new PlanetMapFiltersViewModel(), Points, Player, Target);
+            Selection = new PlanetMapSelectionViewModel(Session, new PlanetMapFiltersViewModel(), Points, new PlanetMapRocksViewModel(NullLogger.Instance), Player, Target);
             Points.PointSaved += (_, p) => Selection.OnPointSaved(p);
             Points.PointDeleted += (_, p) => Selection.OnPointDeleted(p);
             Points.PointChosen += (_, p) => Selection.Select(null, null, p);
@@ -426,7 +426,7 @@ public sealed class PlanetUserPointTests : IDisposable
         screen.Selection.CenterCommand.Execute(null);
         Assert.Null(screen.Selection.Selected);
 
-        PlanetMapCluster Cluster(int cx) => new("savrilium", 0, cx, 0, Radius, cx, 0, 0, 0, 0, 3, 3, 0, 0, PlanetRockConfidence.Strong, [], []);
+        PlanetMapCluster Cluster(int cx) => new("savrilium", 0, cx, 0, Radius, cx, 0, 0, 0, 0, 3, 3, 0, 0, PlanetRockConfidence.Strong, [], [], 0, 0);
         var (point, place) = (Point(), new PlanetMapPlace("Hub", "Hub", true, 0, Radius, 0));
         screen.Selection.Select(Cluster(1), null);
         var cluster = screen.Selection.Selected!;

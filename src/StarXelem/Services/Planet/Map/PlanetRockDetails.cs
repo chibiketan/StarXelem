@@ -8,10 +8,12 @@ public readonly record struct PlanetMapCellKey(string Mineral, byte Face, int Cx
 
 /// <summary>Rocher dessiné un par un, de près.</summary>
 /// <param name="Point">Position sur la sphère unité.</param>
-/// <param name="Size">Taille du modèle à l'échelle 1, en mètres (le jeu tire l'échelle de chaque rocher au hasard).</param>
+/// <param name="Size">Taille du modèle à l'échelle 1, en mètres.</param>
+/// <param name="Model">Numéro du modèle (<see cref="PlanetMapRockModel.Index"/>).</param>
+/// <param name="Scale">Échelle du rocher dans le jeu (<see cref="PlanetRockScale"/>).</param>
 /// <param name="WithoutRule">Présent sans la règle de la roche nue.</param>
 /// <param name="WithRule">Gardé par la règle.</param>
-public sealed record PlanetMapRock(UnitVector Point, double Size, bool WithoutRule, bool WithRule)
+public sealed record PlanetMapRock(UnitVector Point, double Size, int Model, double Scale, bool WithoutRule, bool WithRule)
 {
     public bool IsShown(bool applyRule) => applyRule ? WithRule : WithoutRule;
 }
@@ -61,7 +63,12 @@ public sealed class PlanetRockDetails
                         continue;
                     }
                     result[PlanetMapCellKey.Of(cluster)] = rocks
-                        .Select(r => new PlanetMapRock(_terrain.CubeToSphere(r.Face, r.U, r.V), _placement.Model(r.Model).Asset.Size, r.WithoutRule, r.WithRule))
+                        .Select(r =>
+                        {
+                            var asset = _placement.Model(r.Model).Asset;
+                            return new PlanetMapRock(_terrain.CubeToSphere(r.Face, r.U, r.V), asset.Size, r.Model, PlanetRockScale.Of(asset, r.Seed, r.Aggregate),
+                                r.WithoutRule, r.WithRule);
+                        })
                         .ToList();
                 }
             }

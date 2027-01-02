@@ -30,12 +30,11 @@
                 <ItemsControl Grid.Column="1" ItemsSource="{Binding ConfidenceChips}" ItemTemplate="{StaticResource Pm.Chip}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 </ItemsControl>
-                <TextBlock Grid.Row="1" Classes="pm-flabel" Text="Taille" />
+                <TextBlock Grid.Row="1" Classes="pm-flabel" Margin="0,2,0,0" Text="SCU" />
                 <StackPanel Grid.Row="1" Grid.Column="1">
-                    <ItemsControl ItemsSource="{Binding SizeChips}" ItemTemplate="{StaticResource Pm.Chip}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                    <TextBlock Classes="pm-vp" Text="Amas qui contiennent au moins un rocher de cette taille." />
+                    <comp:RangeSlider Minimum="0" Maximum="{Binding ScuLastStep}" LowerValue="{Binding ScuMinStep}" UpperValue="{Binding ScuMaxStep}" />
+                    <TextBlock Classes="pm-vp" Text="{Binding ScuRangeText}" />
+                    <TextBlock Classes="pm-vp" Text="Plus gros rocher de l'amas. Sans effet sur les gemmes, minées à pied ou en véhicule." />
                 </StackPanel>
                 <TextBlock Grid.Row="2" Classes="pm-flabel" Margin="0,2,0,0" Text="Rochers" />
                 <StackPanel Grid.Row="2" Grid.Column="1">

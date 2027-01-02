@@ -225,7 +225,7 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
                     var c = PlanetRockCluster.FromCell(placement, with.Length > 0 ? with : without);
                     clusters.Add(new PlanetMapCluster(mineral.Key, g.Key.Face, g.Key.Cx, g.Key.Cy, c.X, c.Y, c.Z, c.Latitude, c.Longitude, c.Altitude,
                         without.Length, with.Length, c.SlopeDeg, c.DrawRatio, confidence.GetValueOrDefault(g.Key, PlanetRockConfidence.Weak),
-                        without.Select(r => r.Model).ToArray(), with.Select(r => r.Model).ToArray()));
+                        without.Select(r => r.Model).ToArray(), with.Select(r => r.Model).ToArray(), without.Select(Scu).DefaultIfEmpty().Max(), with.Select(Scu).DefaultIfEmpty().Max()));
                 }
             }
             clusters.Sort(first, clusters.Count - first,
@@ -234,6 +234,12 @@ public sealed class PlanetRockComputeService : IPlanetRockComputeService
         var record = new PlanetMineralRecord(mineral.Key, version, PlanetMineralStatus.Done, DateTime.UtcNow, clusters.Count(c => c.Rocks > 0),
             clusters.Count(c => c.RocksWithRule > 0), rocksCount, null);
         return (record, clusters);
+
+        double Scu(PlanetRock r)
+        {
+            var asset = placement.Model(r.Model).Asset;
+            return PlanetRockScu.Of(asset.Name, asset.Size, PlanetRockScale.Of(asset, r.Seed, r.Aggregate));
+        }
     }
 
     private void Raise() => StateChanged?.Invoke(this, EventArgs.Empty);
