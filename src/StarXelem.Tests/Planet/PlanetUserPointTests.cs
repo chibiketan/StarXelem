@@ -242,7 +242,7 @@ public sealed class PlanetUserPointTests : IDisposable
             Player = new DesignPlayerPositionService(time);
             Session = new PlanetMapSession(null!, null!, NullLogger.Instance);
             Points = new PlanetMapPointsViewModel(store ?? new DesignPlanetUserPointStore(), Server, Session, Player, time, NullLogger.Instance) { CanAddOnMap = true };
-            Selection = new PlanetMapSelectionViewModel(Session, new PlanetMapFiltersViewModel(), Points, Player, Target);
+            Selection = new PlanetMapSelectionViewModel(Session, new PlanetMapFiltersViewModel(), Points, new PlanetMapRocksViewModel(NullLogger.Instance), Player, Target);
             Points.PointSaved += (_, p) => Selection.OnPointSaved(p);
             Points.PointDeleted += (_, p) => Selection.OnPointDeleted(p);
             Points.PointChosen += (_, p) => Selection.Select(null, null, p);

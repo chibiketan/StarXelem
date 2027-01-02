@@ -16,15 +16,20 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
 {
     private readonly PlanetMapSession _session;
     private readonly PlanetMapFiltersViewModel _filters;
+    private readonly PlanetMapRocksViewModel _rocks;
     private readonly IPlayerPositionService _position;
     private readonly IPlanetTargetService _targetService;
 
-    public PlanetMapSelectionViewModel(PlanetMapSession session, PlanetMapFiltersViewModel filters, PlanetMapPointsViewModel points, IPlayerPositionService position,
-        IPlanetTargetService targetService)
+    /// <summary>Amas dont les rochers sont en cours de calcul.</summary>
+    private PlanetMapCellKey? _loadingRocks;
+
+    public PlanetMapSelectionViewModel(PlanetMapSession session, PlanetMapFiltersViewModel filters, PlanetMapPointsViewModel points, PlanetMapRocksViewModel rocks,
+        IPlayerPositionService position, IPlanetTargetService targetService)
     {
         _session = session;
         _filters = filters;
         Points = points;
+        _rocks = rocks;
         _position = position;
         _targetService = targetService;
         _filters.PropertyChanged += (_, e) =>
@@ -120,6 +125,14 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
 
     [ObservableProperty]
     private string _scuValue = "—";
+
+    /// <summary>« Calculés » ou « Estimés ».</summary>
+    [ObservableProperty]
+    private string _scuLabel = "";
+
+    /// <summary>D'où viennent les SCU affichés.</summary>
+    [ObservableProperty]
+    private string _scuNote = "";
 
     [ObservableProperty]
     private string _slopeValue = "—";
@@ -301,7 +314,7 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
         SignatureValue = sig is { } s ? (n * s).ToString("N0", CultureInfo.CurrentCulture) : "—";
         SignatureDetail = sig is { } s2 ? $"{n} × {s2.ToString("N0", CultureInfo.CurrentCulture)}" : "Signature inconnue";
 
-        FillModels(filter.ModelsOf(c));
+        FillModels(c, filter);
         SlopeValue = $"{Math.Round(c.SlopeDeg):0}°";
         SlopeDetail = $"Altitude {PlanetMapFormat.Integer(Math.Round(c.Altitude))} m";
         OtherRuleText = _filters.ApplyRule
@@ -320,25 +333,98 @@ public sealed partial class PlanetMapSelectionViewModel : ObservableObject
         CoordinatesText = $"{p.Name} · nyx1 {PositionText} km · lat {LatLonText}";
     }
 
-    /// <summary>Rochers par modèle, et total des SCU estimés.</summary>
-    private void FillModels(IEnumerable<int> models)
+    /// <summary>SCU de chaque rocher et leur total, ou leurs fourchettes par modèle tant que les rochers ne sont pas calculés.</summary>
+    private void FillModels(PlanetMapCluster c, PlanetClusterFilter filter)
+    {
+        var rocks = _rocks.Find(c);
+        if (rocks is null)
+        {
+            _ = LoadRocksAsync(c);
+        }
+        if (rocks is { Count: > 0 })
+        {
+            FillRocks(rocks.Where(r => r.IsShown(filter.ApplyRule)));
+        }
+        else
+        {
+            FillRanges(filter.ModelsOf(c));
+        }
+    }
+
+    /// <summary>Calcule les rochers de l'amas, puis remplit de nouveau la fiche s'il est toujours choisi.</summary>
+    private async Task LoadRocksAsync(PlanetMapCluster c)
+    {
+        var key = PlanetMapCellKey.Of(c);
+        if (_loadingRocks == key)
+        {
+            return;
+        }
+        _loadingRocks = key;
+        var loaded = await _rocks.LoadAsync(c);
+        if (_loadingRocks == key)
+        {
+            _loadingRocks = null;
+        }
+        if (loaded && SelectedCluster == c)
+        {
+            Update();
+        }
+    }
+
+    /// <summary>Une ligne par modèle et par SCU affichés, du plus gros rocher au plus petit.</summary>
+    private void FillRocks(IEnumerable<PlanetMapRock> rocks)
+    {
+        double total = 0;
+        var hasEstimate = false;
+        var rows = new List<(PlanetMapRockModel Model, double Scu, string Text)>();
+        foreach (var rock in rocks)
+        {
+            if (ModelOf(rock.Model) is not { } model)
+            {
+                continue;
+            }
+            var scu = PlanetRockScu.Of(model.Name, model.Size, rock.Scale);
+            var measured = PlanetRockScu.IsMeasured(model.Name);
+            hasEstimate |= !measured;
+            total += scu;
+            rows.Add((model, scu, measured ? PlanetMapFormat.ExactScu(scu) : $"≈ {PlanetMapFormat.Scu(scu)}"));
+        }
+        foreach (var g in rows.OrderByDescending(r => r.Scu).GroupBy(r => (r.Model, r.Text)))
+        {
+            AddRow(g.Key.Model, g.Count(), g.Key.Text);
+        }
+        ScuValue = total <= 0 ? "—" : hasEstimate ? $"≈ {PlanetMapFormat.Scu(total)}" : PlanetMapFormat.ExactScu(total);
+        ScuLabel = hasEstimate ? "Estimés" : "Calculés";
+        ScuNote = hasEstimate
+            ? "≈ : modèle jamais mesuré en jeu. L'échelle du rocher est calculée, mais ses SCU sont estimés d'après la taille du modèle."
+            : "SCU calculés pour chaque rocher : sa taille est toujours la même, seules les qualités et la composition changent.";
+    }
+
+    private void FillRanges(IEnumerable<int> models)
     {
         double scuMin = 0, scuMax = 0;
         foreach (var g in models.GroupBy(i => i).OrderByDescending(g => g.Count()))
         {
-            var model = _session.Summary.Models.FirstOrDefault(m => m.Index == g.Key);
-            if (model is null)
+            if (ModelOf(g.Key) is not { } model)
             {
                 continue;
             }
-            var (min, max) = PlanetRockScu.Range(model.Size);
+            var (min, max) = PlanetRockScu.Range(model);
             scuMin += min * g.Count();
             scuMax += max * g.Count();
-            var shortName = model.Name.Contains('_') ? model.Name[(model.Name.LastIndexOf('_') + 1)..] : model.Name;
-            ModelRows.Add(new PlanetModelRow($"{g.Count()} ×", $"{model.Size.ToString("0.0", CultureInfo.CurrentCulture)} m", $"modèle {shortName}",
-                $"{PlanetMapFormat.Scu(min)}–{PlanetMapFormat.Scu(max)}"));
+            AddRow(model, g.Count(), $"{PlanetMapFormat.Scu(min)}–{PlanetMapFormat.Scu(max)}");
         }
         ScuValue = scuMax > 0 ? $"{PlanetMapFormat.Scu(scuMin)}–{PlanetMapFormat.Scu(scuMax)}" : "—";
+        ScuLabel = "Estimés";
+        ScuNote = "Fourchettes de SCU : la taille de chaque rocher n'est pas calculée, il faut les données de la même version du jeu.";
+    }
+
+    private PlanetMapRockModel? ModelOf(int index) => _session.Summary.Models.FirstOrDefault(m => m.Index == index);
+
+    private void AddRow(PlanetMapRockModel model, int count, string scu)
+    {
+        var shortName = model.Name.Contains('_') ? model.Name[(model.Name.LastIndexOf('_') + 1)..] : model.Name;
+        ModelRows.Add(new PlanetModelRow($"{count} ×", $"{model.Size.ToString("0.0", CultureInfo.CurrentCulture)} m", $"modèle {shortName}", scu));
     }
 
     /// <summary>Cartes « Depuis vous », hub le plus proche et position d'un point.</summary>

@@ -1,3 +1,12 @@
+## [0.5.2]
+Version SC : 5.0.0
+
+### Modifié
+- Carte de Nyx I : la fiche d'un amas donne les SCU calculés de chaque rocher, au lieu d'une fourchette. « ≈ » signale les modèles jamais mesurés en jeu, estimés d'après leur taille
+
+### Supprimé
+- Carte de Nyx I : la mention « Prévu, non vu » de la fiche d'un amas, toujours identique
+
 ## [0.5.1]
 Version SC : 5.0.0
 

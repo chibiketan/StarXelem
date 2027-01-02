@@ -43,10 +43,10 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
         Points = new PlanetMapPointsViewModel(points, server, Session, position, ntp, logger);
         Layers = new PlanetMapLayersViewModel(Session, Filters, Compute, Points, store, logger);
         Terrain = new PlanetMapTerrainViewModel();
-        Selection = new PlanetMapSelectionViewModel(Session, Filters, Points, position, targetService);
+        Rocks = new PlanetMapRocksViewModel(logger);
+        Selection = new PlanetMapSelectionViewModel(Session, Filters, Points, Rocks, position, targetService);
         Position = new PlanetMapPositionViewModel(position, screenPosition, ntp);
         Search = new PlanetMapSearchViewModel(Session);
-        Rocks = new PlanetMapRocksViewModel(logger);
 
         Compute.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsEmptyHintVisible));
         Layers.PropertyChanged += (_, e) =>
@@ -168,6 +168,8 @@ public partial class PlanetMapTabViewModel : PageViewModelBase
     partial void OnTilesChanged(PlanetMapTiles? value)
     {
         Rocks.SetData(value?.Data);
+        // les SCU de la fiche dépendent de ces données
+        Selection.Update();
         Terrain.SetLegend(value?.TerrainLegend);
         Points.CanAddOnMap = value is not null;
     }

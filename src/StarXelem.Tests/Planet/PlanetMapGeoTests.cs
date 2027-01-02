@@ -25,14 +25,21 @@ public class PlanetMapGeoTests
     }
 
     [Fact]
-    public void Scu_cale_sur_le_rocher_mesure()
+    public void Scu_d_un_rocher()
     {
-        Assert.Equal(7.46, PlanetRockScu.AtScaleOne(9.34), 1e-9);
-        var (min, max) = PlanetRockScu.Range(9.34);
-        Assert.Equal(7.46 * 0.57, min, 1e-9);
-        Assert.Equal(7.46 * 1.73, max, 1e-9);
-        Assert.Equal(7.46 / 8, PlanetRockScu.AtScaleOne(9.34 / 2), 1e-9);
+        // modèle mesuré en jeu, puis modèle inconnu estimé d'après sa taille
+        Assert.Equal(22.56 * 8, PlanetRockScu.Of("rock_02_bld_a_1530", 15.9, 2), 1e-9);
+        Assert.Equal(6.98 / 8, PlanetRockScu.Of("inconnu", 9.34 / 2, 1), 1e-9);
+        Assert.True(PlanetRockScu.IsMeasured("rock_02_bld_a_0590"));
+        Assert.False(PlanetRockScu.IsMeasured("rock_02_bld_a_0730"));
     }
+
+    [Theory]
+    [InlineData(.1, .25)]
+    [InlineData(.25, .25)]
+    [InlineData(4, 4)]
+    [InlineData(9, 4)]
+    public void Echelle_bornee_aux_paliers_du_jeu(double scale, double expected) => Assert.Equal(expected, PlanetRockScale.Round(scale), 1e-9);
 
     [Fact]
     public void Signature_des_rochers_V5_d_abord()

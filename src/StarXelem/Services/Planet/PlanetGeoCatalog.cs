@@ -20,6 +20,10 @@ public sealed record PlanetGeologySet(
 /// <summary>Modèle de rocher (fichier <c>.geoasset</c>).</summary>
 /// <param name="Path">Chemin du fichier dans le p4k (normalisé).</param>
 /// <param name="Size">Taille du modèle, en mètres (<c>size[0]</c>).</param>
+/// <param name="RandomScaleMin">Échelle minimale d'un rocher (<c>vRandomScale</c>).</param>
+/// <param name="RandomScaleMax">Échelle maximale.</param>
+/// <param name="BedrockScaleRatio">Part du tirage au hasard dans l'échelle, le reste venant de l'affleurement (<c>fBedrockScaleRatio</c>).</param>
+/// <param name="BedrockPointOfMaxInfluence">Affleurement, au-dessus du minimum, qui donne l'échelle la plus grande (<c>fBedrockPointOfMaxInfluence</c>).</param>
 /// <param name="AggregateSize">Affleurement minimal (<c>fAggregateSize</c>).</param>
 /// <param name="AggregateSizeMax">Affleurement maximal (<c>fAggregateSizeMax</c>).</param>
 /// <param name="MaxSoilDepth">Épaisseur de sol maximale, en mètres (<c>fMaxSoilDepth</c>).</param>
@@ -35,6 +39,8 @@ public sealed record PlanetGeoAsset(
     double SlopeMaxDeg,
     double RandomScaleMin,
     double RandomScaleMax,
+    double BedrockScaleRatio,
+    double BedrockPointOfMaxInfluence,
     double AggregateSize,
     double AggregateSizeMax,
     double MaxSoilDepth,
@@ -124,7 +130,8 @@ public sealed class PlanetGeoCatalog
                             var slope = Arr(r, "vSlopeRangeDeg").Select(x => x.GetDouble()).ToArray();
                             var scale = Arr(r, "vRandomScale").Select(x => x.GetDouble()).ToArray();
                             assets.TryAdd(ag, new PlanetGeoAsset(ag, path, size.ElementAtOrDefault(0), slope.ElementAtOrDefault(0), slope.ElementAtOrDefault(1),
-                                scale.ElementAtOrDefault(0), scale.ElementAtOrDefault(1), Num(r, "fAggregateSize"), Num(r, "fAggregateSizeMax"),
+                                scale.ElementAtOrDefault(0), scale.ElementAtOrDefault(1), Num(r, "fBedrockScaleRatio"), Num(r, "fBedrockPointOfMaxInfluence"),
+                                Num(r, "fAggregateSize"), Num(r, "fAggregateSizeMax"),
                                 Num(r, "fMaxSoilDepth"), Str(r, "ePromotionType") == "eMineable", Str(r, "geomPath") ?? "", Str(r, "Mineable_cfg_path") ?? "",
                                 r.TryGetProperty("bGroundCover", out var gc) && gc.ValueKind == JsonValueKind.True));
                         }
